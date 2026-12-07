@@ -1,6 +1,6 @@
 {
 "_note": "RICS codes to the organisations that hold them. The register above marks each row as an Organisation Code or a RICS Code; these are the RICS ones, which UIC allocates and ERA mirrors, split out so that the two halves of the numbering answer separately. Same source and same terms as era-orgs.json: from the European Union Agency for Railways at https://teleref.era.europa.eu/, reproduction authorised provided the source is acknowledged, so keep the credit wherever the table goes: source, European Union Agency for Railways. Rebuilt by scripts/build-era-orgs.py with scripts/rics-era-overrides.json applied on top; do not edit by hand, put corrections in that file.",
-"_edition": "2026-11-07",
+"_edition": "2026-12-07",
 "orgs": {
 "0000": {
 "n": "Unspecified (RICS 0)"
@@ -264,11 +264,6 @@
 "a": "ATOC Ltd",
 "c": "GB"
 },
-"1172": {
-"n": "Srbija Voz a.d.",
-"a": "SV",
-"c": "RS"
-},
 "1176": {
 "n": "Entur AS",
 "a": "Entur",
@@ -360,11 +355,6 @@
 "n": "ACP Marketing Canada Inc.",
 "a": "ACP-Eurail",
 "c": "CA"
-},
-"3096": {
-"n": "DB Cargo Schweiz GmbH",
-"a": "DBCCH",
-"c": "CH"
 },
 "3149": {
 "n": "SPRINGMASTER",
@@ -1256,6 +1246,21 @@
 "n": "WagonLab SA",
 "a": "WGLB",
 "c": "CH"
+},
+"6124": {
+"n": "Verkehrsbetriebe Schaffhausen",
+"a": "vbsh",
+"c": "CH"
+},
+"6125": {
+"n": "Veidekke Entreprenør AS",
+"a": "VEIDE",
+"c": "NO"
+},
+"6126": {
+"n": "LOG RAIL.SR DOO BEOGRAD",
+"a": "LOG RAIL.SR DOO",
+"c": "RS"
 },
 "7085": {
 "n": "Chemoil Logistics AG",

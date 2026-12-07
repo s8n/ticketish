@@ -1,6 +1,6 @@
 {
 "_note": "Organisation Codes from the Organisation Code Register (OCR) published by the European Union Agency for Railways at https://teleref.era.europa.eu/. Reproduction is authorised provided the source is acknowledged, per ERA's copyright notice at https://www.era.europa.eu/content/disclaimer-and-copyright-notice, so keep this credit wherever the table goes: source, European Union Agency for Railways. Modified from the original: of the fifteen columns ERA publishes only the code, the organisation name, the acronym and the country are kept, the country as a two letter code, the address, contact and role columns are dropped, second codes are listed as further keys for the same organisation, and codes from the revoked sheet are included with their revocation date. Use is subject to ERA's Terms of Use, https://teleref.era.europa.eu/termsOfUsage-OCR-v1.0.pdf. Rebuilt by scripts/build-era-orgs.py; do not edit by hand, put corrections in the OVERRIDES map in src/lib/tickets/uic/era-orgs.ts.",
-"_edition": "2026-11-07",
+"_edition": "2026-12-07",
 "orgs": {
 "0006": {
 "n": "Stena Line Holland BV",
@@ -200,6 +200,11 @@
 "n": "Posázavský Pacifik - doprava s.r.o.",
 "a": "PP",
 "c": "CZ"
+},
+"0294": {
+"n": "North Sea Port SE",
+"a": "North Sea Port",
+"c": "NL"
 },
 "02OK": {
 "n": "Puma Energy Baltics AS",
@@ -482,6 +487,10 @@
 "a": "FERRS",
 "c": "RO"
 },
+"0KJ8": {
+"n": "HWP Substanzbau GmbH Zweigniederlassung Hang- & Felssicherung",
+"c": "DE"
+},
 "0M4D": {
 "n": "František Kostrhoun",
 "c": "CZ"
@@ -756,6 +765,11 @@
 "a": "Renfe Viajeros / RENFV",
 "c": "ES"
 },
+"1172": {
+"n": "Srbija Voz a.d.",
+"a": "SV",
+"c": "RS"
+},
 "1174": {
 "n": "SJ AB",
 "c": "SE"
@@ -804,6 +818,11 @@
 "n": "SNCF-Voyageurs",
 "a": "SNCF Voyageurs",
 "c": "FR"
+},
+"1191": {
+"n": "Zweckverband Öffentlicher Personennahverkehr Rheinland-Pfalz Süd",
+"a": "ZÖPNV Süd",
+"c": "DE"
 },
 "11TA": {
 "n": "MCG SMART PROJECT SRL",
@@ -953,6 +972,11 @@
 "1751": {
 "n": "SpirOps",
 "c": "FR"
+},
+"1784": {
+"n": "Saarstahl AG",
+"a": "SAG",
+"c": "DE"
 },
 "179B": {
 "n": "Yapıray Demiryolu İnşaat Sistemleri Sanayi ve Ticaret A.Ş",
@@ -1448,6 +1472,11 @@
 "n": "O.M.D.S. srl",
 "c": "IT"
 },
+"2163": {
+"n": "Fundacja RailOps",
+"a": "RailOps",
+"c": "PL"
+},
 "2169": {
 "n": "Kraftverkehr Schwalmtal von der Forst GmbH & Co. KG",
 "a": "KVS",
@@ -1650,6 +1679,11 @@
 "n": "Captrain Italia Srl",
 "a": "CTI",
 "c": "IT"
+},
+"22PP": {
+"n": "M&W GmbH",
+"a": "HRB 6783",
+"c": "DE"
 },
 "2343": {
 "n": "Gyor-Sopron-Ebenfurti Vasút Zrt. Gépészet",
@@ -1910,6 +1944,11 @@
 "n": "Nord Terminals AS",
 "c": "EE"
 },
+"2JBV": {
+"n": "DMK RAIL sp. z o.o.",
+"a": "DMK RAIL",
+"c": "PL"
+},
 "2JDW": {
 "n": "DUOmobile GmbH",
 "a": "DUO",
@@ -1921,7 +1960,7 @@
 "c": "LT"
 },
 "2JMS": {
-"n": "JKS RAIL CZECHIA s.r.o.",
+"n": "JKS RAIL CZECHIA, s.r.o.",
 "a": "JKSRCZ",
 "c": "CZ"
 },
@@ -2084,6 +2123,10 @@
 "n": "Costruzioni Linee Ferroviarie S.p.A.",
 "a": "CLF",
 "c": "IT"
+},
+"2Y3V": {
+"n": "TSO EF",
+"c": "FR"
 },
 "2Y6L": {
 "n": "Autorità di Sistema Portuale del Mare Adriatico Centrale",
@@ -2472,6 +2515,11 @@
 "n": "Arriva Personenvervoer Nederland B.V.",
 "a": "NLAN",
 "c": "NL"
+},
+"3096": {
+"n": "DB Cargo Schweiz GmbH",
+"a": "DBCCH",
+"c": "CH"
 },
 "3098": {
 "n": "Bulgarian Railway Company EAD",
@@ -4988,8 +5036,7 @@
 },
 "3655": {
 "n": "ENNA Transport d.o.o.",
-"a": "ENNA",
-"c": "HR"
+"revoked": "2026-12-07"
 },
 "3657": {
 "n": "REKOP s.r.o.",
@@ -6684,6 +6731,10 @@
 "a": "KybernosESG",
 "c": "AT"
 },
+"3KMJ": {
+"n": "CMA-BAU GmbH",
+"c": "DE"
+},
 "3LY6": {
 "n": "Teplárna Otrokovice a.s.",
 "a": "TOT a.s.",
@@ -7408,8 +7459,7 @@
 },
 "4150": {
 "n": "Hörseltalbahn GmbH",
-"a": "HTB",
-"c": "DE"
+"revoked": "2024-02-23"
 },
 "4151": {
 "n": "Hermann Uhl KG Ortenau",
@@ -8630,9 +8680,19 @@
 "a": "SBI",
 "c": "DE"
 },
+"4807": {
+"n": "go.Rheinland GmbH",
+"a": "go.R",
+"c": "DE"
+},
 "4877": {
 "n": "M.A.D. Logistikgesellschaft mbH",
 "c": "AT"
+},
+"4882": {
+"n": "ENE20 a.s.",
+"a": "ENE20",
+"c": "CZ"
 },
 "48LA": {
 "n": "Boda United Technology Pte Ltd",
@@ -10349,6 +10409,7 @@
 },
 "5310": {
 "n": "Teutoburger Wald Eisenbahn GmbH",
+"a": "TWE",
 "c": "DE"
 },
 "5311": {
@@ -12361,7 +12422,7 @@
 },
 "5736": {
 "n": "ART Altmann Rail Traction GmbH",
-"a": "ART Altmann",
+"a": "ART",
 "c": "DE"
 },
 "5737": {
@@ -12517,6 +12578,10 @@
 "n": "Tronos AG",
 "a": "TRON",
 "c": "CH"
+},
+"5958": {
+"n": "NH Doprava s.r.o.",
+"c": "CZ"
 },
 "598X": {
 "n": "Università di Roma la Sapienza",
@@ -12798,6 +12863,10 @@
 "a": "RLCZ",
 "c": "CZ"
 },
+"5TBV": {
+"n": "SR Verwaltungsgesellschaft mbH",
+"c": "DE"
+},
 "5TLR": {
 "n": "CRRC Qingdao Sifang Rolling Stock Research Institute Co. Ltd",
 "a": "CRRCSRI",
@@ -12851,6 +12920,11 @@
 },
 "5ZEV": {
 "n": "Railservis s.r.o",
+"c": "CZ"
+},
+"6028": {
+"n": "BARAWA s.r.o.",
+"a": "BARAWA",
 "c": "CZ"
 },
 "6044": {
@@ -12979,6 +13053,10 @@
 "a": "FCC",
 "c": "RO"
 },
+"66VD": {
+"n": "Speed Train sp. z o.o.",
+"c": "PL"
+},
 "66VH": {
 "n": "Trace Group Hold PLC",
 "c": "BG"
@@ -12996,6 +13074,10 @@
 "67NJ": {
 "n": "Rail Consulting, s.r.o.",
 "c": "SK"
+},
+"67PW": {
+"n": "Gebrüder Lutz Bauunternehmung GmbH & Co. KG",
+"c": "DE"
 },
 "680S": {
 "n": "PEAC (Austria) GmbH",
@@ -13249,8 +13331,7 @@
 "c": "DE"
 },
 "6VZE": {
-"n": "Commerz Real Mobilienleasing GmbH",
-"a": "CRML",
+"n": "Commerz Leasing GmbH",
 "c": "DE"
 },
 "6W57": {
@@ -13266,6 +13347,11 @@
 "6XGA": {
 "n": "RNG-Rhein-Neckar-Gleisbau GmbH",
 "a": "RNG",
+"c": "DE"
+},
+"6XIF": {
+"n": "Railpool 6 GmbH & Co. KG",
+"a": "Railpool 6",
 "c": "DE"
 },
 "6XKH": {
@@ -13306,6 +13392,15 @@
 "a": "LSE",
 "c": "DE"
 },
+"7093": {
+"n": "Zweckverband Nahverkehr Westfalen-Lippe",
+"a": "NWL",
+"c": "DE"
+},
+"7149": {
+"n": "Gracjan Iwaniuk IG",
+"c": "PL"
+},
 "7187": {
 "n": "Voyages SNCF Benelux SPRL",
 "a": "VSB",
@@ -13319,6 +13414,10 @@
 "71E7": {
 "n": "Deutsche Leasing ČR, spol. s r.o.",
 "c": "CZ"
+},
+"71F4": {
+"n": "Taunus Schnellbahn e.V.",
+"c": "DE"
 },
 "71ME": {
 "n": "Förderverein Bürgerbahnhof Güsen e.V.",
@@ -13389,6 +13488,11 @@
 "n": "CPK sp. z o.o.",
 "c": "PL"
 },
+"7643": {
+"n": "ZW-Baggerservice M. Ahsani",
+"a": "ZWBMA",
+"c": "DE"
+},
 "768T": {
 "n": "RIMEF Srl",
 "a": "RIMEF",
@@ -13416,6 +13520,10 @@
 "77B9": {
 "n": "Railsupport AS",
 "c": "NO"
+},
+"77BG": {
+"n": "Ok.go MobilitätsAG",
+"c": "DE"
 },
 "77D0": {
 "n": "MATERIEL SERVICE FERROVIAIRE",
@@ -13746,6 +13854,10 @@
 "a": "TSE",
 "c": "TR"
 },
+"7VWS": {
+"n": "Nordic RE Finance AB",
+"revoked": "2026-01-20"
+},
 "7WJ6": {
 "n": "CZ Loko Italia Srl",
 "c": "IT"
@@ -13984,6 +14096,11 @@
 "a": "Promet",
 "c": "PL"
 },
+"8A9T": {
+"n": "LOM.LV UZŅĒMUMS, SIA",
+"a": "LOM.LV",
+"c": "LV"
+},
 "8AF5": {
 "n": "ASTRA TRANS CARPATIC SRL",
 "a": "ATC",
@@ -13993,6 +14110,10 @@
 "n": "TAURON Wytwarzanie S.A. o/Elektrownia Stalowa Wola",
 "a": "TAURON Wytwarzanie S.A",
 "c": "PL"
+},
+"8BXV": {
+"n": "Petr Laciga",
+"c": "CZ"
 },
 "8C00": {
 "n": "STM Technology Sp. z o. o.",
@@ -14298,6 +14419,11 @@
 "911J": {
 "n": "LogiRAIL S.M.E. S.A",
 "c": "ES"
+},
+"9165": {
+"n": "S-Bahn München (MoBY-App)",
+"a": "SBM",
+"c": "DE"
 },
 "9183": {
 "n": "Duisburger Verkehrsgesellschaft AG",
@@ -14737,6 +14863,11 @@
 "a": "MFL",
 "c": "AT"
 },
+"9Z2K": {
+"n": "DEUTSCHE LEASING ROMANIA IFN S.A",
+"a": "DLRO",
+"c": "RO"
+},
 "9ZIH": {
 "n": "Railtrans International CEE s.r.o.",
 "a": "RTI CEE s.r.o.",
@@ -14923,6 +15054,11 @@
 "AEFY": {
 "n": "cz loko italia",
 "c": "IT"
+},
+"AG3P": {
+"n": "ALYSER ALQUILERES Y SERVICIOS 2026 S.L.",
+"a": "ALYSER",
+"c": "ES"
 },
 "AG6H": {
 "n": "SINIAT",
@@ -16207,10 +16343,19 @@
 "n": "Jaguar 02 LTD",
 "c": "BG"
 },
+"DH1O": {
+"n": "Jan Nyári",
+"c": "CZ"
+},
 "DH5S": {
 "n": "SIA Trans Vagon Group",
 "a": "SIA TVG",
 "c": "LV"
+},
+"DH8A": {
+"n": "Alpha Rail Network SRL",
+"a": "ARN",
+"c": "RO"
 },
 "DHSD": {
 "n": "Radionika Sp. z o.o.",
@@ -16376,8 +16521,7 @@
 },
 "DYI7": {
 "n": "DB Cargo Scandinavia",
-"a": "DBCSc",
-"c": "DK"
+"revoked": "2026-11-24"
 },
 "DYLD": {
 "n": "RC Endustri",
@@ -16424,6 +16568,15 @@
 "n": "Loja Poland Sp. z o.o.",
 "a": "LOJA",
 "c": "PL"
+},
+"EMKD": {
+"n": "NORKA Norddeutsche Kunststoff- und Elektro-Gesellschaft Stäcker mbH & Co. KG",
+"c": "DE"
+},
+"EN3W": {
+"n": "FS International S.p.A.",
+"a": "FSI",
+"c": "IT"
 },
 "EPPR": {
 "n": "CER Hungary Central-European Railway Transport, Trading and Service Co.",
@@ -16782,6 +16935,11 @@
 "n": "MoveMaint Bahntechnik GmbH",
 "a": "MMBT",
 "c": "DE"
+},
+"FUY7": {
+"n": "Limited Liability Company \"ACBR\"",
+"a": "ACBR",
+"c": "LV"
 },
 "FV28": {
 "n": "ALUEX,s.r.o.",
@@ -18194,7 +18352,7 @@
 },
 "JCLA": {
 "n": "Railway Agency of Montenegro",
-"a": "UZZ",
+"a": "AZZCG",
 "c": "ME"
 },
 "JCME": {
@@ -18545,6 +18703,11 @@
 "a": "COMSA",
 "c": "ES"
 },
+"K7LI": {
+"n": "TFG Transfracht GmbH",
+"a": "TFG",
+"c": "DE"
+},
 "K92A": {
 "n": "Rent-Komtrans sp. z o.o. sp.k.",
 "c": "PL"
@@ -18637,7 +18800,7 @@
 "c": "IT"
 },
 "KFES": {
-"n": "Touristik-Eisenbahn Lüneburger Heide GmbH",
+"n": "Touristik - Eisenbahn Lüneburger Heide GmbH",
 "a": "TEL",
 "c": "DE"
 },
@@ -18858,6 +19021,7 @@
 },
 "KW97": {
 "n": "Selskabet af den 13.01.2026 A/S",
+"a": "DSB Vores Tog",
 "c": "DK"
 },
 "KWA7": {
@@ -19168,6 +19332,11 @@
 "n": "Daisy plus, s.r.o.",
 "c": "SK"
 },
+"LQ7D": {
+"n": "Luna Rail GmbH",
+"a": "Luna Rail",
+"c": "DE"
+},
 "LQB6": {
 "n": "A-Train AB",
 "c": "SE"
@@ -19226,6 +19395,11 @@
 "n": "AGU PW Szczepan Kuśmierek",
 "a": "AGU PW",
 "c": "PL"
+},
+"LY7E": {
+"n": "GoVolta Exploitation B.V.",
+"a": "GV",
+"c": "NL"
 },
 "LY87": {
 "n": "Qantos GmbH",
@@ -19424,6 +19598,11 @@
 "n": "railaid rosendahl GmbH",
 "a": "RAID",
 "c": "DE"
+},
+"MH7Q": {
+"n": "G. Tim-Co. Vasúti Járműműszaki Szolgáltató és Kereskedelmi Kft.",
+"a": "TIMCO",
+"c": "HU"
 },
 "MHAH": {
 "n": "Ferrocarril del Valle del Sil, SL",
@@ -20486,6 +20665,11 @@
 "n": "Medway Shunting Srl",
 "a": "MDWS",
 "c": "IT"
+},
+"OUZR": {
+"n": "M&W GbR",
+"a": "M&W",
+"c": "DE"
 },
 "OV2W": {
 "n": "Stegra Boden AB",
@@ -22143,7 +22327,7 @@
 "c": "DE"
 },
 "P0C4": {
-"n": "Autoritatea Feroviara Romana - Organismul Notificat Feroviar Roman",
+"n": "Transportstyrelsen",
 "a": "TS",
 "c": "SE"
 },
@@ -22928,7 +23112,7 @@
 },
 "P0HD": {
 "n": "Hörseltalbahn GmbH",
-"revoked": "2024-02-23"
+"revoked": "2026-12-07"
 },
 "P0HE": {
 "n": "PATENTES TALGO S.L.U.",
@@ -24428,6 +24612,11 @@
 "n": "UK (in respect of Northern Ireland) Authority",
 "c": "GB"
 },
+"S5QI": {
+"n": "Rhön-Zügle e.V.",
+"a": "RZEV",
+"c": "DE"
+},
 "S64A": {
 "n": "Greenbrier Leasing Europe B.V.",
 "a": "GBXEU",
@@ -25362,6 +25551,11 @@
 "a": "RWS",
 "c": "DE"
 },
+"VLR2": {
+"n": "Skinest Latvija SIA",
+"a": "SKL",
+"c": "LV"
+},
 "VM6R": {
 "n": "SERWIS POJAZDÓW KOLEJOWYCH A. KORCZ SPÓŁKA JAWNA",
 "a": "SPK Korcz",
@@ -25496,6 +25690,11 @@
 },
 "VXMH": {
 "n": "CERP Solution, a.s.",
+"c": "CZ"
+},
+"VXUJ": {
+"n": "Green Planet Solution, s.r.o.",
+"a": "Green Planet Solution",
 "c": "CZ"
 },
 "VXYZ": {
@@ -26029,6 +26228,10 @@
 "a": "KUK - Rail",
 "c": "PL"
 },
+"XYL9": {
+"n": "GP YRONSTONE CAPITAL SRL",
+"c": "RO"
+},
 "Y0SK": {
 "n": "CREDITAS Mobility Eden 1.0 sro",
 "a": "CLM Eden 1.0",
@@ -26047,6 +26250,11 @@
 "Y1GB": {
 "n": "Hector Rail GmbH",
 "revoked": "2024-04-04"
+},
+"Y1KK": {
+"n": "HGK Logistics and Intermodal GmbH",
+"a": "HGKLI",
+"c": "DE"
 },
 "Y2CI": {
 "n": "ELECNOR SYP SAU",
@@ -26817,7 +27025,7 @@
 "c": "DE"
 },
 "ZU4K": {
-"n": "RailLogistix UG (haftungsbeschränkt)",
+"n": "RailLogistiX GmbH",
 "c": "DE"
 },
 "ZU50": {
