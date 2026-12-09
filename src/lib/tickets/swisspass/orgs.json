@@ -4200,6 +4200,10 @@
 "n": "SNCB Verbindungen Bruxelles Airport",
 "a": "SNCB 4___$"
 },
+"1700": {
+"n": "Twiliner AG",
+"a": "Twiliner"
+},
 "1708": {
 "n": "SEALINK 3 Fishguard-Rosslare",
 "a": "SEALINK 3$",
@@ -5187,6 +5191,10 @@
 "n": "Verein Bus alpin",
 "a": "VBA"
 },
+"3206": {
+"n": "Einwohnergemeinde Alpnach",
+"a": "EGA"
+},
 "3219": {
 "n": "Minoan Lines SA Griechenland",
 "a": "MINOAN"
@@ -5221,6 +5229,10 @@
 "3385": {
 "n": "BLS Lötschbergbahn $",
 "a": "BLS-bls $"
+},
+"3634": {
+"n": "Deutschlandtarifverbund GmbH",
+"a": "DTVG"
 },
 "3849": {
 "n": "Verkehrsbetriebe Zürich INFO+",
@@ -5329,6 +5341,14 @@
 },
 "5088": {
 "n": "TPG62"
+},
+"5089": {
+"n": "movodis SA",
+"a": "MOVO"
+},
+"5090": {
+"n": "Hafenbahn Schweiz AG FVP",
+"a": "HBS-fvp"
 },
 "5998": {
 "n": "Aufgehobene KTU",
@@ -5724,7 +5744,7 @@
 "a": "RSZ"
 },
 "7088": {
-"n": "Trägerverein Historische Postautolinie",
+"n": "Trägerverein Historische Postautos",
 "a": "THP"
 },
 "7089": {
@@ -5758,6 +5778,10 @@
 "7096": {
 "n": "Gurtenbahn Ersatzverkehr",
 "a": "GB-EV"
+},
+"7097": {
+"n": "GLCT des Transports Publics Transfrontaliers",
+"a": "GLCT"
 },
 "7136": {
 "n": "Aare Seeland mobil Ersatzverkehr",
