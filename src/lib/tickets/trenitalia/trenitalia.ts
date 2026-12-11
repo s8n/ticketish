@@ -29,10 +29,11 @@
  * them are not identified, so a longer code on another ticket may start
  * earlier.
  *
- * The departure time has not been found: the printed time is not stored as
- * minutes from midnight, from the start of the year, as hours and minutes or
- * in BCD, which fits a barcode that identifies a booking rather than
- * describing it.
+ * The departure time is only a half hour slot, in the six bits between the
+ * destination and the train number: 1 is 00:00 to 00:29, 2 is 00:30 to
+ * 00:59, and so on, with 0 left for none. The minute the ticket prints is
+ * not stored anywhere, so the slot is all there is to show. Confirmed on
+ * tickets across seven different slots, morning to evening.
  */
 import { Bits } from '../bits.ts';
 import { resolveDayOfYear } from '../dates.ts';
@@ -55,6 +56,8 @@ export interface TrenitaliaTicket {
 	/** Departure date (ISO). The payload holds only a day of the year. */
 	departureDate: string | null;
 	dayOfYear: number;
+	/** The half hour the train departs in, as HH:MM, or null where unset. */
+	departureWindow: { from: string; to: string } | null;
 	trainNumber: number;
 	/** UIC location code, or null where the field holds none. */
 	originStation: number | null;
@@ -83,6 +86,17 @@ function station(d: Bits, start: number): number | null {
 	return code >= 1000000 && code <= 9999999 ? code : null;
 }
 
+const hhmm = (minutes: number): string =>
+	`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** Slot n covers the half hour starting (n - 1) * 30 minutes after midnight. */
+function departureWindow(d: Bits): { from: string; to: string } | null {
+	const slot = d.int(171, 177);
+	if (slot < 1 || slot > 48) return null;
+	const start = (slot - 1) * 30;
+	return { from: hhmm(start), to: hhmm(start + 29) };
+}
+
 export function isTrenitalia(data: Uint8Array): boolean {
 	if (data.length !== 67) return false;
 	const version = (data[0] >> 4) & 0x0f;
@@ -102,6 +116,7 @@ export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): Treni
 		ticketType: d.int(22, 27),
 		departureDate: resolveDayOfYear(dayOfYear, now),
 		dayOfYear,
+		departureWindow: departureWindow(d),
 		trainNumber: d.int(177, 194),
 		originStation: station(d, 116),
 		destinationStation: station(d, 147),

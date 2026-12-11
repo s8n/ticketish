@@ -170,6 +170,7 @@ describe('Trenitalia tickets', () => {
 		train = 1234,
 		origin = 8306421,
 		destination = 8301700,
+		slot = 29,
 		coach = 8,
 		seatNumber = 4,
 		seatLetter = 'D',
@@ -182,6 +183,7 @@ describe('Trenitalia tickets', () => {
 		w.padTo(43).int(dayOfYear, 9); // bits 43..52
 		w.padTo(116).int(origin, 24); // bits 116..140
 		w.padTo(147).int(destination, 24); // bits 147..171
+		w.int(slot, 6); // bits 171..177
 		w.padTo(177).int(train, 17); // bits 177..194
 		w.padTo(246).int(coach, 4); // bits 246..250
 		w.padTo(251).int(seatNumber, 6); // bits 251..257, one spare bit before it
@@ -224,6 +226,23 @@ describe('Trenitalia tickets', () => {
 		const t = parseTrenitalia(trenitalia({ origin: 0, destination: 42 }), REFERENCE);
 		expect(t.originStation).toBeNull();
 		expect(t.destinationStation).toBeNull();
+	});
+
+	it('reads the departure as a half hour slot', () => {
+		// slot 29 is the 29th half hour of the day
+		expect(parseTrenitalia(trenitalia(), REFERENCE).departureWindow).toEqual({
+			from: '14:00',
+			to: '14:29'
+		});
+		expect(parseTrenitalia(trenitalia({ slot: 1 }), REFERENCE).departureWindow).toEqual({
+			from: '00:00',
+			to: '00:29'
+		});
+		expect(parseTrenitalia(trenitalia({ slot: 48 }), REFERENCE).departureWindow).toEqual({
+			from: '23:30',
+			to: '23:59'
+		});
+		expect(parseTrenitalia(trenitalia({ slot: 0 }), REFERENCE).departureWindow).toBeNull();
 	});
 
 	it('stores the seat number as an integer, not as digits', () => {

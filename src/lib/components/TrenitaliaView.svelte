@@ -23,6 +23,10 @@
 
 	const rows = $derived<Row[]>([
 		['Departure', fmtDateOrNull(ticket.departureDate)],
+		[
+			'Departs between',
+			ticket.departureWindow ? `${ticket.departureWindow.from} and ${ticket.departureWindow.to}` : null
+		],
 		['Place', place || 'No reservation'],
 		['PNR', ticket.pnr || null],
 		['CP', ticket.cp || null],
