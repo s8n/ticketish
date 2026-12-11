@@ -168,6 +168,8 @@ describe('Trenitalia tickets', () => {
 	function trenitalia({
 		dayOfYear = 198,
 		train = 1234,
+		origin = 8306421,
+		destination = 8301700,
 		coach = 8,
 		seatNumber = 4,
 		seatLetter = 'D',
@@ -177,6 +179,8 @@ describe('Trenitalia tickets', () => {
 		const w = new BitWriter();
 		w.int(2, 4).int(83, 14).int(0, 4).int(16, 5); // version, RICS, key id, type 16
 		w.padTo(43).int(dayOfYear, 9); // bits 43..52
+		w.padTo(116).int(origin, 24); // bits 116..140
+		w.padTo(147).int(destination, 24); // bits 147..171
 		w.padTo(177).int(train, 17); // bits 177..194
 		w.padTo(246).int(coach, 4); // bits 246..250
 		w.padTo(251).int(seatNumber, 6); // bits 251..257, one spare bit before it
@@ -197,12 +201,26 @@ describe('Trenitalia tickets', () => {
 		expect(t.dayOfYear).toBe(198);
 		expect(t.departureDate).toBe('2026-07-17');
 		expect(t.trainNumber).toBe(1234);
+		expect(t.originStation).toBe(8306421);
+		expect(t.destinationStation).toBe(8301700);
 		expect(t.coach).toBe(8);
 		expect(t.seat).toBe('4D');
 		expect(t.pnr).toBe('ABCDEF');
 		// a zero at the end is part of the PNR, not padding
 		expect(parseTrenitalia(trenitalia({ pnr: 'XY1200' }), REFERENCE).pnr).toBe('XY1200');
 		expect(t.entitlementNumber).toBe(1234567890);
+	});
+
+	it('reads station codes above 23 bits, for trains that leave Italy', () => {
+		// Paris Gare de Lyon is 8727100, which does not fit in 23 bits
+		const t = parseTrenitalia(trenitalia({ destination: 8727100 }), REFERENCE);
+		expect(t.destinationStation).toBe(8727100);
+	});
+
+	it('shows no station where the field holds no UIC code', () => {
+		const t = parseTrenitalia(trenitalia({ origin: 0, destination: 42 }), REFERENCE);
+		expect(t.originStation).toBeNull();
+		expect(t.destinationStation).toBeNull();
 	});
 
 	it('stores the seat number as an integer, not as digits', () => {

@@ -15,9 +15,18 @@
  * character from the same alphabet, so seat 21D stores 21 rather than the
  * digits "2" and "1".
  *
- * Departure time and station codes are deliberately absent: several
- * encodings were tried against all three tickets and none matched, which
- * fits a barcode that identifies a booking rather than describing it.
+ * The origin and destination are UIC location codes, 24 bits each, with
+ * seven bits between them that are not identified. Read against a ticket
+ * whose train number the published timetable runs between exactly the two
+ * stations the codes name. Every code that ticket could check had a zero top
+ * bit, so whether the fields start there or one bit later is settled by
+ * width rather than by data: 23 bits stops short of 8388608, and the codes
+ * for the Netherlands, Belgium, Luxembourg, France and Switzerland are all
+ * above it, which a carrier that sells through to Paris and Zürich needs.
+ *
+ * The departure time has not been found. Several encodings were tried and
+ * none matched, which fits a barcode that identifies a booking rather than
+ * describing it.
  */
 import { Bits } from '../bits.ts';
 import { resolveDayOfYear } from '../dates.ts';
@@ -40,6 +49,9 @@ export interface TrenitaliaTicket {
 	departureDate: string | null;
 	dayOfYear: number;
 	trainNumber: number;
+	/** UIC location code, or null where the field holds none. */
+	originStation: number | null;
+	destinationStation: number | null;
 	/** 0 on tickets without a reservation, e.g. regional fares. */
 	coach: number;
 	seat: string;
@@ -51,6 +63,15 @@ function seatOf(d: Bits): string {
 	const number = d.int(251, 257);
 	if (!number) return '';
 	return `${number}${d.strAlpha(257, 263).trim().replace(/^0$/, '')}`;
+}
+
+/**
+ * A UIC location code is seven digits. Anything else, a zero above all, is
+ * shown as no station rather than as a number that names nothing.
+ */
+function station(d: Bits, start: number): number | null {
+	const code = d.int(start, start + 24);
+	return code >= 1000000 && code <= 9999999 ? code : null;
 }
 
 export function isTrenitalia(data: Uint8Array): boolean {
@@ -73,6 +94,8 @@ export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): Treni
 		departureDate: resolveDayOfYear(dayOfYear, now),
 		dayOfYear,
 		trainNumber: d.int(177, 194),
+		originStation: station(d, 116),
+		destinationStation: station(d, 147),
 		coach: d.int(246, 250),
 		seat: seatOf(d),
 		pnr: pnr(d, 270),
