@@ -49,3 +49,53 @@
 	{rows}
 	note="Data may be incomplete, specification unavailable."
 />
+
+<details class="raw">
+	<summary>Unidentified fields ({ticket.unidentified.length} ranges)</summary>
+	<dl class="unidentified">
+		{#each ticket.unidentified as f (f.start)}
+			<dt>{f.end - f.start === 1 ? `Bit ${f.start}` : `Bits ${f.start}–${f.end - 1}`}</dt>
+			<dd>
+				<code class="bits">{f.bits}</code>
+				{#if f.value !== null && f.end - f.start > 1}<span class="value">= {f.value}</span>{/if}
+				<span class="hint">{f.hint}</span>
+			</dd>
+		{/each}
+	</dl>
+</details>
+
+<style>
+	.raw {
+		margin-top: 0.7rem;
+	}
+	summary {
+		cursor: pointer;
+		font-size: 0.78rem;
+		color: var(--ink-soft);
+	}
+	.unidentified {
+		margin: 0.5rem 0 0;
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 0.35rem 0.8rem;
+		font-size: 0.8rem;
+	}
+	dt {
+		color: var(--ink-soft);
+		white-space: nowrap;
+	}
+	dd {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		min-width: 0;
+	}
+	.bits {
+		overflow-wrap: anywhere;
+	}
+	.value,
+	.hint {
+		color: var(--ink-soft);
+	}
+</style>

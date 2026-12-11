@@ -13,7 +13,7 @@ import { parseTcdd } from '../src/lib/tickets/tcdd/tcdd.ts';
 import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts';
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
 import { parseSsb1 } from '../src/lib/tickets/ssb/ssb1.ts';
-import { parseTrenitalia } from '../src/lib/tickets/trenitalia/trenitalia.ts';
+import { parseTrenitalia, UNIDENTIFIED } from '../src/lib/tickets/trenitalia/trenitalia.ts';
 import { BitWriter, ascii } from './helpers/build.ts';
 
 describe('TCDD tickets', () => {
@@ -272,6 +272,28 @@ describe('Trenitalia tickets', () => {
 		expect(t.coach).toBe(0);
 		expect(t.seat).toBe('');
 		expect(t.pnr).toBe('ABCDEF');
+	});
+
+	it('lists every bit no field reads, exactly once', () => {
+		// the ranges the parser reads, by field
+		const read: [number, number][] = [
+			[0, 4], [4, 18], [22, 27], [43, 52], [77, 109], [116, 140], [147, 171],
+			[171, 177], [177, 194], [240, 246], [246, 250], [250, 251], [251, 257],
+			[257, 263], [270, 306], [367, 403], [468, 500]
+		];
+		const seen = new Array(67 * 8).fill(0);
+		for (const [s, e] of [...read, ...UNIDENTIFIED.map(([s, e]) => [s, e] as [number, number])])
+			for (let i = s; i < e; i++) seen[i]++;
+		expect(seen.every((n) => n === 1)).toBe(true);
+	});
+
+	it('shows the unidentified bits as they are', () => {
+		const t = parseTrenitalia(trenitalia(), REFERENCE);
+		const flag = t.unidentified.find((f) => f.start === 109)!;
+		expect(flag.bits).toBe('1');
+		expect(flag.value).toBe(1);
+		// too wide for a number, so only the bits
+		expect(t.unidentified.find((f) => f.start === 412)!.value).toBeNull();
 	});
 
 	it('stores the seat number as an integer, not as digits', () => {

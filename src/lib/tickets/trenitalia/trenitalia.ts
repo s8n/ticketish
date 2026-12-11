@@ -86,6 +86,60 @@ export interface TrenitaliaTicket {
 	/** The code printed as CP, empty where the field is zero. */
 	cp: string;
 	entitlementNumber: number;
+	/** Every bit no field above reads, in ranges, with what is known of each. */
+	unidentified: UnidentifiedField[];
+}
+
+export interface UnidentifiedField {
+	start: number;
+	/** Exclusive. */
+	end: number;
+	/** The bits as 0s and 1s, most significant first. */
+	bits: string;
+	/** The bits as one unsigned number, where they fit in 32. */
+	value: number | null;
+	/** What is known of the range from the tickets read so far. */
+	hint: string;
+}
+
+/**
+ * The ranges no field reads. Together with the fields they cover the
+ * payload exactly once, which a test checks, so a bit cannot fall out of
+ * both. The hints describe what the tickets read so far had there.
+ */
+export const UNIDENTIFIED: readonly (readonly [start: number, end: number, hint: string])[] = [
+	[18, 22, 'Where SSB puts the signature key id. Zero on every ticket seen.'],
+	[27, 43, 'The same on every ticket seen.'],
+	[
+		52,
+		61,
+		'A day of the year: the travel day plus 3 on Frecciarossa tickets, the travel day itself on regional ones.'
+	],
+	[61, 77, 'Zero on every ticket seen.'],
+	[109, 110, 'Set on every ticket seen.'],
+	[110, 116, 'Zero on every ticket seen.'],
+	[140, 147, 'The same on every ticket seen.'],
+	[194, 240, 'Zero on every ticket seen.'],
+	[263, 270, 'Zero on every ticket seen.'],
+	[306, 343, 'Zero on every ticket seen.'],
+	[343, 355, 'Filled where the ticket has a CP, with the same value on every one seen.'],
+	[355, 367, 'Zero on every ticket seen.'],
+	[403, 412, 'Bit 408 is set on an unreserved regional ticket and clear on the rest.'],
+	[412, 468, 'The same on every ticket seen.'],
+	[500, 527, 'Filled only on a ticket printed at a counter.'],
+	[
+		527,
+		536,
+		'A day of the year. Equal to the travel day on every ticket seen, all of which were bought on the day they were used, so it may be either.'
+	]
+];
+
+function unidentified(d: Bits): UnidentifiedField[] {
+	return UNIDENTIFIED.map(([start, end, hint]) => {
+		let bits = '';
+		for (let i = start; i < end; i++) bits += d.bit(i);
+		return { start, end, bits, value: end - start <= 32 ? d.int(start, end) : null, hint };
+	});
 }
 
 /** Set on regional reservations, where the coach and seat bits are not a place. */
@@ -156,6 +210,7 @@ export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): Treni
 		seat: seatOf(d),
 		pnr: pnr(d, 270),
 		cp: pnr(d, 367),
-		entitlementNumber: d.int(468, 500)
+		entitlementNumber: d.int(468, 500),
+		unidentified: unidentified(d)
 	};
 }
