@@ -174,6 +174,7 @@ describe('Trenitalia tickets', () => {
 		seatNumber = 4,
 		seatLetter = 'D',
 		pnr = 'ABCDEF',
+		cp = '314159',
 		entitlement = 1234567890
 	} = {}) {
 		const w = new BitWriter();
@@ -186,6 +187,7 @@ describe('Trenitalia tickets', () => {
 		w.padTo(251).int(seatNumber, 6); // bits 251..257, one spare bit before it
 		w.strAlpha(seatLetter, 1); // bits 257..263
 		w.padTo(270).strAlpha(pnr, 6); // bits 270..306
+		w.padTo(367).strAlpha(cp, 6); // bits 367..403
 		w.padTo(468);
 		// the entitlement number is 32 bits, so write it in two halves
 		w.int(Math.floor(entitlement / 0x10000), 16).int(entitlement % 0x10000, 16);
@@ -206,6 +208,7 @@ describe('Trenitalia tickets', () => {
 		expect(t.coach).toBe(8);
 		expect(t.seat).toBe('4D');
 		expect(t.pnr).toBe('ABCDEF');
+		expect(t.cp).toBe('314159');
 		// a zero at the end is part of the PNR, not padding
 		expect(parseTrenitalia(trenitalia({ pnr: 'XY1200' }), REFERENCE).pnr).toBe('XY1200');
 		expect(t.entitlementNumber).toBe(1234567890);

@@ -25,6 +25,7 @@
 		['Departure', fmtDateOrNull(ticket.departureDate)],
 		['Place', place || 'No reservation'],
 		['PNR', ticket.pnr || null],
+		['CP', ticket.cp || null],
 		['Entitlement number', String(ticket.entitlementNumber)]
 	]);
 </script>

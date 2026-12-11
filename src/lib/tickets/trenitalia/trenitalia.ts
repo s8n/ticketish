@@ -16,23 +16,30 @@
  * digits "2" and "1".
  *
  * The origin and destination are UIC location codes, 24 bits each, with
- * seven bits between them that are not identified. Read against a ticket
- * whose train number the published timetable runs between exactly the two
- * stations the codes name. Every code that ticket could check had a zero top
+ * seven bits between them that are not identified. They were read against a
+ * printed ticket, whose stations they name. Its codes both had a zero top
  * bit, so whether the fields start there or one bit later is settled by
  * width rather than by data: 23 bits stops short of 8388608, and the codes
  * for the Netherlands, Belgium, Luxembourg, France and Switzerland are all
  * above it, which a carrier that sells through to Paris and Zürich needs.
  *
- * The departure time has not been found. Several encodings were tried and
- * none matched, which fits a barcode that identifies a booking rather than
+ * The code printed as CP is six 6-bit alphanumerics, the alphabet the PNR
+ * uses, at bits 367 to 403. That position and width come from one ticket:
+ * the six characters printed are the six found there, and the bits before
+ * them are not identified, so a longer code on another ticket may start
+ * earlier.
+ *
+ * The departure time has not been found: the printed time is not stored as
+ * minutes from midnight, from the start of the year, as hours and minutes or
+ * in BCD, which fits a barcode that identifies a booking rather than
  * describing it.
  */
 import { Bits } from '../bits.ts';
 import { resolveDayOfYear } from '../dates.ts';
 
 /**
- * The PNR, six 6-bit alphanumerics. A ticket without a reservation fills the
+ * A six character 6-bit alphanumeric code, which is how the PNR and the CP
+ * are both stored. A ticket without a reservation fills the
  * field with zeros, which reads as no PNR; a real one uses the full width, and
  * any zeros at its end are part of it.
  */
@@ -56,6 +63,8 @@ export interface TrenitaliaTicket {
 	coach: number;
 	seat: string;
 	pnr: string;
+	/** The code printed as CP, empty where the field is zero. */
+	cp: string;
 	entitlementNumber: number;
 }
 
@@ -99,6 +108,7 @@ export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): Treni
 		coach: d.int(246, 250),
 		seat: seatOf(d),
 		pnr: pnr(d, 270),
+		cp: pnr(d, 367),
 		entitlementNumber: d.int(468, 500)
 	};
 }
