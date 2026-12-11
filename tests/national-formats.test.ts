@@ -171,6 +171,9 @@ describe('Trenitalia tickets', () => {
 		origin = 8306421,
 		destination = 8301700,
 		slot = 29,
+		carta = 0,
+		service = 25,
+		noPlace = 0,
 		coach = 8,
 		seatNumber = 4,
 		seatLetter = 'D',
@@ -181,11 +184,15 @@ describe('Trenitalia tickets', () => {
 		const w = new BitWriter();
 		w.int(2, 4).int(83, 14).int(0, 4).int(16, 5); // version, RICS, key id, type 16
 		w.padTo(43).int(dayOfYear, 9); // bits 43..52
+		w.padTo(77).int(Math.floor(carta / 0x10000), 16).int(carta % 0x10000, 16); // bits 77..109
+		w.int(1, 1); // bit 109, set on every ticket seen
 		w.padTo(116).int(origin, 24); // bits 116..140
 		w.padTo(147).int(destination, 24); // bits 147..171
 		w.int(slot, 6); // bits 171..177
 		w.padTo(177).int(train, 17); // bits 177..194
-		w.padTo(246).int(coach, 4); // bits 246..250
+		w.padTo(240).int(service, 6); // bits 240..246
+		w.int(coach, 4); // bits 246..250
+		w.int(noPlace, 1); // bit 250
 		w.padTo(251).int(seatNumber, 6); // bits 251..257, one spare bit before it
 		w.strAlpha(seatLetter, 1); // bits 257..263
 		w.padTo(270).strAlpha(pnr, 6); // bits 270..306
@@ -243,6 +250,28 @@ describe('Trenitalia tickets', () => {
 			to: '23:59'
 		});
 		expect(parseTrenitalia(trenitalia({ slot: 0 }), REFERENCE).departureWindow).toBeNull();
+	});
+
+	it('reads the CartaFRECCIA number where the booking carries one', () => {
+		expect(parseTrenitalia(trenitalia(), REFERENCE).cartaFreccia).toBeNull();
+		expect(parseTrenitalia(trenitalia({ carta: 123456789 }), REFERENCE).cartaFreccia).toBe(
+			123456789
+		);
+	});
+
+	it('keeps the raw service code', () => {
+		expect(parseTrenitalia(trenitalia(), REFERENCE).serviceCode).toBe(25);
+		expect(parseTrenitalia(trenitalia({ service: 0 }), REFERENCE).serviceCode).toBeNull();
+	});
+
+	it('reads no place on a regional reservation', () => {
+		const t = parseTrenitalia(
+			trenitalia({ service: 34, noPlace: 1, coach: 7, seatNumber: 40, seatLetter: '3' }),
+			REFERENCE
+		);
+		expect(t.coach).toBe(0);
+		expect(t.seat).toBe('');
+		expect(t.pnr).toBe('ABCDEF');
 	});
 
 	it('stores the seat number as an integer, not as digits', () => {

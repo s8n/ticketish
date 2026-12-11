@@ -29,6 +29,19 @@
  * them are not identified, so a longer code on another ticket may start
  * earlier.
  *
+ * Bit 250, just after the coach, is set on regional tickets that carry a
+ * reservation but no seat. The coach and seat bits around it are filled on
+ * those too and do not name a place, so the parser reads no place there.
+ *
+ * The CartaFRECCIA loyalty number sits in the 32 bits before bit 109,
+ * filled on the ticket of the passenger whose card the booking was made with
+ * and zero on everyone else's. Bit 109 itself is set on every ticket seen.
+ *
+ * The six bits at 240 are filled on every reserved ticket and look like a
+ * service code: 25 on every Frecciarossa ticket, first class and standard
+ * alike, 34 on a reserved regional and 0 on an unreserved one. Those two
+ * names are a reading of three values and are labelled as unconfirmed.
+ *
  * The departure time is only a half hour slot, in the six bits between the
  * destination and the train number: 1 is 00:00 to 00:29, 2 is 00:30 to
  * 00:59, and so on, with 0 left for none. The minute the ticket prints is
@@ -62,7 +75,11 @@ export interface TrenitaliaTicket {
 	/** UIC location code, or null where the field holds none. */
 	originStation: number | null;
 	destinationStation: number | null;
-	/** 0 on tickets without a reservation, e.g. regional fares. */
+	/** The CartaFRECCIA number the booking was made with, or null. */
+	cartaFreccia: number | null;
+	/** Unconfirmed service code, or null where the field is zero. */
+	serviceCode: number | null;
+	/** 0 on tickets without a seat, e.g. regional fares. */
 	coach: number;
 	seat: string;
 	pnr: string;
@@ -71,7 +88,11 @@ export interface TrenitaliaTicket {
 	entitlementNumber: number;
 }
 
+/** Set on regional reservations, where the coach and seat bits are not a place. */
+const noPlace = (d: Bits): boolean => d.int(250, 251) === 1;
+
 function seatOf(d: Bits): string {
+	if (noPlace(d)) return '';
 	const number = d.int(251, 257);
 	if (!number) return '';
 	return `${number}${d.strAlpha(257, 263).trim().replace(/^0$/, '')}`;
@@ -97,6 +118,15 @@ function departureWindow(d: Bits): { from: string; to: string } | null {
 	return { from: hhmm(start), to: hhmm(start + 29) };
 }
 
+/**
+ * What the service codes seen so far were on. A guess from three values, so
+ * the view says so rather than presenting it as the issuer's own name.
+ */
+export const LIKELY_SERVICES: Record<number, string> = {
+	25: 'Frecciarossa',
+	34: 'Regionale'
+};
+
 export function isTrenitalia(data: Uint8Array): boolean {
 	if (data.length !== 67) return false;
 	const version = (data[0] >> 4) & 0x0f;
@@ -120,7 +150,9 @@ export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): Treni
 		trainNumber: d.int(177, 194),
 		originStation: station(d, 116),
 		destinationStation: station(d, 147),
-		coach: d.int(246, 250),
+		cartaFreccia: d.int(77, 109) || null,
+		serviceCode: d.int(240, 246) || null,
+		coach: noPlace(d) ? 0 : d.int(246, 250),
 		seat: seatOf(d),
 		pnr: pnr(d, 270),
 		cp: pnr(d, 367),

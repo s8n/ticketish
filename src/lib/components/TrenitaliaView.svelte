@@ -2,7 +2,7 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import type { TrenitaliaTicket } from '../tickets/trenitalia/trenitalia.ts';
+	import { LIKELY_SERVICES, type TrenitaliaTicket } from '../tickets/trenitalia/trenitalia.ts';
 	import { fmtDateOrNull } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadUicStations, uicStationLabel } from '../tickets/stations.ts';
@@ -21,6 +21,12 @@
 			.join(' · ')
 	);
 
+	const service = $derived.by(() => {
+		if (ticket.serviceCode === null) return null;
+		const guess = LIKELY_SERVICES[ticket.serviceCode];
+		return guess ? `${ticket.serviceCode} (probably ${guess})` : String(ticket.serviceCode);
+	});
+
 	const rows = $derived<Row[]>([
 		['Departure', fmtDateOrNull(ticket.departureDate)],
 		[
@@ -30,7 +36,9 @@
 		['Place', place || 'No reservation'],
 		['PNR', ticket.pnr || null],
 		['CP', ticket.cp || null],
-		['Entitlement number', String(ticket.entitlementNumber)]
+		['Entitlement number', String(ticket.entitlementNumber)],
+		['CartaFRECCIA', ticket.cartaFreccia === null ? null : String(ticket.cartaFreccia)],
+		['Service code', service]
 	]);
 </script>
 
