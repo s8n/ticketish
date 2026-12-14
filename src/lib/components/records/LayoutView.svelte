@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { LayoutData, LayoutField } from '../../tickets/records/utlay.ts';
-	import type { Rct2Moment } from '../../tickets/records/rct2.ts';
+	import { fieldLines, type Rct2Moment } from '../../tickets/records/rct2.ts';
 	import { describeMonthDay } from '../../tickets/dates.ts';
 	import { fmtDate } from '../../tickets/format.ts';
 	import { loadIssuerNames, ricsName } from '../../tickets/uic/rics.ts';
@@ -53,7 +53,7 @@
 	 * keeps the grid from trailing off into empty columns.
 	 */
 	function contentEnd(f: LayoutField): number {
-		const longest = Math.max(0, ...f.text.split('\n').map((line) => line.trimEnd().length));
+		const longest = Math.max(0, ...fieldLines(f).map((line) => line.trimEnd().length));
 		return f.column + longest;
 	}
 
@@ -61,7 +61,7 @@
 	// grid is cut to the last printed column and centred instead.
 	const columns = $derived(Math.max(1, ...data.fields.map(contentEnd)));
 	const rows = $derived(
-		Math.max(...data.fields.map((f) => f.line + Math.max(f.height, f.text.split('\n').length)), 18)
+		Math.max(...data.fields.map((f) => f.line + Math.max(f.height, fieldLines(f).length)), 18)
 	);
 </script>
 
@@ -102,8 +102,8 @@
 					Math.min(f.width, columns - f.column),
 					1
 				)}"
-				style:grid-row="{f.line + 1} / span {Math.max(f.height, f.text.split('\n').length, 1)}"
-			>{f.text}</div>
+				style:grid-row="{f.line + 1} / span {Math.max(f.height, fieldLines(f).length, 1)}"
+			>{fieldLines(f).join('\n')}</div>
 		{/each}
 	</div>
 </div>
