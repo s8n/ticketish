@@ -319,7 +319,9 @@ const PAYMENT_TYPES: Record<number, string> = {
 	111: 'PayPal'
 };
 
-const SERVICE_CLASSES: Record<number, string> = { 1: '1. Klasse', 2: '2. Klasse', 3: '1. Klasse (Zuschlag)' };
+// ServiceKlasse_CODE, VDV-KA table 6-60 as reproduced in KCD eTicketinfo: 0 is
+// unbestimmt, which the view leaves out.
+const SERVICE_CLASSES: Record<number, string> = { 1: '1. Klasse', 2: '2. Klasse' };
 
 function parseBasicData(d: Uint8Array): Record<string, unknown> {
 	const vat = int(d, 11, 13);
