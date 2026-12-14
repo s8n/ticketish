@@ -34,7 +34,7 @@
 	const rows = $derived<Row[]>([
 		['Travel day', describeTravelDay(ticket.travelDay)],
 		[
-			ticket.unreserved ? 'Issued between' : 'Departs between',
+			ticket.trainNumber ? 'Departs between' : 'Issued between',
 			ticket.timeWindow ? `${ticket.timeWindow.from} and ${ticket.timeWindow.to}` : null
 		],
 		['Place', place || (ticket.unreserved ? 'No reservation' : null)],

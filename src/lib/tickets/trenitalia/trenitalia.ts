@@ -42,10 +42,11 @@
  *
  * The time is only a half hour slot, in the six bits between the destination
  * and the train number: 1 is 00:00 to 00:29, 2 is 00:30 to 00:59, and so on,
- * with 0 left for none. On reserved tickets it is the departure. On
- * unreserved ones it is the time of issue: an open regional ticket, which
- * has no departure to give, carries the slot it was sold in. The minute
- * printed is not stored anywhere, so the slot is all there is to show.
+ * with 0 left for none. Where the ticket names a train it is most likely the
+ * departure, reserved or not. Where the train number is 0 it is the time of
+ * issue: an open regional ticket, which has no departure to give, carries the
+ * slot it was sold in. The minute printed is not stored anywhere, so the slot
+ * is all there is to show.
  *
  * The travel day is a day of the year and nothing else: no field holds the
  * year, in any form, across tickets from several years. So the date is
@@ -83,8 +84,8 @@ export interface TrenitaliaTicket {
 	travelDay: YearlessDay | null;
 	dayOfYear: number;
 	/**
-	 * A half hour as HH:MM, or null where unset: the departure on a reserved
-	 * ticket and the time of issue on an unreserved one.
+	 * A half hour as HH:MM, or null where unset: most likely the departure
+	 * where there is a train number, and the time of issue where it is 0.
 	 */
 	timeWindow: { from: string; to: string } | null;
 	/** No PNR and no CP: an open or unreserved fare. */
