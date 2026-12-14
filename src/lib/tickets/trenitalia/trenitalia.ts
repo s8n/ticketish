@@ -137,7 +137,7 @@ export const UNIDENTIFIED: readonly Range[] = [
 	[250, 251, 'Set where the service code is 34, clear elsewhere.'],
 	[263, 270, 'Zero on every ticket seen.'],
 	[306, 343, 'Zero on every ticket seen.'],
-	[343, 355, 'Filled where the ticket has a CP, with the same value on every one seen.'],
+	[343, 355, '83 where the ticket has a CP, the same as the issuer code in the header: perhaps the issuer of the CP.'],
 	[355, 367, 'Zero on every ticket seen.'],
 	[403, 408, 'Zero on every ticket seen.'],
 	[409, 412, 'Zero on every ticket seen.'],
