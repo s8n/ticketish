@@ -2,8 +2,8 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import type { VdvBarcode } from '../tickets/vdv/vdv.ts';
-	import { fmtDate } from '../tickets/format.ts';
+	import { vdvPaymentTypeName, vdvServiceClassName, type VdvBarcode } from '../tickets/vdv/vdv.ts';
+	import { fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadVdvProducts, vdvProductName } from '../tickets/vdv/products.ts';
 	import { loadVdvOrgs, vdvOrgLabel, vdvOrgName } from '../tickets/vdv/orgs.ts';
 	import { spatialRows } from '../tickets/vdv/spatial.ts';
@@ -19,6 +19,10 @@
 		vdvProductName(products.value, orgId, number);
 	const orgLabel = (code: number | undefined | null) => vdvOrgLabel(orgs.value, code);
 </script>
+
+{#snippet coded(name: string | undefined, code: number)}
+	{#if name}{name} <span class="soft">{code}</span>{:else}{code}{/if}
+{/snippet}
 
 <div class="vdv">
 	{#if barcode.error}
@@ -123,16 +127,44 @@
 							<dd>{orgLabel(l.dlOrgId)}</dd>
 						</dl>
 					</div>
-				{:else if el.data}
+				{:else if el.basic}
+					{@const b = el.basic}
+					<!-- a code of 0 is "not specified" in each of these tables -->
 					<div class="element">
 						<span class="element-name">{el.name}</span>
 						<dl class="fields">
-							{#each Object.entries(el.data) as [k, v] (k)}
-								{#if v !== null && v !== undefined && v !== 0}
-									<dt>{k}</dt>
-									<dd>{v}</dd>
-								{/if}
-							{/each}
+							{#if b.price !== null}
+								<dt>Price</dt>
+								<dd>{fmtPrice(b.price)}</dd>
+							{/if}
+							{#if b.vatRate}
+								<dt>VAT</dt>
+								<dd>{b.vatRate.toLocaleString('de-DE')} %</dd>
+							{/if}
+							{#if b.priceLevel}
+								<dt>Price level</dt>
+								<dd>{b.priceLevel}</dd>
+							{/if}
+							{#if b.paymentType}
+								<dt>Paid by</dt>
+								<dd>{@render coded(vdvPaymentTypeName(b.paymentType), b.paymentType)}</dd>
+							{/if}
+							{#if b.passengerType}
+								<dt>Passenger type</dt>
+								<dd>{b.passengerType}</dd>
+							{/if}
+							{#if b.serviceClass}
+								<dt>Class</dt>
+								<dd>{@render coded(vdvServiceClassName(b.serviceClass), b.serviceClass)}</dd>
+							{/if}
+							{#if b.transportCategory}
+								<dt>Transport category</dt>
+								<dd>{b.transportCategory}</dd>
+							{/if}
+							{#if b.internalProductNumber}
+								<dt>Internal product</dt>
+								<dd><code>{b.internalProductNumber}</code></dd>
+							{/if}
 						</dl>
 					</div>
 				{:else if el.text}

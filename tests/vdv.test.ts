@@ -7,7 +7,12 @@
  * whole chain with throwaway keys. No real ticket is involved.
  */
 import { describe, expect, it } from 'vitest';
-import { parseVdv, isVdv } from '../src/lib/tickets/vdv/vdv.ts';
+import {
+	parseVdv,
+	isVdv,
+	vdvPaymentTypeName,
+	vdvServiceClassName
+} from '../src/lib/tickets/vdv/vdv.ts';
 import { tlv, concat } from './helpers/build.ts';
 import { buildVdv, vdvHeader, vdvDateTime, wrapMotics } from './helpers/vdv.ts';
 
@@ -61,11 +66,15 @@ describe('VDV tickets', () => {
 	it('decodes the basic data element', () => {
 		const result = parseVdv(built.barcode, built.caKeys);
 		const element = result.tickets[0].productData.find((e) => e.tag === 0xda);
-		expect(element?.data).toMatchObject({
-			paymentType: 'EC-Karte / Lastschrift',
-			serviceClass: '2. Klasse',
+		expect(element?.basic).toMatchObject({
+			paymentType: 6,
+			serviceClass: 2,
+			price: 0x1322,
 			vatRate: 7
 		});
+		expect(vdvPaymentTypeName(6)).toBe('EC-Karte / Lastschrift');
+		expect(vdvServiceClassName(2)).toBe('2. Klasse');
+		expect(vdvServiceClassName(3)).toBeUndefined();
 	});
 
 	it('names payment types by the VDV-KA code table', () => {
@@ -73,14 +82,14 @@ describe('VDV tickets', () => {
 			const data = BASIC_DATA.slice();
 			data[0] = code;
 			const built = buildVdv({ header: HEADER, productData: tlv(0xda, data) });
-			return parseVdv(built.barcode, built.caKeys).tickets[0].productData[0].data?.paymentType;
+			return vdvPaymentTypeName(parseVdv(built.barcode, built.caKeys).tickets[0].productData[0].basic!.paymentType);
 		};
 		expect(payment(3)).toBe('Kreditkarte');
 		expect(payment(5)).toBe('POB/PEB');
 		expect(payment(26)).toBe('Visa');
 		expect(payment(111)).toBe('PayPal');
 		// unassigned in the table, so shown as the code
-		expect(payment(2)).toBe(2);
+		expect(payment(2)).toBeUndefined();
 	});
 
 	it('reads the same ticket inside a MOTICS container', () => {

@@ -56,7 +56,8 @@ const MODULUS_LEN: Record<number, number> = { 3: 192, 4: 128, 5: 128, 6: 128, 7:
 export interface VdvProductDataElement {
 	tag: number;
 	name: string;
-	data: Record<string, unknown> | null;
+	/** Set for the basic data element. */
+	basic?: VdvBasicData;
 	/** Set for the passenger element, which gets its own presentation. */
 	passenger?: VdvPassenger;
 	line?: VdvLine;
@@ -326,15 +327,33 @@ const PAYMENT_TYPES: Record<number, string> = {
 // unbestimmt, which the view leaves out.
 const SERVICE_CLASSES: Record<number, string> = { 1: '1. Klasse', 2: '2. Klasse' };
 
-function parseBasicData(d: Uint8Array): Record<string, unknown> {
+/** Grundlegende_Daten (0xDA). Codes stay numbers; the name functions below label them. */
+export interface VdvBasicData {
+	paymentType: number;
+	passengerType: number;
+	transportCategory: number;
+	serviceClass: number;
+	/** Price in euro cents, null when the field is empty. */
+	price: number | null;
+	/** VAT rate in percent. */
+	vatRate: number;
+	priceLevel: number;
+	internalProductNumber: number;
+}
+
+export const vdvPaymentTypeName = (code: number): string | undefined => PAYMENT_TYPES[code];
+export const vdvServiceClassName = (code: number): string | undefined => SERVICE_CLASSES[code];
+
+function parseBasicData(d: Uint8Array): VdvBasicData {
 	const vat = int(d, 11, 13);
-	const priceBase = int(d, 8, 11);
+	const price = int(d, 8, 11);
 	return {
-		paymentType: PAYMENT_TYPES[d[0]] ?? (d[0] || null),
+		paymentType: d[0],
 		passengerType: d[1],
 		transportCategory: d[6],
-		serviceClass: SERVICE_CLASSES[d[7]] ?? d[7],
-		priceBase: priceBase ? (priceBase / 100).toFixed(2) : null,
+		serviceClass: d[7],
+		price: price || null,
+		// written either as whole percent or in hundredths of one
 		vatRate: vat >= 100 ? vat / 100 : vat,
 		priceLevel: d[13],
 		internalProductNumber: int(d, 14, 17)
@@ -359,14 +378,14 @@ function parseProductData(
 	try {
 		items = parseTlv(data);
 	} catch {
-		return [{ tag: 0, name: 'Unparsed', data: null, hex: hex(data) }];
+		return [{ tag: 0, name: 'Unparsed', hex: hex(data) }];
 	}
 	return items
 		.filter((i) => i.value.some((b) => b !== 0))
 		.map((i) => ({
 			tag: i.tag,
 			name: PRODUCT_ELEMENT_NAMES[i.tag] ?? `Element 0x${i.tag.toString(16)}`,
-			data: i.tag === 0xda && i.value.length >= 17 ? parseBasicData(i.value) : null,
+			basic: i.tag === 0xda && i.value.length >= 17 ? parseBasicData(i.value) : undefined,
 			passenger: i.tag === 0xdb ? (parsePassengerData(i.value) ?? undefined) : undefined,
 			spatial:
 				i.tag === 0xdc || i.tag === 0xd9 ? (parseSpatialValidity(i.value) ?? undefined) : undefined,
