@@ -3,13 +3,12 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import {
-		elbClassLabel,
 		elbValidityDoubtful,
 		type ElbSegment,
 		type ElbTicket
 	} from '../tickets/elb/elb.ts';
 	import { hex } from '../tickets/bytes.ts';
-	import { fmtDate, fmtDateOrNull, fmtSequence } from '../tickets/format.ts';
+	import { digitClassLabel, fmtDate, fmtDateOrNull, fmtSequence } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -64,7 +63,7 @@
 					inward.trainNumber ? `train ${inward.trainNumber}` : null,
 					fmtDateOrNull(inward.departureDate),
 					place(inward) || null,
-					elbClassLabel(inward.travelClass),
+					digitClassLabel(inward.travelClass),
 					inward.tariffCode ? `tariff ${inward.tariffCode}` : null,
 					inward.classOfService ? `service ${inward.classOfService}` : null,
 					inward.securityCode ? `anti-fraud code ${inward.securityCode}` : null
@@ -85,7 +84,7 @@
 
 	const rows = $derived<Row[]>([
 		['Travel date', fmtDateOrNull(outward.departureDate)],
-		['Class', elbClassLabel(outward.travelClass)],
+		['Class', digitClassLabel(outward.travelClass)],
 		['Place', place(outward)],
 		['Passengers', passengers],
 		['PNR', ticket.pnr],

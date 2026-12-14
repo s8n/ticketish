@@ -5,6 +5,7 @@
 	import type { SwissPassTicket } from '../tickets/swisspass/swisspass.ts';
 	import { fmtZurich } from '../tickets/swisspass/swisspass.ts';
 	import { loadNovaOrgs, novaOrgLabel } from '../tickets/swisspass/orgs.ts';
+	import { fmtClass } from '../tickets/format.ts';
 	import RouteLine from './RouteLine.svelte';
 	import { table } from './table.svelte.ts';
 
@@ -59,13 +60,7 @@
 	const words = (names: Record<string, string>, value: string | undefined) =>
 		value && value !== 'unknown' ? (names[value] ?? value) : null;
 
-	const classLabel = $derived(
-		tariff.travelClass === 'first'
-			? '1st class'
-			: tariff.travelClass === 'second'
-				? '2nd class'
-				: tariff.travelClass
-	);
+	const classLabel = $derived(fmtClass(tariff.travelClass));
 
 	function birthday(): string | null {
 		return traveler?.birthday ? (fmtZurich(traveler.birthday) ?? '').slice(0, 10) : null;

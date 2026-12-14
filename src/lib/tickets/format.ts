@@ -44,6 +44,17 @@ export function fmtClass(classCode: string | undefined): string | null {
 }
 
 /**
+ * A class written as a digit, the way the national formats write it: 1 and 2
+ * in words, anything else as printed, since on some tickets the same place
+ * holds a fare letter rather than a class.
+ */
+export function digitClassLabel(code: string | number | null | undefined): string | null {
+	const trimmed = String(code ?? '').trim();
+	if (!trimmed) return null;
+	return ({ '1': '1st class', '2': '2nd class' } as Record<string, string>)[trimmed] ?? trimmed;
+}
+
+/**
  * A timestamp as the local wall clock somewhere, in the day.month.year hh:mm
  * shape the rest of the UI uses.
  *

@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { DbBlData } from '../../tickets/records/dbbl.ts';
-	import { fmtDate } from '../../tickets/format.ts';
+	import { fmtClass, fmtDate } from '../../tickets/format.ts';
 	import RouteLine from '../RouteLine.svelte';
 
 	let { data }: { data: DbBlData } = $props();
@@ -51,7 +51,7 @@
 			letter covers is not written down there, so only the letter is shown.
 		-->
 		{#if data.serviceClass}<dt>Class</dt>
-			<dd>{data.serviceClass === 'first' ? '1st class' : '2nd class'}</dd>{/if}
+			<dd>{fmtClass(data.serviceClass)}</dd>{/if}
 		{#if data.productClass}<dt>Product class</dt>
 			<dd>{data.productClass}</dd>{/if}
 		{#if data.outboundProductClass}<dt>Outbound class</dt>

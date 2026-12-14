@@ -6,9 +6,9 @@ import type { Ssb1Ticket } from '../../tickets/ssb/ssb1.ts';
 import { uicStationName } from '../../tickets/stations.ts';
 import { ricsLabel } from '../../tickets/uic/rics.ts';
 import { describeYearlessDay, timeOfDay } from '../../tickets/dates.ts';
+import { digitClassLabel } from '../../tickets/format.ts';
 import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
-const CLASSES: Record<string, string> = { '1': '1st class', '2': '2nd class' };
 
 /**
  * An SSB1 ticket as a pass.
@@ -64,7 +64,7 @@ export function ssb1Trip(ticket: Ssb1Ticket, tables: Tables): TripSummary | null
 		train: ticket.trainNumber ? String(ticket.trainNumber) : undefined,
 		coach: ticket.coachNumber ? String(ticket.coachNumber) : undefined,
 		seat: ticket.seat || undefined,
-		travelClass: ticket.travelClass ? (CLASSES[ticket.travelClass] ?? ticket.travelClass) : undefined,
+		travelClass: digitClassLabel(ticket.travelClass) ?? undefined,
 		reference: ticket.pnr || undefined,
 		details
 	};

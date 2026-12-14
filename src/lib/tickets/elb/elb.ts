@@ -138,15 +138,6 @@ export function elbIssuer(ticketCode: string): string {
 	return ({ IV: 'Eurostar', IZ: 'Eurostar', DV: 'SNCF' } as Record<string, string>)[ticketCode] ?? 'ELB ticket';
 }
 
-/**
- * A segment's class as a label. "1" and "2" are the only codes seen that mean
- * a class; anything else is a fare letter (e.g. "H") and is shown as printed.
- */
-export function elbClassLabel(code: string): string | null {
-	const trimmed = code.trim();
-	if (!trimmed) return null;
-	return ({ '1': '1st class', '2': '2nd class' } as Record<string, string>)[trimmed] ?? trimmed;
-}
 
 /**
  * Whether the validity period cannot be taken at its word, because it starts

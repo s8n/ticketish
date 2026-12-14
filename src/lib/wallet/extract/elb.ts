@@ -3,14 +3,13 @@
 
 /** The wallet mapping for ELB tickets (SNCF card stock and Eurostar). */
 import {
-	elbClassLabel,
 	elbIssuer,
 	elbValidityDoubtful,
 	type ElbSegment,
 	type ElbTicket
 } from '../../tickets/elb/elb.ts';
 import { benerailStationName } from '../../tickets/stations.ts';
-import { fmtDateOrNull, fmtSequence } from '../../tickets/format.ts';
+import { digitClassLabel, fmtDateOrNull, fmtSequence } from '../../tickets/format.ts';
 import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 /**
@@ -46,7 +45,7 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 			inward.trainNumber && `train ${inward.trainNumber}`,
 			fmtDateOrNull(inward.departureDate),
 			place(inward),
-			elbClassLabel(inward.travelClass)
+			digitClassLabel(inward.travelClass)
 		].filter(Boolean);
 		details.push({ label: 'Return', value: leg.join(', ') });
 	}
@@ -70,7 +69,7 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 		train: outward.trainNumber || undefined,
 		coach: outward.coach || undefined,
 		seat: outward.seat || undefined,
-		travelClass: elbClassLabel(outward.travelClass) ?? undefined,
+		travelClass: digitClassLabel(outward.travelClass) ?? undefined,
 		validFrom: (validity && ticket.validFrom) || undefined,
 		validUntil: (validity && ticket.validUntil) || undefined,
 		ticketId: `${ticket.ticketCode}${ticket.ticketNumber}`,

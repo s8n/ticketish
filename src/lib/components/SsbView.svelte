@@ -11,7 +11,7 @@
 		type SsbInformationFlags,
 		type SsbStation
 	} from '../tickets/ssb/ssb.ts';
-	import { fmtDate, fmtPrice } from '../tickets/format.ts';
+	import { digitClassLabel, fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel } from '../tickets/uic/rics.ts';
 	import { loadUicStations, uicStationName } from '../tickets/stations.ts';
 	import RouteLine from './RouteLine.svelte';
@@ -39,8 +39,8 @@
 	 * zuegli reads it; any other code shows as it stands.
 	 */
 	function classLabel(code: number, issuer: number): string | null {
-		if (code === 1) return '1st class';
-		if (code === 2 || (code === 5 && issuer === 1187)) return '2nd class';
+		if (code === 5 && issuer === 1187) return digitClassLabel(2);
+		if (code === 1 || code === 2) return digitClassLabel(code);
 		return code ? `class code ${code}` : null;
 	}
 

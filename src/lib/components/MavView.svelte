@@ -4,7 +4,7 @@
 
 	import type { MavTicket } from '../tickets/mav/mav.ts';
 	import { mavStationLabel, validUntil } from '../tickets/mav/mav.ts';
-	import { fmtDateOrNull, fmtDuration, fmtPrice, fmtZoned } from '../tickets/format.ts';
+	import { digitClassLabel, fmtDateOrNull, fmtDuration, fmtPrice, fmtZoned } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel } from '../tickets/uic/rics.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadUicStations } from '../tickets/stations.ts';
@@ -34,14 +34,12 @@
 	/** Validity periods run to days, so minutes alone read badly. */
 	const fmtMinutes = (total: number) => (total ? fmtDuration(total) : null);
 
-	/** The class in words, the raw character where it is neither. */
-	const classOf = (c: string) => ({ '1': '1st class', '2': '2nd class' })[c] ?? c;
 
 	const route = (ids: number[]) => (ids.length ? ids.map(station).filter(Boolean).join(' · ') : null);
 
 	const rows = $derived<Row[]>([
 		['Departs', fmtTime(trip?.departureTime ?? null)],
-		['Class', trip ? classOf(trip.travelClass) : null],
+		['Class', trip ? digitClassLabel(trip.travelClass) : null],
 		['Valid for', trip ? fmtMinutes(trip.validityMinutes) : null],
 		['Valid until', trip ? fmtTime(validUntil(trip.departureTime, trip.validityMinutes)) : null],
 		['Passengers', trip && trip.numPassengers > 1 ? String(trip.numPassengers) : null],
@@ -110,7 +108,7 @@
 			{#if validUntil(s.validFrom, s.validityMinutes)}<dt>Valid until</dt>
 				<dd>{fmtTime(validUntil(s.validFrom, s.validityMinutes))}</dd>{/if}
 			{#if s.travelClass}<dt>Class</dt>
-				<dd>{classOf(s.travelClass)}</dd>{/if}
+				<dd>{digitClassLabel(s.travelClass)}</dd>{/if}
 			{#if s.numPassengers > 1}<dt>Passengers</dt>
 				<dd>{s.numPassengers}</dd>{/if}
 			<dt>Ticket type</dt>

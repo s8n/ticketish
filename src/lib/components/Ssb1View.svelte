@@ -4,7 +4,7 @@
 
 	import { SSB1_TICKET_TYPES, type Ssb1Ticket } from '../tickets/ssb/ssb1.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
-	import { fmtSequence } from '../tickets/format.ts';
+	import { digitClassLabel, fmtSequence } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
 
@@ -40,7 +40,7 @@
 						.join(' · ')
 				: null
 		],
-		['Class', ticket.travelClass ? `${ticket.travelClass}nd class`.replace('1nd', '1st') : null],
+		['Class', digitClassLabel(ticket.travelClass)],
 		['Travelers', travelers],
 		['Segments', ticket.biSegment ? 'Bi-segment' : 'Single segment'],
 		[

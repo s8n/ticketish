@@ -3,7 +3,7 @@
 
 /** Display formatting shared by the views. */
 import { describe, expect, it } from 'vitest';
-import { fmtDuration, fmtSequence, fmtStamp, withCode } from '../src/lib/tickets/format.ts';
+import { digitClassLabel, fmtDuration, fmtSequence, fmtStamp, withCode } from '../src/lib/tickets/format.ts';
 
 describe('fmtStamp', () => {
 	it('shows an instant as the wall clock in the zone given', () => {
@@ -58,5 +58,20 @@ describe('fmtSequence', () => {
 		expect(fmtSequence(0, 3)).toBeNull();
 		expect(fmtSequence(null, 3)).toBeNull();
 		expect(fmtSequence(1, undefined)).toBeNull();
+	});
+});
+
+describe('digitClassLabel', () => {
+	it('names first and second class', () => {
+		expect(digitClassLabel('1')).toBe('1st class');
+		expect(digitClassLabel(2)).toBe('2nd class');
+		expect(digitClassLabel(' 2 ')).toBe('2nd class');
+	});
+
+	it('shows anything else as printed, and nothing for a blank', () => {
+		expect(digitClassLabel('H')).toBe('H');
+		expect(digitClassLabel('3')).toBe('3');
+		expect(digitClassLabel(' ')).toBeNull();
+		expect(digitClassLabel(null)).toBeNull();
 	});
 });
