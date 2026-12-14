@@ -23,7 +23,7 @@ const header = vdvHeader({
 });
 
 const basic = new Uint8Array(17);
-basic.set([25, 1, 1, 2, 0, 0, 3, 2, 0x00, 0x0a, 0xbe, 0x00, 0x07, 4, 0, 0, 5]);
+basic.set([25, 1, 1, 2, 0, 0, 3, 2, 0x00, 0x04, 0xd2, 0x04, 0xe2, 4, 0, 0, 5]);
 
 /** Common transaction data with a terminal and a location type. */
 function common(locationType: number): Uint8Array {
@@ -58,8 +58,8 @@ describe('VdvView', () => {
 		expect(body).toContain('Erwachsener');
 		expect(body).toContain('S-Bahn');
 		expect(body).toContain('2. Klasse');
-		expect(body).toMatch(/27,50\sEUR/);
-		expect(body).toContain('7 %');
+		expect(body).toMatch(/12,34\sEUR/);
+		expect(body).toContain('12,5 %');
 		expect(body).toMatch(/Travellers<\/dt>[\s\S]*?2 ×\s*Erwachsener/);
 		expect(body).not.toContain('paymentType');
 	});
