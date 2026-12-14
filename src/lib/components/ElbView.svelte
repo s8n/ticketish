@@ -66,7 +66,10 @@
 					inward.trainNumber ? `train ${inward.trainNumber}` : null,
 					fmtDateOrNull(inward.departureDate),
 					place(inward) || null,
-					elbClassLabel(inward.travelClass)
+					elbClassLabel(inward.travelClass),
+					inward.tariffCode ? `tariff ${inward.tariffCode}` : null,
+					inward.classOfService ? `service ${inward.classOfService}` : null,
+					inward.securityCode ? `anti-fraud code ${inward.securityCode}` : null
 				]
 					.filter(Boolean)
 					.join(' · ')
@@ -93,11 +96,19 @@
 		['Ticket', sequence],
 		['Tariff', outward.tariffCode],
 		['Service', outward.classOfService],
+		['Anti-fraud code', outward.securityCode, 'code'],
+		['Traveller type', ticket.travelerType],
 		['Station codes', codes],
 		['Return', returnLeg],
 		// a seal not in the shifted hex form is shown as written
 		['Seal', ticket.signature ? null : ticket.seal, 'code'],
 		['Issued', fmtDateOrNull(ticket.issuedDate)],
+		// the record's only year is one digit, so say what it was taken to mean
+		[
+			'Year digit',
+			ticket.year !== null ? `${ticket.yearDigit} (read as ${ticket.year})` : ticket.yearDigit.trim()
+		],
+		['Barcode version', ticket.barcodeVersion.trim()],
 		[
 			'Specimen flag',
 			ticket.specimen
