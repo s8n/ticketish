@@ -162,6 +162,10 @@ describe('ELB records', () => {
 		// the 120 and 121 character forms pad with blanks instead
 		expect(parseElb(buildElb({ length: 121 })).seal).toBeNull();
 		expect(parseElb(buildElb({ length: 120 })).seal).toBeNull();
+		// and a star at the very end of a 121 character one is not a seal
+		const star = parseElb(buildElb({ seal: `${' '.repeat(35)}*`, length: 121 }));
+		expect(star.segments).toHaveLength(1);
+		expect(star.seal).toBeNull();
 	});
 
 	it('rejects payloads that do not match the layout', () => {

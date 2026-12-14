@@ -211,8 +211,12 @@ export function parseElb(data: Uint8Array, now?: Date): ElbTicket {
 		segments.push(parseSegment(s, HEADER_SIZE + SEGMENT_SIZE, after(issuedDate)));
 	}
 
-	// Whatever follows the segments the record actually carries.
-	const sealFrom = segments.length === 2 ? TWO_SEGMENTS : MIN_LENGTH;
+	// Whatever follows the segments the record actually carries. Only the
+	// longer records have one: a record that fits in two segments' space and
+	// has one leg keeps the second segment's space blank, bar a "*" in its
+	// last character on SNCF card stock, which is not a seal.
+	const sealFrom =
+		segments.length === 2 || s.length <= TWO_SEGMENTS ? TWO_SEGMENTS : MIN_LENGTH;
 	const sequence = s.slice(21, 23);
 
 	return {
