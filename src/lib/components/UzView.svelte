@@ -3,14 +3,14 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { UzDateTime, UzTicket } from '../tickets/uz/uz.ts';
+	import { describeMonthDay } from '../tickets/dates.ts';
 	import { fmtPrice } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 
 	let { ticket }: { ticket: UzTicket } = $props();
 
-	/** Day and month as printed. The record carries no year. */
-	const fmtWhen = (t: UzDateTime | null) =>
-		t ? `${String(t.day).padStart(2, '0')}.${String(t.month).padStart(2, '0')} ${t.time}` : null;
+	/** Day, month and time. The record carries no year, so none is shown. */
+	const fmtWhen = (t: UzDateTime | null) => (t ? `${describeMonthDay(t)} ${t.time}` : null);
 
 	const place = $derived(
 		[

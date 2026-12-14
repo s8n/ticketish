@@ -3,6 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { SncfETicket } from '../tickets/sncf/eticket.ts';
+	import { describeMonthDay } from '../tickets/dates.ts';
 	import { digitClassLabel, fmtDateOrNull, fmtSequence, routeCodes } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
@@ -21,11 +22,8 @@
 
 	const classLabel = $derived(digitClassLabel(ticket.travelClass));
 
-	const pad = (n: number) => String(n).padStart(2, '0');
-	// no year in the record, so a day.month. stub is all that can be shown
-	const travelDate = $derived(
-		ticket.travelDate ? `${pad(ticket.travelDate.day)}.${pad(ticket.travelDate.month)}.` : null
-	);
+	// no year in the record, so the day is named by month, as other yearless days are
+	const travelDate = $derived(ticket.travelDate ? describeMonthDay(ticket.travelDate) : null);
 
 	const sequence = $derived(fmtSequence(ticket.ticketInSequence, ticket.ticketsInSequence));
 
