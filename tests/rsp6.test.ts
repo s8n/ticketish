@@ -85,6 +85,33 @@ describe('RSP6 tickets', () => {
 		]);
 	});
 
+	describe('free text', () => {
+		const read = (fields: Partial<Rsp6Fields>) => {
+			const { barcode, keys } = buildRsp6(rsp6TicketBody({ ...FIELDS, ...fields }));
+			return (parseRsp6(barcode, keys).data as Rsp6TicketData).freeUse;
+		};
+
+		it('is read only when bit 385 says there is some', () => {
+			expect(read({ freeText: 'HELLO', printFreeUse: false })).toBe('');
+			expect(read({ freeText: 'HELLO', printFreeUse: true })).toBe('HELLO');
+		});
+
+		it('starts where the purchase details and reservations end', () => {
+			const reservations = [{ letters: 'XX', number: 1, coach: 'A' }];
+			const text = read({ purchase: PURCHASE, reservations, freeText: 'END', printFreeUse: true });
+			expect(text).toBe('END');
+		});
+
+		it('stops at bit 783, or at 863 when bit 383 is set', () => {
+			// from bit 390 that is 65 characters, or 78 extended
+			const long = 'X'.repeat(80);
+			const plain = read({ freeText: long, printFreeUse: true, bit383: false });
+			const extended = read({ freeText: long, printFreeUse: true, bit383: true });
+			expect(plain).toHaveLength(65);
+			expect(extended).toHaveLength(78);
+		});
+	});
+
 	it('reports an unknown issuer instead of throwing', () => {
 		const ticket = parseRsp6(built.barcode, {});
 		expect(ticket.keyRecovered).toBe(false);

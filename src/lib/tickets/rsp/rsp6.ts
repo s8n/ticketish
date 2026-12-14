@@ -74,6 +74,7 @@ export interface Rsp6TicketData {
 	carnetCount: number;
 	purchase: Rsp6PurchaseData | null;
 	reservations: Rsp6Reservation[];
+	/** Free text, empty unless bit 385 says there is some. */
 	freeUse: string;
 }
 
@@ -225,6 +226,8 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		if (offset + 45 >= 692) break;
 	}
 
+	const free = freeText(d, payload.length * 8, offset);
+
 	return {
 		kind: 'ticket',
 		mandatoryManualCheck: d.bool(0),
@@ -250,8 +253,21 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		carnetCount: d.int(373, 379),
 		purchase,
 		reservations,
-		freeUse: d.str(offset, offset + 172)
+		freeUse: free.text
 	};
+}
+
+/**
+ * The free text after the reservations, rsp6-decoder's reading: present only
+ * when bit 385 is set, running to bit 783, or 863 when bit 383 is set, in
+ * whole six bit characters. A payload is at least 864 bits, so the limit is
+ * inside it, and the clamp keeps it there should that ever change.
+ */
+function freeText(d: RspBits, payloadBits: number, start: number): { text: string; end: number } {
+	if (!d.bool(385)) return { text: '', end: start };
+	const limit = Math.min(d.bool(383) ? 863 : 783, payloadBits);
+	const end = start + Math.max(0, Math.floor((limit - start) / 6)) * 6;
+	return { text: d.str(start, end), end };
 }
 
 function parseRailcardData(payload: Uint8Array): Rsp6RailcardData {
