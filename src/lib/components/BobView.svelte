@@ -10,9 +10,15 @@
 	 * one of these stops working, so it is worth showing rather than hiding as
 	 * a detail of the envelope, and its absence is worth saying too.
 	 */
-	import type { BobTicket } from '../tickets/bob/bob.ts';
+	import {
+		describeDuration,
+		type BobFare,
+		type BobPassengers,
+		type BobTicket
+	} from '../tickets/bob/bob.ts';
 	import { bobParticipantLabel } from '../tickets/bob/participants.ts';
 	import { fmtStamp } from '../tickets/format.ts';
+	import { hex } from '../tickets/bytes.ts';
 
 	let { ticket }: { ticket: BobTicket } = $props();
 
@@ -42,8 +48,30 @@
 	const keyText = (key: Record<string, string>) =>
 		[key.kty, key.crv].filter(Boolean).join(' ') || 'present';
 
-	const passengerText = (p: { category: string | null; count: string | null }) =>
-		[p.count, p.category].filter(Boolean).join(' × ') || null;
+	const passengerText = (p: BobPassengers) => {
+		const head = [p.count, p.category].filter(Boolean).join(' × ');
+		const rest = [
+			p.travelClass && `class ${p.travelClass}`,
+			p.travellerNames.length ? p.travellerNames.join(', ') : null,
+			p.travellerIds.length ? `ids ${p.travellerIds.join(', ')}` : null,
+			p.seats.length ? `seats ${p.seats.join(', ')}` : null
+		].filter(Boolean);
+		return [head, ...rest].filter(Boolean).join(', ') || null;
+	};
+
+	const fareText = (f: BobFare) => {
+		const price = [f.amount, f.currency].filter(Boolean).join(' ');
+		return [price, f.vat !== null ? `VAT ${f.vat}` : null].filter(Boolean).join(', ') || '–';
+	};
+
+	/** A claim key the parser has no field for, as text, bytes as hex. */
+	const otherText = (value: unknown): string => {
+		if (typeof value === 'string') return value;
+		if (value instanceof Uint8Array) return hex(value);
+		return JSON.stringify(value, (_, v) =>
+			v instanceof Uint8Array ? hex(v) : typeof v === 'bigint' ? String(v) : v
+		);
+	};
 </script>
 
 <div class="bob">
@@ -59,6 +87,22 @@
 					<dt>Valid</dt>
 					<dd>{stamp(claim.condition.validFrom)} – {stamp(claim.condition.validUntil)}</dd>
 				{/if}
+				{#if claim.validFrom}
+					<dt>Validity starts</dt>
+					<dd>{stamp(claim.validFrom)}</dd>
+				{/if}
+				{#if claim.relativeValidity}
+					<dt>Valid for</dt>
+					<dd>{describeDuration(claim.relativeValidity)}</dd>
+				{/if}
+				{#if claim.activatedAt}
+					<dt>Activated</dt>
+					<dd>{stamp(claim.activatedAt)}</dd>
+				{/if}
+				{#if claim.issuedAt}
+					<dt>Issued</dt>
+					<dd>{stamp(claim.issuedAt)}</dd>
+				{/if}
 				{#each claim.passengers as p, j (j)}
 					{@const text = passengerText(p)}
 					{#if text}
@@ -66,6 +110,22 @@
 						<dd>{text}</dd>
 					{/if}
 				{/each}
+				{#if claim.fare}
+					<dt>Fare</dt>
+					<dd>{fareText(claim.fare)}</dd>
+				{/if}
+				{#if claim.productIds.length}
+					<dt>Products</dt>
+					<dd class="mono">{claim.productIds.join(', ')}</dd>
+				{/if}
+				{#if claim.travellerId}
+					<dt>Traveller ID</dt>
+					<dd class="mono">{claim.travellerId}</dd>
+				{/if}
+				{#if claim.language}
+					<dt>Language</dt>
+					<dd>{claim.language}</dd>
+				{/if}
 				{#if claim.condition?.names.length}
 					<dt>Conditions</dt>
 					<dd>{claim.condition.names.join(', ')}</dd>
@@ -76,6 +136,10 @@
 					<dt>Definitions</dt>
 					<dd>{versionText(claim.definitionVersions)}</dd>
 				{/if}
+				{#each Object.entries(claim.other) as [key, value] (key)}
+					<dt class="mono">{key}</dt>
+					<dd class="mono">{otherText(value)}</dd>
+				{/each}
 			</dl>
 
 			{#if claim.condition}

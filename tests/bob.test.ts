@@ -11,9 +11,9 @@
 import { describe, expect, it } from 'vitest';
 import { zlibSync } from 'fflate';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
-import { isBob, parseBob } from '../src/lib/tickets/bob/bob.ts';
+import { describeDuration, isBob, parseBob } from '../src/lib/tickets/bob/bob.ts';
 import { decodeCbor } from '../src/lib/tickets/bob/cbor.ts';
-import { buildBob, bobClaim, encodeCbor } from './helpers/bob.ts';
+import { buildBob, bobClaim, encodeCbor, type Encodable } from './helpers/bob.ts';
 
 describe('CBOR', () => {
 	it('round trips the types BoB uses', () => {
@@ -166,8 +166,8 @@ describe('BoB parsing', () => {
 					bobClaim({
 						ticketId: 'ABC1234',
 						passengers: [
-							['adult', '2'],
-							['child', '1']
+							['a', '2'],
+							['c', '1']
 						],
 						condition: '99:@20300715T1030Z/20300716T1030Z & #day_pass'
 					})
@@ -176,14 +176,82 @@ describe('BoB parsing', () => {
 		).claims;
 		expect(claim.participantId).toBe('99');
 		expect(claim.ticketId).toBe('ABC1234');
-		expect(claim.passengers).toEqual([
-			{ category: 'adult', count: '2' },
-			{ category: 'child', count: '1' }
+		expect(claim.passengers.map((p) => [p.category, p.count])).toEqual([
+			['a', '2'],
+			['c', '1']
 		]);
 		expect(claim.condition?.validFrom).toBe('2030-07-15T10:30Z');
 		expect(claim.condition?.validUntil).toBe('2030-07-16T10:30Z');
 		expect(claim.condition?.names).toEqual(['day_pass']);
 		expect(claim.definitionVersions).toEqual({ c_vn: '1', c_vm: '1', c_vt: '1' });
+	});
+
+	it('reads the coordinated metadata entries', () => {
+		const metadata: Encodable[] = [
+			{ tid: 'ABC1234' },
+			{ toi: '20300101T0915Z' },
+			{ sov: '20300102T0000Z' },
+			{ toa: '20300102T0812Z' },
+			{ rvl: 'PT90M' },
+			{ far: { amt: 3900, vat: 6, cur: 'SEK' } },
+			{ pds: ['12', 1365] },
+			{ pln: 'sv-SE' },
+			{ tri: 'VFJBVkVMTEVS' },
+			{
+				tpc: [
+					{
+						cat: 'a',
+						tra: 2,
+						cls: '2',
+						trs: ['T1', 'T2'],
+						trn: ['Test Person', 'Other Person'],
+						sts: ['5:12', '5:13']
+					},
+					{ cat: 'c', tra: '1' }
+				]
+			},
+			{ p_zz: 'private' }
+		];
+		const claim = { ...(bobClaim() as object), c_md: metadata };
+		const [read] = parseBob(buildBob({ claims: [claim] })).claims;
+		expect(read.ticketId).toBe('ABC1234');
+		expect(read.issuedAt).toBe('2030-01-01T09:15Z');
+		expect(read.validFrom).toBe('2030-01-02T00:00Z');
+		expect(read.activatedAt).toBe('2030-01-02T08:12Z');
+		expect(read.relativeValidity).toBe('PT90M');
+		expect(read.fare).toEqual({ amount: '3900', vat: '6', currency: 'SEK' });
+		expect(read.productIds).toEqual(['12', '1365']);
+		expect(read.language).toBe('sv-SE');
+		expect(read.travellerId).toBe('VFJBVkVMTEVS');
+		expect(read.passengers).toEqual([
+			{
+				category: 'a',
+				count: '2',
+				travelClass: '2',
+				travellerIds: ['T1', 'T2'],
+				travellerNames: ['Test Person', 'Other Person'],
+				seats: ['5:12', '5:13']
+			},
+			{
+				category: 'c',
+				count: '1',
+				travelClass: null,
+				travellerIds: [],
+				travellerNames: [],
+				seats: []
+			}
+		]);
+		expect(read.other).toEqual({ p_zz: 'private' });
+	});
+
+	it('spells a relative validity out', () => {
+		expect(describeDuration('PT90M')).toBe('90 minutes');
+		expect(describeDuration('P1DT2H')).toBe('1 day 2 hours');
+		expect(describeDuration('P1M')).toBe('1 month');
+		expect(describeDuration('PT1H30M')).toBe('1 hour 30 minutes');
+		expect(describeDuration('P')).toBe('P');
+		expect(describeDuration('P1DT')).toBe('P1DT');
+		expect(describeDuration('soon')).toBe('soon');
 	});
 
 	it('keeps the travel condition whole whatever it reads out of it', () => {

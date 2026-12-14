@@ -109,11 +109,35 @@ export interface BobIssuerSignature {
 	signature: string;
 }
 
+/**
+ * One `tpc` entry: a traveller category and the travellers in it (MTS3 5).
+ */
 export interface BobPassengers {
-	/** A fare category such as "reg", named per participant. */
+	/**
+	 * The traveller category, a code Samtrafiken recommends taking from its
+	 * coordinated traveller category table, such as "a". It is shown as the
+	 * code.
+	 */
 	category: string | null;
 	/** How many travellers the category covers. */
 	count: string | null;
+	/** The class of service. */
+	travelClass: string | null;
+	/** The travellers' identifiers. */
+	travellerIds: string[];
+	/** The travellers' names. */
+	travellerNames: string[];
+	/** Seat reservations. */
+	seats: string[];
+}
+
+/** The fare as rendered for the traveller, MTS3's `far`. */
+export interface BobFare {
+	amount: string | null;
+	/** MTS3 types it as a number and does not say whether rate or amount. */
+	vat: string | null;
+	/** ISO 4217. */
+	currency: string | null;
 }
 
 /**
@@ -144,6 +168,24 @@ export interface BobClaim {
 	participantId: string;
 	/** The ticket's own identifier. */
 	ticketId: string | null;
+	/** When the ticket was issued, `toi`. */
+	issuedAt: string | null;
+	/** When its validity starts, `sov`. */
+	validFrom: string | null;
+	/** When it was activated, `toa`. */
+	activatedAt: string | null;
+	/**
+	 * `rvl`, an ISO 8601 duration the ticket is valid for, counted from
+	 * activation or the start of validity.
+	 */
+	relativeValidity: string | null;
+	fare: BobFare | null;
+	/** Product identifiers, `pds`, in the issuer's own numbering. */
+	productIds: string[];
+	/** The traveller's preferred language, an RFC 5646 tag. */
+	language: string | null;
+	/** An identifier of the traveller, `tri`. */
+	travellerId: string | null;
 	passengers: BobPassengers[];
 	condition: BobTravelCondition | null;
 	/**
@@ -266,25 +308,94 @@ function parseTravelCondition(raw: string): BobTravelCondition {
 	return condition;
 }
 
+/** A list of text, with whatever is not text or a number left out. */
+function textList(value: CborValue | undefined): string[] {
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((v) => (typeof v === 'string' || typeof v === 'number' ? [String(v)] : []));
+}
+
 /** The passenger categories, from the `tpc` entry in a claim's metadata. */
 function readPassengers(entries: CborValue[]): BobPassengers[] {
 	const out: BobPassengers[] = [];
 	for (const entry of entries) {
 		if (!isCborMap(entry)) continue;
-		out.push({ category: cborText(entry, 'cat'), count: cborText(entry, 'tra') });
+		out.push({
+			category: cborText(entry, 'cat'),
+			count: cborText(entry, 'tra'),
+			travelClass: cborText(entry, 'cls'),
+			travellerIds: textList(entry['trs']),
+			travellerNames: textList(entry['trn']),
+			seats: textList(entry['sts'])
+		});
 	}
 	return out;
 }
 
+const DURATION =
+	/^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
+
 /**
- * A claim set. `c_md` is a list of single entry maps rather than one map,
- * which is what lets a claim carry several of the same key, so it is walked
- * as a list and the keys that are understood are picked out of it.
+ * An ISO 8601 duration in words, "PT90M" as "90 minutes". One with parts
+ * this does not know comes back as written.
+ */
+export function describeDuration(value: string): string {
+	const m = DURATION.exec(value);
+	if (!m || value === 'P' || value.endsWith('T')) return value;
+	const units = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second'];
+	const parts = units.flatMap((unit, i) => {
+		const n = m[i + 1];
+		if (n === undefined) return [];
+		return [`${Number(n)} ${unit}${Number(n) === 1 ? '' : 's'}`];
+	});
+	return parts.join(' ');
+}
+
+/** The keys of `c_md` that are read into fields. */
+const METADATA_KEYS = new Set('tid tpc toi sov toa rvl far pds pln tri'.split(' '));
+
+/** One `c_md` entry's understood keys, into the claim. */
+function readMetadata(claim: BobClaim, item: { [key: string]: CborValue }) {
+	const text = (key: string) => cborText(item, key);
+	claim.ticketId = text('tid') ?? claim.ticketId;
+	claim.issuedAt = expandTimestamp(text('toi')) ?? claim.issuedAt;
+	claim.validFrom = expandTimestamp(text('sov')) ?? claim.validFrom;
+	claim.activatedAt = expandTimestamp(text('toa')) ?? claim.activatedAt;
+	claim.relativeValidity = text('rvl') ?? claim.relativeValidity;
+	claim.language = text('pln') ?? claim.language;
+	claim.travellerId = text('tri') ?? claim.travellerId;
+	if (isCborMap(item['far'])) {
+		const far = item['far'];
+		claim.fare = {
+			amount: cborText(far, 'amt'),
+			vat: cborText(far, 'vat'),
+			currency: cborText(far, 'cur')
+		};
+	}
+	claim.productIds.push(...textList(item['pds']));
+	const categories = item['tpc'];
+	if (Array.isArray(categories)) claim.passengers.push(...readPassengers(categories));
+	for (const [k, v] of Object.entries(item)) {
+		if (!METADATA_KEYS.has(k)) claim.other[k] = v;
+	}
+}
+
+/**
+ * A claim set. `c_md` is a list of single entry maps rather than one map.
+ * MTS3 3 has the keys unique across the list, so it can be read as one
+ * object, and the coordinated keys of MTS3 5 are picked out of it.
  */
 function readClaim(participantId: string, value: CborValue): BobClaim {
 	const claim: BobClaim = {
 		participantId,
 		ticketId: null,
+		issuedAt: null,
+		validFrom: null,
+		activatedAt: null,
+		relativeValidity: null,
+		fare: null,
+		productIds: [],
+		language: null,
+		travellerId: null,
 		passengers: [],
 		condition: null,
 		definitionVersions: {},
@@ -298,16 +409,7 @@ function readClaim(participantId: string, value: CborValue): BobClaim {
 			// MTS3's schema has these as numbers and its example as text
 			claim.definitionVersions[key] = String(entry);
 		} else if (key === 'c_md' && Array.isArray(entry)) {
-			for (const item of entry) {
-				if (!isCborMap(item)) continue;
-				const ticketId = cborText(item, 'tid');
-				if (ticketId !== null) claim.ticketId = ticketId;
-				const categories = item['tpc'];
-				if (Array.isArray(categories)) claim.passengers.push(...readPassengers(categories));
-				for (const [k, v] of Object.entries(item)) {
-					if (k !== 'tid' && k !== 'tpc') claim.other[k] = v;
-				}
-			}
+			for (const item of entry) if (isCborMap(item)) readMetadata(claim, item);
 		} else {
 			claim.other[key] = entry;
 		}

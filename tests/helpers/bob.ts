@@ -15,7 +15,7 @@ import { concat } from './build.ts';
 
 // ---------------------------------------------------------------- CBOR -----
 
-type Encodable =
+export type Encodable =
 	| number
 	| string
 	| Uint8Array
@@ -83,7 +83,7 @@ export function bobClaim(
 	over: { ticketId?: string; condition?: string; passengers?: [string, string][] } = {}
 ): Encodable {
 	const metadata: Encodable[] = [{ tid: over.ticketId ?? 'TEST001' }];
-	const passengers = over.passengers ?? [['adult', '1']];
+	const passengers = over.passengers ?? [['a', '1']];
 	metadata.push({ tpc: passengers.map(([cat, tra]) => ({ cat, tra })) });
 	return {
 		c_vn: '1',
