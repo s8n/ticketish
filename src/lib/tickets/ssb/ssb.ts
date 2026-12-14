@@ -11,7 +11,7 @@
  */
 import { Bits } from '../bits.ts';
 import { hex } from '../bytes.ts';
-import { uicCountryName } from '../countries.ts';
+import { isUicCountry, uicCountryName } from '../countries.ts';
 import { dayOfYearUtc, isoDate, lastDigitYear, plusDays, timeOfDay } from '../dates.ts';
 import { unidentifiedBits, unidentifiedFields, type Range, type UnidentifiedField } from '../unidentified.ts';
 
@@ -229,6 +229,10 @@ const NS_PRODUCTS: Record<number, string> = {
 	33: 'Dagpas avond'
 };
 
+const SNCF_RICS = 1187;
+const CD_RICS = 1154;
+const BENERAIL_RICS = 3018;
+
 const TICKET_TYPE_NAMES: Record<number, string> = {
 	1: 'Integrated reservation ticket',
 	2: 'Non-reservation ticket',
@@ -283,51 +287,90 @@ function parseKeycard(d: Bits, now: Date): SsbKeycard {
 }
 
 /**
+ * A 30 bit station number as a UIC location code, or null where it is not
+ * one. The top bits can carry something other than the code, hence the
+ * modulo; what is left has to be seven digits under a country code the UIC
+ * reference data knows.
+ */
+function uicLocation(value: number): string | null {
+	const code = value % 10000000;
+	return code >= 1000000 && isUicCountry(Math.floor(code / 100000)) ? String(code) : null;
+}
+
+/** Five ASCII-6 characters that read as a station code, or null. */
+function alphaCode(d: Bits, start: number): string | null {
+	let s = '';
+	for (let i = start; i < start + 30; i += 6) s += String.fromCharCode(d.int(i, i + 6) + 0x20);
+	return /^[A-Z0-9 ]{5}$/.test(s) && s.trim() ? s.trim() : null;
+}
+
+/** Both stations as UIC codes, or null unless both are plausible ones. */
+function numericPair(d: Bits, start: number): { from: SsbStation; to: SsbStation } | null {
+	const from = uicLocation(d.int(start, start + 30));
+	const to = uicLocation(d.int(start + 30, start + 60));
+	return from && to ? { from: { value: from, type: 'uic' }, to: { value: to, type: 'uic' } } : null;
+}
+
+/** Both stations as ASCII-6 codes, or null unless both read as one. */
+function alphaPair(d: Bits, start: number): { from: SsbStation; to: SsbStation } | null {
+	const from = alphaCode(d, start);
+	const to = alphaCode(d, start + 30);
+	return from && to ? { from: { value: from, type: 'other' }, to: { value: to, type: 'other' } } : null;
+}
+
+/**
  * Station pair layout shared by the non-reservation, group and reservation
  * records; the field offsets differ per record so they are passed in.
  *
- * B.12 (7.2.2, the station encoding) has the pair as "two 30 bit binary
- * values" in numerical format, and that is what the issuers write whatever
- * the flag in front says: DB, CFL, SNCB and ČD all put a UIC code in the full
- * 30 bits with the flag set, where reading text gives mojibake. CFL's
- * Luxembourg to Charleroi decodes to "?1^D" and "&?4%)" as characters, and to
- * 8200100 and 8872009 as numbers. The top bits can carry something else,
- * hence the modulo. With the flag clear the field can instead open with a
- * four bit code list and two 28 bit codes, which is how SNCF writes it; ČD
- * leaves that list at 0 and writes the same two 30 bit numbers, so a list of
- * 0 is read as no list at all.
+ * B.12 disagrees with itself about the flag in front of the pair. Its record
+ * tables (7.2.2.1 to 7.2.2.3) have 0 as numeric and 1 as "Bilateral
+ * AlphaNum"; the station encoding prose after them has 1 as numerical and 0
+ * as alphanumerical, two 30 bit values either way. The tickets seen side with
+ * the prose: CFL and ČD tickets with the flag set carry two UIC codes in the
+ * full 30 bits, sometimes with other bits above the code, and read as text
+ * they are mojibake. So with the flag set the pair is read as numbers where
+ * both are plausible UIC codes and as ASCII-6 text where they are not.
+ *
+ * With the flag clear the tables' layout applies: a four bit code list and
+ * two 28 bit codes, which is how SNCF writes it, list 1 being UIC. ČD writes
+ * the flag clear too, but leaves the list at 0 and writes the same two 30
+ * bit numbers as with the flag set, so for ČD alone a list of 0 is read as
+ * no list at all. Benerail writes its mnemonics as text whatever the flag
+ * says.
  */
 function stations(
 	d: Bits,
 	issuerRics: number,
 	flagBit: number,
 	start: number
-): { from: SsbStation; to: SsbStation; codeTable: number | null } {
+): { from: SsbStation; to: SsbStation } {
 	const mid = start + 30;
 	const end = start + 60;
-	if (issuerRics === 3018) {
+	if (issuerRics === BENERAIL_RICS) {
 		return {
 			from: { value: d.str(start, mid), type: 'benerail' },
-			to: { value: d.str(mid, end), type: 'benerail' },
-			codeTable: null
+			to: { value: d.str(mid, end), type: 'benerail' }
 		};
 	}
 	const codeTable = d.int(start, start + 4);
-	if (!d.bool(flagBit) && codeTable !== 0) {
+	if (!d.bool(flagBit) && (codeTable !== 0 || issuerRics !== CD_RICS)) {
 		const numStart = start + 4;
 		const numMid = numStart + 28;
 		const type = codeTable === 1 ? 'uic' : 'other';
 		return {
 			from: { value: String(d.int(numStart, numMid)), type },
-			to: { value: String(d.int(numMid, numMid + 28)), type },
-			codeTable
+			to: { value: String(d.int(numMid, numMid + 28)), type }
 		};
 	}
-	return {
-		from: { value: String(d.int(start, mid) % 10000000), type: 'uic' },
-		to: { value: String(d.int(mid, end) % 10000000), type: 'uic' },
-		codeTable: null
-	};
+	const read = numericPair(d, start) ?? alphaPair(d, start);
+	// neither reading holds up: show the numbers as they stand, as codes of
+	// the issuer's own rather than as stations they may not be
+	return (
+		read ?? {
+			from: { value: String(d.int(start, mid)), type: 'other' },
+			to: { value: String(d.int(mid, end)), type: 'other' }
+		}
+	);
 }
 
 /** Fields shared by all standard SSB ticket records. */
@@ -408,8 +451,6 @@ function parseCd(text: string): SsbCdData | null {
 	return out;
 }
 
-const SNCF_RICS = 1187;
-const CD_RICS = 1154;
 
 function parseNonReservation(d: Bits, issuerRics: number, now: Date): SsbNonReservationTicket {
 	const issuing = issuingDateOf(d, now);

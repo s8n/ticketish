@@ -7,6 +7,9 @@ import uicCountries from './data/uic-countries.json' with { type: 'json' };
 
 const UIC = uicCountries as Record<string, { iso: string; name: string }>;
 
+/** Whether a number is a UIC country code the reference data knows. */
+export const isUicCountry = (code: number): boolean => String(code) in UIC;
+
 export function uicCountryName(code: number | string): string {
 	const entry = UIC[String(code)];
 	if (!entry) return `country ${code}`;
