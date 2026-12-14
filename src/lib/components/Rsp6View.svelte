@@ -32,6 +32,22 @@
 		return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
 	};
 
+	/** zuegli's names for the spec version field, which counts round from 2. */
+	const SPEC_VERSIONS: Record<number, string> = { 2: '2.0', 3: '2.1', 0: '2.2', 1: '2.3' };
+
+	const DEPART_LABELS: Record<Rsp6TicketData['departTimeFlag'], string> = {
+		notSet: 'time not specified',
+		validAfter: 'valid after',
+		specificDeparture: 'specific departure',
+		suggestedDeparture: 'suggested departure'
+	};
+
+	/** The start, without the midnight a ticket with no time carries. */
+	const startText = (t: Rsp6TicketData) =>
+		t.departTimeFlag === 'notSet' && t.startDate.endsWith('T00:00')
+			? fmtDate(t.startDate.slice(0, 10))
+			: fmtDate(t.startDate);
+
 	const COUPON_LABELS: Record<string, string> = {
 		single: 'Single',
 		season: 'Season',
@@ -48,6 +64,17 @@
 		</p>
 	{:else if ticket.error}
 		<p class="error">Payload recovered but not parsed: {ticket.error}</p>
+	{/if}
+
+	{#if t && (t.mandatoryManualCheck || t.nonRevenue)}
+		<p class="warning">
+			{[
+				t.mandatoryManualCheck && 'Must be checked by hand',
+				t.nonRevenue && 'Non-revenue ticket'
+			]
+				.filter(Boolean)
+				.join('. ')}.
+		</p>
 	{/if}
 
 	{#if t}
@@ -74,8 +101,9 @@
 			<dd>{COUPON_LABELS[t.couponType]}{t.childTicket ? ' · child' : ''}</dd>
 			<dt>Valid from</dt>
 			<dd>
-				{fmtDate(t.startDate)}
-				{#if t.departTimeFlag !== 'notSet'}<span class="soft">({t.departTimeFlag})</span>{/if}
+				{startText(t)}
+				{#if t.departTimeFlag !== 'notSet'}<span class="soft">({DEPART_LABELS[t.departTimeFlag]})</span
+					>{/if}
 			</dd>
 			{#if t.purchase}
 				{@const days = t.purchase.daysOfValidity}
@@ -91,6 +119,10 @@
 					</dd>
 				{/if}
 			{/if}
+			{#if t.bidirectional}<dt>Direction</dt>
+				<dd>Either way</dd>{/if}
+			{#if t.carnetCount}<dt>Carnet</dt>
+				<dd>{t.carnetCount}</dd>{/if}
 			{#if t.limitedDurationCode}
 				<dt>Lasts</dt>
 				<dd>
@@ -133,7 +165,7 @@
 				<dd>{t.passengerGender}</dd>{/if}
 			<dt>Barcode</dt>
 			<dd>
-				version {t.barcodeVersion}{#if t.checksum}, check character <code>{t.checksum}</code>{/if}
+				RSP6 {SPEC_VERSIONS[t.specVersion]}, version {t.barcodeVersion}{#if t.checksum}, check character <code>{t.checksum}</code>{/if}
 			</dd>
 		</dl>
 		{#if t.reservations.length}
@@ -189,6 +221,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.7rem;
+	}
+	.warning {
+		margin: 0;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--signal-red);
 	}
 	.error {
 		margin: 0;
