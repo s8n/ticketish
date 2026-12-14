@@ -436,18 +436,19 @@ describe('a Renfe ticket', () => {
 		expect(trip.to).toBe('Station 99999');
 	});
 
-	it('keeps the short form a journey, because the train is the point of it', async () => {
+	it('keeps the short form a journey, with its stations and no time', async () => {
 		const trip = (await tripFor(renfe(ascii(renfeBlockB()))))!;
 		expect(trip.shape).toBe('journey');
 		expect(trip.train).toBe('4321');
 		expect(trip.seat).toBe('12A');
-		// the short barcode carries neither, so the pass claims neither and
-		// says on the back why the route is missing
-		expect(trip.from).toBeUndefined();
+		expect(trip.from).toBe('ZARAGOZA DELICIAS');
+		expect(trip.to).toBe('SEVILLA-SANTA JUSTA');
+		// the short barcode carries no time, so the pass claims none and says
+		// on the back why
 		expect(trip.departure).toBe('2024-05-19');
 		expect(trip.details).toContainEqual({
 			label: 'Barcode',
-			value: 'the short Renfe form, which carries no stations and no departure time'
+			value: 'the short Renfe form, which carries no departure time'
 		});
 	});
 

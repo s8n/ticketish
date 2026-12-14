@@ -37,10 +37,9 @@ function renfeOperator(companyCode: string | undefined): OperatorCode | undefine
  * A Renfe ticket as a pass.
  *
  * Every Renfe barcode is a seat on a named train on a date, so this is always
- * a journey even in the short form, which carries the train and the seat but
- * neither the stations nor the departure time. Both wallets handle a journey
- * whose endpoints are missing, and a pass that says "train 04321, coach 5,
- * seat 12A" is the ticket: showing it as a period pass would drop the train.
+ * a journey. The short form carries the stations, the train and the seat but
+ * no departure time, so its pass has a date where the long form's has a date
+ * and time.
  *
  * The times are Spanish local and the barcode never says so, which is the
  * usual case here, so no offset goes on the pass and the wall clock travels as
@@ -67,7 +66,7 @@ export function renfeTrip(ticket: RenfeTicket, tables: Tables): TripSummary | nu
 	if (ticket.variant === 'qr') {
 		details.push({
 			label: 'Barcode',
-			value: 'the short Renfe form, which carries no stations and no departure time'
+			value: 'the short Renfe form, which carries no departure time'
 		});
 	}
 

@@ -53,9 +53,28 @@ describe('Renfe tickets', () => {
 		expect(c.ticket.coach).toBe('5');
 		expect(c.ticket.seat).toBe('12A');
 		expect(c.ticket.bookingReference).toBe('TESTAB');
-		// the short form carries no time or stations
+		expect(c.ticket.combinadoCercanias).toBe('QX7TZ');
+		// five digit station codes, as in the long form without its "00"
+		expect(c.ticket.originCode).toBe('4040');
+		expect(c.ticket.destinationCode).toBe('51003');
+		// the short form carries no time
 		expect(c.ticket.departureTime).toBeUndefined();
-		expect(c.ticket.originCode).toBeUndefined();
+	});
+
+	it('reads the short form without a Combinado Cercanías code', () => {
+		const payload = blockB({ code: '' });
+		expect(payload).toHaveLength(49);
+		const c = parsePayload(ascii(payload));
+		expect(c.kind).toBe('renfe');
+		if (c.kind !== 'renfe') return;
+		expect(c.ticket.bookingReference).toBe('TESTAB');
+		expect(c.ticket.combinadoCercanias).toBe('');
+		expect(c.ticket.destinationCode).toBe('51003');
+	});
+
+	it('does not take a 56 character short form without its separator', () => {
+		const payload = blockB().replace('..', '--');
+		expect(parsePayload(ascii(payload)).kind).not.toBe('renfe');
 	});
 
 	it('finds the signature after the zero padding, not inside it', () => {

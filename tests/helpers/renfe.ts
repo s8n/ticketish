@@ -29,6 +29,7 @@ export interface RenfeParts {
 	coach?: string;
 	seat?: string;
 	booking?: string;
+	/** The Combinado Cercanías code; empty leaves the ".." and the code off. */
 	code?: string;
 }
 
@@ -50,9 +51,13 @@ const DEFAULTS: Required<RenfeParts> = {
 export function renfeBlockB(parts: RenfeParts = {}): string {
 	const p = { ...DEFAULTS, ...parts };
 	const compact = p.date.slice(0, 2) + p.date.slice(3, 5) + p.date.slice(8, 10);
-	// the region after the ticket number is not understood, so it is filled
-	// with something plausible rather than claimed to be empty
-	return `${p.ticketNumber}0404051003${compact}${p.train}${p.coach}${p.seat}010${p.booking}..${p.code}`;
+	// the short block writes a station in five digits, the long form in seven
+	const from = p.origin.slice(-5);
+	const to = p.destination.slice(-5);
+	// the three characters after the seat are not understood, so they are
+	// filled with something plausible rather than claimed to be empty
+	const head = `${p.ticketNumber}${from}${to}${compact}${p.train}${p.coach}${p.seat}010${p.booking}`;
+	return p.code ? `${head}..${p.code}` : head;
 }
 
 /** The long Aztec form: block A, the short block, padding, signature, "~". */

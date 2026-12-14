@@ -44,6 +44,16 @@ const DIGITS = /^\d+$/;
 
 const stripZeros = (s: string) => s.replace(/^0+/, '') || '0';
 
+/** A zero padded station code, or undefined where the field is all zeros. */
+function station(field: string): string | undefined {
+	if (!DIGITS.test(field) || /^0+$/.test(field)) return undefined;
+	return stripZeros(field);
+}
+
+/** The short block without and with its ".." and Combinado Cercanías code. */
+const SHORT = 49;
+const SHORT_WITH_CODE = 56;
+
 /** ddmmyy or dd/mm/yyyy to ISO, or null for a date that is not one. */
 function toIsoDate(value: string): string | null {
 	const slashed = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -53,9 +63,14 @@ function toIsoDate(value: string): string | null {
 	return null;
 }
 
-/** The short block, also issued on its own as a QR code. */
+/**
+ * The short block, also issued on its own as a QR code: ticket number,
+ * departure and arrival station, date, train, coach, seat, three characters
+ * not yet read, the localizador and, after "..", the Combinado Cercanías code
+ * where there is one.
+ */
 function parseBlockB(b: string): Omit<RenfeTicket, 'variant'> | null {
-	if (b.length < 56) return null;
+	if (b.length < SHORT) return null;
 	const ticketNumber = b.slice(0, 13);
 	const date = toIsoDate(b.slice(23, 29));
 	if (!DIGITS.test(ticketNumber) || !date) return null;
@@ -63,10 +78,12 @@ function parseBlockB(b: string): Omit<RenfeTicket, 'variant'> | null {
 		ticketNumber,
 		trainNumber: stripZeros(b.slice(29, 34)),
 		departureDate: date,
+		originCode: station(b.slice(13, 18)),
+		destinationCode: station(b.slice(18, 23)),
 		coach: stripZeros(b.slice(34, 37)),
 		seat: b.slice(37, 40).trim(),
 		bookingReference: b.slice(43, 49).trim(),
-		combinadoCercanias: b.slice(51, 56).trim()
+		combinadoCercanias: b.slice(49, 51) === '..' ? b.slice(51, 56).trim() : ''
 	};
 }
 
@@ -74,21 +91,22 @@ function parseBlockB(b: string): Omit<RenfeTicket, 'variant'> | null {
 const isLongForm = (s: string) =>
 	s.length >= 156 && DIGITS.test(s.slice(0, 13)) && /^\d{2}\/\d{2}\/\d{4}$/.test(s.slice(23, 33));
 
+/** The short form, with or without its Combinado Cercanías code. */
+const isShortForm = (s: string) =>
+	(s.length === SHORT || (s.length === SHORT_WITH_CODE && s.slice(SHORT, SHORT + 2) === '..')) &&
+	parseBlockB(s) !== null;
+
 export function isRenfe(data: Uint8Array): boolean {
 	if (!isPrintableAscii(data)) return false;
 	const s = ascii(data);
-	return s.length === 56 ? parseBlockB(s) !== null : isLongForm(s);
+	return isShortForm(s) || isLongForm(s);
 }
 
 export function parseRenfe(data: Uint8Array): RenfeTicket {
 	if (!isPrintableAscii(data)) throw new Error('not a Renfe barcode');
 	const s = ascii(data);
 
-	if (s.length === 56) {
-		const block = parseBlockB(s);
-		if (!block) throw new Error('not a Renfe barcode');
-		return { variant: 'qr', ...block };
-	}
+	if (isShortForm(s)) return { variant: 'qr', ...parseBlockB(s)! };
 
 	const core = s.replace(/~+$/, '');
 	const date = isLongForm(s) ? toIsoDate(s.slice(23, 33)) : null;
@@ -104,8 +122,8 @@ export function parseRenfe(data: Uint8Array): RenfeTicket {
 		trainNumber: stripZeros(s.slice(18, 23)),
 		departureDate: date,
 		departureTime: s.slice(33, 38),
-		originCode: stripZeros(s.slice(38, 45)),
-		destinationCode: stripZeros(s.slice(45, 52)),
+		originCode: station(s.slice(38, 45)),
+		destinationCode: station(s.slice(45, 52)),
 		coach: stripZeros(s.slice(52, 55)),
 		seat: s.slice(55, 58).trim(),
 		bookingReference: block?.bookingReference ?? '',
