@@ -9,9 +9,6 @@
 
 	let { certificate }: { certificate: EauCertificate } = $props();
 
-	/** Null rather than the placeholder, so an absent date drops its row. */
-	const day = (value: string | null) => (fmtDateOrNull(value));
-
 	/**
 	 * Erst and Folge are exclusive, and either may carry End beside it to say
 	 * the absence ends on the date given rather than running on.

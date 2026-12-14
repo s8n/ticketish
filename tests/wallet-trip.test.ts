@@ -11,7 +11,6 @@
  * throwaway key, like every other VDV test.
  */
 import { describe, expect, it } from 'vitest';
-import { join } from 'node:path';
 import { makeTicket } from '../src/lib/tickets/parse.ts';
 import { parseVdv } from '../src/lib/tickets/vdv/vdv.ts';
 import { hasMapping, previewFields, tripFor, tripTitle } from '../src/lib/wallet/trip.ts';
