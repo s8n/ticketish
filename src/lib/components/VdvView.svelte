@@ -17,6 +17,7 @@
 	import { fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadVdvProducts, vdvProductName } from '../tickets/vdv/products.ts';
 	import { loadVdvOrgs, vdvOrgLabel, vdvOrgName } from '../tickets/vdv/orgs.ts';
+	import HexBlock from './HexBlock.svelte';
 	import SpatialValidityRows from './SpatialValidityRows.svelte';
 	import { table } from './table.svelte.ts';
 
@@ -254,20 +255,12 @@
 						<code class="text">{el.text}</code>
 					</div>
 				{:else}
-					<details class="element">
-						<summary>{el.name} <span class="soft">({el.hex.length / 2} bytes)</span></summary>
-						<code class="hex-block readout">{el.hex}</code>
-					</details>
+					<HexBlock class="element" label={el.name} hex={el.hex} />
 				{/if}
 			{/each}
 
 			{#if t.productTransactionHex}
-				<details class="element">
-					<summary>
-						Product transaction data <span class="soft">({t.productTransactionHex.length / 2} bytes)</span>
-					</summary>
-					<code class="hex-block readout">{t.productTransactionHex}</code>
-				</details>
+				<HexBlock class="element" label="Product transaction data" hex={t.productTransactionHex} />
 			{/if}
 		</section>
 	{/each}
@@ -287,10 +280,7 @@
 		{/if}
 	</dl>
 	{#if barcode.payloadHex}
-		<details class="element">
-			<summary>Recovered ticket <span class="soft">({barcode.payloadHex.length / 2} bytes)</span></summary>
-			<code class="hex-block readout">{barcode.payloadHex}</code>
-		</details>
+		<HexBlock class="element" label="Recovered ticket" hex={barcode.payloadHex} />
 	{/if}
 	{#if orgs.value && !vdvOrgName(orgs.value, barcode.tickets[0]?.productOrgId)}
 		<p class="note">This organisation is not in our list; numeric IDs are shown as-is.</p>
@@ -323,21 +313,18 @@
 		color: var(--ink-soft);
 		font-size: 0.82rem;
 	}
-	.element {
+	.element,
+	.vdv :global(.hexblock.element) {
 		border-top: 1px dotted var(--paper-edge);
 		padding-top: 0.4rem;
 	}
 	.element-name,
-	summary {
+	.vdv :global(.hexblock.element > summary) {
 		font-family: var(--font-display);
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
 		font-size: 0.74rem;
 		color: var(--ink-soft);
-		cursor: default;
-	}
-	summary {
-		cursor: pointer;
 	}
 	.text {
 		font-size: 0.78rem;

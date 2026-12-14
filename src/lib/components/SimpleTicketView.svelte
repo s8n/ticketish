@@ -17,6 +17,7 @@
 	 * line, a label/value list, an optional note about undecoded fields, and
 	 * the undecoded bytes themselves where a format has only been partly read.
 	 */
+	import HexBlock from './HexBlock.svelte';
 	import RouteLine from './RouteLine.svelte';
 
 	let {
@@ -70,10 +71,7 @@
 </div>
 
 {#if undecoded}
-	<details class="raw readout">
-		<summary>{undecoded.label} ({undecoded.hex.length / 2} bytes)</summary>
-		<code class="hex-block">{undecoded.hex}</code>
-	</details>
+	<HexBlock class="raw" label={undecoded.label} hex={undecoded.hex} />
 {/if}
 
 <style>
@@ -95,17 +93,7 @@
 	.badge {
 		color: var(--ink-soft);
 	}
-	.raw {
+	:global(.hexblock.raw) {
 		margin-top: 0.7rem;
-	}
-	summary {
-		cursor: pointer;
-		font-size: 0.78rem;
-		color: var(--ink-soft);
-	}
-	.hex-block {
-		margin-top: 0.4rem;
-		line-height: 1.5;
-		color: var(--ink-soft);
 	}
 </style>

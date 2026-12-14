@@ -14,6 +14,7 @@
 	import { digitClassLabel, fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel } from '../tickets/uic/rics.ts';
 	import { loadUicStations, uicStationName } from '../tickets/stations.ts';
+	import HexBlock from './HexBlock.svelte';
 	import RouteLine from './RouteLine.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
 	import { table } from './table.svelte.ts';
@@ -227,10 +228,7 @@
 			</p>
 			<UnidentifiedFields fields={envelope.unidentified} />
 		{:else}
-			<details class="readout">
-				<summary>Raw body ({envelope.bodyHex.length / 2} bytes)</summary>
-				<code class="hex-block">{envelope.bodyHex}</code>
-			</details>
+			<HexBlock label="Raw body" hex={envelope.bodyHex} />
 		{/if}
 	{/if}
 
@@ -275,11 +273,6 @@
 	.note {
 		margin: 0;
 		font-size: 0.85rem;
-		color: var(--ink-soft);
-	}
-	summary {
-		cursor: pointer;
-		font-size: 0.8rem;
 		color: var(--ink-soft);
 	}
 </style>
