@@ -326,13 +326,6 @@ export interface BcbpTicket {
 	/** Items 23, 31 and 32, in that order, skipping the ones left blank. */
 	bagTags: BcbpBagTag[];
 	security: BcbpSecurity | null;
-	/**
-	 * What the year in `flightDate` was worked out from, since no year is in
-	 * the leg. "issue" means the issuing date fixed it, which it does whenever
-	 * item 22 is filled in; null means nothing in the record could, and the
-	 * flight dates carry no year.
-	 */
-	yearFrom: 'issue' | null;
 	/** Whatever followed the last field the record accounted for. */
 	trailing: string | null;
 }
@@ -643,7 +636,6 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 		issuerDesignator,
 		bagTags,
 		security,
-		yearFrom: issued ? 'issue' : null,
 		trailing: meaningful(rest)
 	};
 }

@@ -47,8 +47,7 @@
 	function stationLabel(s: SsbStation): string {
 		if (s.type === 'uic') return uicStationName(stations.value, s.value) ?? `UIC ${s.value}`;
 		if (s.type === 'benerail') return `${s.value} (Benerail)`;
-		if (s.type === 'other') return `code ${s.value}`;
-		return s.value;
+		return `code ${s.value}`;
 	}
 
 	/** The checks an information message asks an inspector to make. */

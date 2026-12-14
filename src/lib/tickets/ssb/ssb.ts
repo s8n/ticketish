@@ -260,7 +260,7 @@ function resolveYear(digit: number, now: Date): number {
 }
 
 /** The Keycard body past the station, up to the signature. */
-export const KEYCARD_UNIDENTIFIED: readonly Range[] = [
+const KEYCARD_UNIDENTIFIED: readonly Range[] = [
 	[384, 437, 'Past the station and up to the signature, counted from the end of the header; all zero on the card seen.']
 ];
 
@@ -536,7 +536,7 @@ export const PASS_SUBTYPES: Record<number, string> = {
  * The zone codes a pass can carry in place of a country, B.12 7.2.2. Codes
  * below 100 are UIC country codes.
  */
-export const PASS_ZONES: Record<number, string> = {
+const PASS_ZONES: Record<number, string> = {
 	100: 'All countries participating in Eurail/InterRail Pass',
 	101: 'Belgium, Luxembourg, Netherlands (Benelux)',
 	102: 'Denmark, Finland, Norway, Sweden (Scandinavia)',
@@ -647,7 +647,7 @@ const DOMESTIC_VERSION = 15;
  * records here. Nothing in it is read: the hints say what lines up with the
  * printed face of the one ticket seen, which is not enough to place a field.
  */
-export const ZSSK_UNIDENTIFIED: readonly Range[] = [
+const ZSSK_UNIDENTIFIED: readonly Range[] = [
 	[0, 5, 'Not identified.'],
 	[5, 14, "Possibly the issuing day, as a day of the year: on the ticket seen it gives the face's issuing date."],
 	[14, 262, 'Not identified. Mostly zero on the ticket seen.'],

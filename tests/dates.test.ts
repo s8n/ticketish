@@ -3,20 +3,7 @@
 
 /** The day of the year helpers that several formats date themselves with. */
 import { describe, expect, it } from 'vitest';
-import { calendarDate, dayOfYearOnOrAfter, resolveDayOfYear } from '../src/lib/tickets/dates.ts';
-
-describe('resolveDayOfYear', () => {
-	it('places a day in the nearest year', () => {
-		expect(resolveDayOfYear(5, new Date('2026-12-20T00:00:00Z'))).toBe('2027-01-05');
-		expect(resolveDayOfYear(360, new Date('2026-01-03T00:00:00Z'))).toBe('2025-12-26');
-	});
-
-	it('only takes day 366 from a leap year', () => {
-		expect(resolveDayOfYear(366, new Date('2024-06-01T00:00:00Z'))).toBe('2024-12-31');
-		// none of 2025, 2026 or 2027 has one, and 1 January is not it
-		expect(resolveDayOfYear(366, new Date('2026-06-01T00:00:00Z'))).toBeNull();
-	});
-});
+import { calendarDate, dayOfYearOnOrAfter } from '../src/lib/tickets/dates.ts';
 
 describe('dayOfYearOnOrAfter', () => {
 	it('keeps a later day in the same year and moves an earlier one to the next', () => {

@@ -216,7 +216,6 @@ describe('BCBP boarding passes', () => {
 		// item 22 is 6200: day 200 of a year ending in 6, which is 2026 here
 		expect(parseBcbp(full(), NOW).issueDate).toBe('2026-07-19');
 		expect(parseBcbp(full(), NOW).legs[0].flightDate).toBe('2026-07-19');
-		expect(parseBcbp(full(), NOW).yearFrom).toBe('issue');
 	});
 
 	it('rolls a flight earlier in the year than its issue into the next one', () => {
@@ -228,7 +227,6 @@ describe('BCBP boarding passes', () => {
 	it('drops the year when the pass does not say when it was issued', () => {
 		const t = parseBcbp(full({ day: '070' }, { dateOfIssue: '    ' }), NOW);
 		expect(t.issueDate).toBeNull();
-		expect(t.yearFrom).toBeNull();
 		// nothing fixes the year, so none is guessed from today
 		expect(t.legs[0].flightDate).toBeNull();
 		expect(t.legs[0].dayOfFlight).toBe(70);

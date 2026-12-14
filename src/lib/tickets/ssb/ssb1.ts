@@ -83,7 +83,7 @@ export const SSB1_TICKET_TYPES: Record<number, string> = {
  * Appendix B packs "ticket a of b" into one number, b(b - 1)/2 + a with a no
  * more than b, and 0 for blank. This walks it back the way the appendix does.
  */
-export function ticketOfTickets(num: number): { index: number; total: number } | null {
+function ticketOfTickets(num: number): { index: number; total: number } | null {
 	if (!num) return null;
 	let b = 0;
 	while (num - b > 1) {

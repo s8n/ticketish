@@ -64,29 +64,6 @@ export function dayOfYearDate(year: number, dayOfYear: number): string | null {
 }
 
 /**
- * Pick the year that puts a day of the year closest to the reference date.
- *
- * For the formats that record a day and no year at all. Unlike the last-digit
- * case below the value can date travel rather than issue, so it is free to
- * fall either side of today and the nearest candidate is the best guess.
- */
-export function resolveDayOfYear(day: number, now: Date = new Date()): string | null {
-	if (!isDayOfYear(day)) return null;
-	const year = now.getUTCFullYear();
-	let best: Date | null = null;
-	for (const candidate of [year - 1, year, year + 1]) {
-		const date = dayOfYearUtc(candidate, day);
-		// day 366 only exists in a leap year, and would otherwise roll over
-		// into 1 January of the next
-		if (date.getUTCFullYear() !== candidate) continue;
-		if (!best || Math.abs(date.getTime() - now.getTime()) < Math.abs(best.getTime() - now.getTime())) {
-			best = date;
-		}
-	}
-	return best ? isoDate(best) : null;
-}
-
-/**
  * The first date that falls on a day of the year, on or after an ISO date.
  *
  * For a day with no year that has to come after one that has it: travel after
