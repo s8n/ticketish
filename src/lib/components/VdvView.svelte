@@ -75,10 +75,11 @@
 				<dd>{fmtDate(t.validityEnd)}</dd>
 				<dt>Ticket ID</dt>
 				<dd><code>{t.ticketId}</code> <span class="soft">{orgLabel(t.ticketOrgId)}</span></dd>
-				{#if t.transactionTime}
-					<dt>Sold</dt>
-					<dd>{fmtDate(t.transactionTime)} <span class="soft">via {orgLabel(t.kvpOrgId)}</span></dd>
-				{/if}
+				<dt>Sold</dt>
+				<dd>
+					{#if t.transactionTime}{fmtDate(t.transactionTime)}{/if}
+					<span class="soft">via {orgLabel(t.kvpOrgId)}</span>
+				</dd>
 				<dt>Terminal</dt>
 				<dd>
 					{@render coded(vdvTerminalTypeName(t.terminalType), t.terminalType)} · no. {t.terminalNumber}
@@ -232,7 +233,7 @@
 								<dd>{@render coded(vdvPassengerTypeName(b.passengerType), b.passengerType)}</dd>
 							{/if}
 							{#if b.coTravellers.length}
-								<dt>Also travelling</dt>
+								<dt>Travellers</dt>
 								<dd>
 									{#each b.coTravellers as c, ci (ci)}
 										{#if ci}, {/if}{c.count} ×
@@ -294,6 +295,12 @@
 			<dd>MOTICS copy protection{barcode.containerIdentifier ? ` (${barcode.containerIdentifier})` : ''}</dd>
 		{/if}
 	</dl>
+	{#if barcode.payloadHex}
+		<details class="element">
+			<summary>Recovered ticket <span class="soft">({barcode.payloadHex.length / 2} bytes)</span></summary>
+			<code class="hex-block readout">{barcode.payloadHex}</code>
+		</details>
+	{/if}
 	{#if orgs.value && !vdvOrgName(orgs.value, barcode.tickets[0]?.productOrgId)}
 		<p class="note">This organisation is not in our list; numeric IDs are shown as-is.</p>
 	{/if}
