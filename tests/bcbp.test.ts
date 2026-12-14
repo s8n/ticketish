@@ -329,7 +329,14 @@ describe('BCBP boarding passes', () => {
 		const l = parseBcbp(full(), NOW).legs[0];
 		expect(l.selecteeLabel).toBe('Not a selectee');
 		expect(l.documentVerificationLabel).toBe('Required');
-		expect(l.idAdIndicatorLabel).toBe('IDN1, positive space');
+		const two = parseBcbp(pass('A/B', 'E', leg({}, unique() + repeated({ idAd: '1' }))), NOW);
+		expect(two.legs[0].idAdIndicatorLabel).toBe('IDN2, space available');
+	});
+
+	it('leaves an industry discount of 0 unlabelled, since ordinary fares carry it', () => {
+		const l = parseBcbp(full(), NOW).legs[0];
+		expect(l.idAdIndicator).toBe('0');
+		expect(l.idAdIndicatorLabel).toBeNull();
 	});
 
 	it('leaves the selectee value the guide hands to the TSA unlabelled', () => {

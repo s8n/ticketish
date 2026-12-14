@@ -170,9 +170,12 @@ const DOCUMENT_VERIFICATION: Record<string, string> = {
  * Item 89, the industry discount the ticket was sold under, as Recommended
  * Practice 1788 classifies them. Most of the values are themselves the trade
  * abbreviation rather than a description, so that is what they are shown as.
+ *
+ * "0" is IDN1, positive space, in the list, and is left unlabelled: at least
+ * one airline writes it on ordinary fares, where it fills the field rather
+ * than claiming an industry discount, so the code is shown as issued.
  */
 const ID_AD: Record<string, string> = {
-	'0': 'IDN1, positive space',
 	'1': 'IDN2, space available',
 	'2': 'IDB1, positive space',
 	'3': 'IDB2, space available',

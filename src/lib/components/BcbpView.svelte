@@ -126,7 +126,13 @@
 		// so an unlabelled one is shown as the code it is.
 		['Selectee', leg.selecteeLabel ?? leg.selectee],
 		['Travel document check', leg.documentVerificationLabel ?? leg.documentVerification],
-		['Industry discount', leg.idAdIndicatorLabel ?? leg.idAdIndicator],
+		// "0" is IDN1 in the list, but also what issuers write on ordinary fares
+		[
+			'Industry discount',
+			leg.idAdIndicator === '0'
+				? '0 (IDN1 in the code list, also written on fares with no discount)'
+				: (leg.idAdIndicatorLabel ?? leg.idAdIndicator)
+		],
 		['Airline use', leg.airlineUse]
 	];
 
