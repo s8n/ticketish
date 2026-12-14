@@ -13,13 +13,13 @@ const CLASSES: Record<string, string> = { '1': '1st class', '2': '2nd class' };
 /**
  * An SSB1 ticket as a pass.
  *
- * The departure time is a half hour slot rather than the train's time, so the
- * pass departs on the date and the slot goes on the back as the window it is:
- * a pass saying 10:30 for a train that leaves at 10:42 would be wrong in a
- * way the ticket is not. The days carry no year, so the pass carries no date
- * at all: the days go on the back in words, and there is no departure or
- * validity for a relevant date or an expiry to be built from, since a guessed
- * year puts a ticket from last spring on the lock screen next spring. A
+ * The days carry no year, so the pass carries no date at all: the days go on
+ * the back in words, and there is no departure or validity for a relevant
+ * date or an expiry to be built from, since a guessed year puts a ticket from
+ * last spring on the lock screen next spring. The departure time is a half
+ * hour slot rather than the train's time, so it goes on the back as the
+ * window it is: a pass saying 10:30 for a train that leaves at 10:42 would be
+ * wrong in a way the ticket is not. A
  * station is a UIC code or a name as written; a code is named from the UIC
  * table where it can be.
  */
