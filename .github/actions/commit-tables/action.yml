@@ -20,13 +20,18 @@ runs:
       env:
         TABLES: ${{ inputs.paths }}
         MESSAGE: ${{ inputs.message }}
+      # status rather than diff, so a table written for the first time counts,
+      # and only the paths that exist are added, so one a generator left out
+      # does not stop the rest
       run: |
-        if git diff --quiet -- $TABLES; then
+        if [ -z "$(git status --porcelain -- $TABLES)" ]; then
           echo "No changes to $TABLES."
           exit 0
         fi
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git add $TABLES
+        for table in $TABLES; do
+          if [ -e "$table" ]; then git add -- "$table"; fi
+        done
         git commit -m "$MESSAGE"
         git push

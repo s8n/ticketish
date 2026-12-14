@@ -2,11 +2,26 @@
 # SPDX-FileCopyrightText: 2026 ave
 # SPDX-License-Identifier: MIT OR EUPL-1.2
 
-"""Build src/lib/tickets/rsp/nlc.json from the RDG/National Rail fares feed.
+"""Build the RSP6 name tables from the RDG/National Rail fares feed.
 
 UK RSP6 tickets identify stations by NLC code only. The fares feed's .LOC
 file maps those codes to names (record type RL for locations, RG for groups
-such as "London Zones 1-2"). Only records valid on the build date are kept.
+such as "London Zones 1-2"), written to src/lib/tickets/rsp/nlc.json.
+
+The same feed names the other codes a ticket carries, and those go to
+src/lib/tickets/rsp/fares.json:
+
+  ticketTypes  the fare label, the three character ticket code, from .TTY
+  routes       the five digit route code, from the route records of .RTE
+  discounts    the three digit status code, from .DIS
+
+The .TTY and .RTE positions are those of RDG's fares feed specification
+(RSPS5045). The .DIS positions follow zuegli's reading of the file in
+main/rsp/tasks.py, which is a fact about the file rather than its code; they
+have not been checked against a feed here, so a table that comes out nearly
+empty is left out of fares.json with a warning rather than written.
+
+Only records valid on the build date are kept.
 
 The feed needs a free National Rail Open Data account; credentials come from
 the NR_USERNAME and NR_PASSWORD environment variables (repo secrets in CI).
@@ -28,6 +43,7 @@ from tablegen import write_table
 
 REPO = pathlib.Path(__file__).parent.parent
 OUT = REPO / "src" / "lib" / "tickets" / "rsp" / "nlc.json"
+FARES_OUT = REPO / "src" / "lib" / "tickets" / "rsp" / "fares.json"
 
 AUTH_URL = "https://opendata.nationalrail.co.uk/authenticate"
 
@@ -37,6 +53,18 @@ NOTE = (
     "holders under the licence agreement that comes with the account. Rebuilt "
     "by scripts/build-nlc-names.py; do not edit by hand."
 )
+FARES_NOTE = (
+    "UK ticket type, route and status discount names by code, from the .TTY, "
+    ".RTE and .DIS files of the RDG / National Rail fares feed, which is "
+    "published to National Rail Open Data account holders under the licence "
+    "agreement that comes with the account. Rebuilt by "
+    "scripts/build-nlc-names.py; do not edit by hand."
+)
+
+# The fewest entries a table can have and still be taken as parsed: fewer
+# means the positions are wrong for this feed, and the table is left out.
+MIN_ENTRIES = {"ticketTypes": 100, "routes": 100, "discounts": 5}
+
 FARES_URL = "https://opendata.nationalrail.co.uk/api/staticfeeds/2.0/fares"
 
 # Words that should stay upper case when title casing station names.
@@ -71,6 +99,96 @@ def fetch_fares() -> bytes:
     req = urllib.request.Request(FARES_URL, headers={"X-Auth-Token": token})
     with urllib.request.urlopen(req, timeout=900) as r:
         return r.read()
+
+
+def member(zf: zipfile.ZipFile, extension: str) -> str | None:
+    """The feed file with this extension, such as ".TTY", if there is one."""
+    return next((n for n in zf.namelist() if n.upper().endswith(extension)), None)
+
+
+def lines(zf: zipfile.ZipFile, extension: str):
+    """The data lines of one feed file, without the "/" comment lines."""
+    name = member(zf, extension)
+    if name is None:
+        return
+    with zf.open(name) as f:
+        for raw in f:
+            line = raw.decode("latin-1").rstrip("\r\n")
+            if line and not line.startswith("/"):
+                yield line
+
+
+def current(end: str, start: str, today: datetime.date) -> bool:
+    """Whether a record's ddmmyyyy end and start dates take in today."""
+    try:
+        end_date = datetime.datetime.strptime(end, "%d%m%Y").date()
+        start_date = datetime.datetime.strptime(start, "%d%m%Y").date()
+    except ValueError:
+        return False
+    return start_date <= today <= end_date
+
+
+def parse_tty(zf: zipfile.ZipFile, today: datetime.date) -> dict:
+    """Ticket code -> description, from the .TTY ticket type records.
+
+    Update marker, ticket code (3), end, start and quote dates (8 each),
+    description (15).
+    """
+    out = {}
+    for line in lines(zf, ".TTY"):
+        code = line[1:4].strip()
+        name = line[28:43].strip()
+        if code and name and current(line[4:12], line[12:20], today):
+            out[code] = title_case(name)
+    return out
+
+
+def parse_rte(zf: zipfile.ZipFile, today: datetime.date) -> dict:
+    """Route code -> description, from the R records of the .RTE file.
+
+    Update marker, record type, route code (5), end, start and quote dates
+    (8 each), description (16). The L records list the locations a route
+    takes in or leaves out, which a name does not need.
+    """
+    out = {}
+    for line in lines(zf, ".RTE"):
+        if line[1:2] != "R":
+            continue
+        code = line[2:7].strip()
+        name = line[31:47].strip()
+        if code.isdigit() and name and current(line[7:15], line[15:23], today):
+            out[code.zfill(5)] = title_case(name)
+    return out
+
+
+def parse_dis(zf: zipfile.ZipFile, today: datetime.date) -> dict:
+    """Status code -> description, from the S records of the .DIS file."""
+    out = {}
+    for line in lines(zf, ".DIS"):
+        if line[0:1] != "S":
+            continue
+        code = line[1:4].strip()
+        name = line[25:30].strip()
+        if code.isdigit() and name and current(line[4:12], line[12:20], today):
+            out[code.zfill(3)] = name
+    return out
+
+
+def parse_fares(data: bytes, today: datetime.date) -> dict:
+    """The three code tables of fares.json, each only where it parsed."""
+    zf = zipfile.ZipFile(io.BytesIO(data))
+    tables = {
+        "ticketTypes": parse_tty(zf, today),
+        "routes": parse_rte(zf, today),
+        "discounts": parse_dis(zf, today),
+    }
+    kept = {}
+    for key, entries in tables.items():
+        if len(entries) < MIN_ENTRIES[key]:
+            print(f"warning: only {len(entries)} {key} parsed, leaving them out")
+            continue
+        kept[key] = {k: entries[k] for k in sorted(entries)}
+    return kept
 
 
 def parse_loc(data: bytes, today: datetime.date) -> dict:
@@ -115,12 +233,19 @@ def parse_loc(data: bytes, today: datetime.date) -> dict:
 
 def main():
     today = datetime.date.today()
-    entries = parse_loc(fetch_fares(), today)
+    data = fetch_fares()
+    entries = parse_loc(data, today)
     if len(entries) < 1000:
         raise SystemExit(f"only {len(entries)} NLC entries parsed, refusing to write")
     write(entries)
     size_kb = OUT.stat().st_size / 1024
     print(f"wrote {len(entries)} NLC entries to {OUT} ({size_kb:.0f} KiB)")
+
+    fares = parse_fares(data, today)
+    if fares:
+        write_table(FARES_OUT, {"_note": FARES_NOTE, **fares}, compact=True)
+        counts = ", ".join(f"{len(v)} {k}" for k, v in fares.items())
+        print(f"wrote {counts} to {FARES_OUT}")
 
 
 def write(entries: dict) -> None:

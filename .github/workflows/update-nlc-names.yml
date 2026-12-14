@@ -3,8 +3,9 @@
 
 name: Update UK NLC station names
 
-# UK RSP6 tickets identify stations by NLC code. The names come from the
-# RDG/National Rail fares feed, which is refreshed regularly.
+# UK RSP6 tickets identify stations by NLC code, and fares by ticket type,
+# route and discount codes. The names come from the RDG/National Rail fares
+# feed, which is refreshed regularly.
 #
 # Needs a free National Rail Open Data account, stored as the NR_USERNAME and
 # NR_PASSWORD repository secrets. Without them the build script exits cleanly
@@ -27,7 +28,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Rebuild NLC name table
+      - name: Rebuild NLC and fare name tables
         env:
           NR_USERNAME: ${{ secrets.NR_USERNAME }}
           NR_PASSWORD: ${{ secrets.NR_PASSWORD }}
@@ -38,5 +39,5 @@ jobs:
 
       - uses: ./.github/actions/commit-tables
         with:
-          paths: src/lib/tickets/rsp/nlc.json
-          message: Update UK NLC station names
+          paths: src/lib/tickets/rsp/nlc.json src/lib/tickets/rsp/fares.json
+          message: Update UK NLC station and fare names

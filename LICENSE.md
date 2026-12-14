@@ -130,7 +130,8 @@ comes with a licence agreement of its own.
 
 - `src/lib/tickets/rsp/nlc.json`: UK station names from the RDG / National Rail
   fares feed, which requires a free National Rail Open Data account and carries
-  its own licence agreement.
+  its own licence agreement. `src/lib/tickets/rsp/fares.json`, the ticket type,
+  route and discount names, comes from the same feed on the same terms.
 - `src/lib/tickets/vdv/ca-keys.json`: VDV KA CA public keys, from VDV KA's
   public LDAP directory.
 - `src/lib/tickets/tcdd/stations.json`: from the station list TCDD's own

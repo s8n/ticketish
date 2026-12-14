@@ -5,6 +5,7 @@
 	import type { Rsp6Ticket, Rsp6TicketData, Rsp6RailcardData } from '../tickets/rsp/rsp6.ts';
 	import { fmtDate } from '../tickets/format.ts';
 	import { loadNlcNames, nlcEntry, nlcLabel } from '../tickets/rsp/nlc.ts';
+	import { discountName, loadFareNames, routeName, ticketTypeName } from '../tickets/rsp/fares.ts';
 	import RouteLine from './RouteLine.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
 	import { table } from './table.svelte.ts';
@@ -13,6 +14,9 @@
 
 	// The NLC table is large, so it loads only once an RSP ticket is on screen.
 	const nlcNames = table(loadNlcNames);
+
+	// so are the fare code names, and only for a travel ticket
+	const fareNames = table(loadFareNames, () => ticket.data?.kind === 'ticket');
 
 	const station = (code: string) => nlcLabel(nlcNames.value, code);
 	const crs = (code: string) => nlcEntry(nlcNames.value, code)?.c;
@@ -94,7 +98,14 @@
 		/>
 		<dl class="fields">
 			<dt>Fare</dt>
-			<dd>{t.fareLabel} <span class="soft">(Lennon {t.lennonTicketType})</span></dd>
+			<dd>
+				{#if ticketTypeName(fareNames.value, t.fareLabel)}
+					{ticketTypeName(fareNames.value, t.fareLabel)} <code>{t.fareLabel}</code>
+				{:else}
+					{t.fareLabel}
+				{/if}
+				<span class="soft">(Lennon {t.lennonTicketType})</span>
+			</dd>
 			<dt>Class</dt>
 			<dd>{t.standardClass ? 'Standard' : 'First'}</dd>
 			<dt>Coupon</dt>
@@ -131,12 +142,18 @@
 						: `code ${t.limitedDurationCode}`}
 				</dd>
 			{/if}
-			{#if t.routeCode}<dt>Route code</dt>
-				<dd>{t.routeCode}</dd>{/if}
+			<dt>Route</dt>
+			<dd>
+				{routeName(fareNames.value, t.routeCode) ?? 'Route'}
+				<code>{String(t.routeCode).padStart(5, '0')}</code>
+			</dd>
 			{#if t.restrictionCode}<dt>Restriction</dt>
 				<dd><code>{t.restrictionCode}</code></dd>{/if}
-			{#if t.discountCode}<dt>Discount code</dt>
-				<dd>{t.discountCode}</dd>{/if}
+			{#if t.discountCode}<dt>Discount</dt>
+				<dd>
+					{discountName(fareNames.value, t.discountCode) ?? 'Code'}
+					<code>{String(t.discountCode).padStart(3, '0')}</code>
+				</dd>{/if}
 			{#if price}<dt>Price</dt>
 				<dd>{price}</dd>{/if}
 			{#if t.purchase}
@@ -198,9 +215,8 @@
 				<dd>{station(rc.sellingNlc)}</dd>{/if}
 			<dt>Sold on</dt>
 			<dd>
-				machine {rc.sellingMachineNumber}
-				<span class="soft">(type {rc.sellingMachineType})</span>, transaction
-				{rc.sellingTransactionNumber}
+				machine {rc.sellingMachineNumber}, transaction {rc.sellingTransactionNumber}
+				<span class="soft">(machine type {rc.sellingMachineType})</span>
 			</dd>
 			{#if rc.issuerId}<dt>Issuer ID</dt>
 				<dd><code>{rc.issuerId}</code></dd>{/if}

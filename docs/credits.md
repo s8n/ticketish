@@ -55,8 +55,9 @@ moving. Several of them are written down nowhere else.
   `main/hzpp/codes/routes.json` (EUPL-1.2), built into
   `src/lib/tickets/hzpp/routes.json` by `scripts/build-hzpp-routes.py`. The
   table is EUPL-1.2 like its source, which its `_note` says.
-- UK station names come from the RDG/National Rail fares feed via
-  `scripts/build-nlc-names.py`, refreshed twice a month. That feed needs a free
+- UK station names, and the ticket type, route and discount names, come from
+  the RDG/National Rail fares feed via `scripts/build-nlc-names.py`, refreshed
+  twice a month. That feed needs a free
   National Rail Open Data account; the workflow reads the `NR_USERNAME` and
   `NR_PASSWORD` repository secrets and skips cleanly when they are absent.
 - Turkish station names come from the list TCDD's own e-ticket site reads, via
