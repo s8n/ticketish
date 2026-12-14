@@ -15,11 +15,13 @@ src/lib/tickets/rsp/fares.json:
   routes       the five digit route code, from the route records of .RTE
   discounts    the three digit status code, from .DIS
 
-The .TTY and .RTE positions are those of RDG's fares feed specification
-(RSPS5045). The .DIS positions follow zuegli's reading of the file in
-main/rsp/tasks.py, which is a fact about the file rather than its code; they
-have not been checked against a feed here, so a table that comes out nearly
-empty is left out of fares.json with a warning rather than written.
+The record positions are those of planarnetwork's dtd2mysql, whose
+libs/dtd-schema/src/fares/file/TTY.ts, RTE.ts and DIS.ts lay out the three
+files field by field; zuegli's main/rsp/tasks.py reads the .RTE route
+records at the same positions. Both are facts about the feed rather than
+code taken from either. A table that comes out nearly empty means the feed
+has moved under those positions, so the one already committed is kept and a
+warning printed rather than the table being dropped.
 
 Only records valid on the build date are kept.
 
@@ -62,7 +64,7 @@ FARES_NOTE = (
 )
 
 # The fewest entries a table can have and still be taken as parsed: fewer
-# means the positions are wrong for this feed, and the table is left out.
+# means the positions are wrong for this feed, and the committed one is kept.
 MIN_ENTRIES = {"ticketTypes": 100, "routes": 100, "discounts": 5}
 
 FARES_URL = "https://opendata.nationalrail.co.uk/api/staticfeeds/2.0/fares"
@@ -75,13 +77,15 @@ KEEP_UPPER = {
 
 
 def title_case(name: str) -> str:
-    words = []
-    for word in name.split():
+    """Title case each word, and each part of a hyphenated one: "OFF-PEAK"
+    becomes "Off-Peak" while "HS1" and "DLR" stay as they are."""
+
+    def part(word: str) -> str:
         if word in KEEP_UPPER or not word.isalpha():
-            words.append(word)
-        else:
-            words.append(word.capitalize())
-    return " ".join(words)
+            return word
+        return word.capitalize()
+
+    return " ".join("-".join(part(p) for p in word.split("-")) for word in name.split())
 
 
 def fetch_fares() -> bytes:
@@ -174,8 +178,21 @@ def parse_dis(zf: zipfile.ZipFile, today: datetime.date) -> dict:
     return out
 
 
-def parse_fares(data: bytes, today: datetime.date) -> dict:
-    """The three code tables of fares.json, each only where it parsed."""
+def previous_fares() -> dict:
+    """The fares.json already in the repo, or nothing when there is none."""
+    try:
+        return json.loads(FARES_OUT.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def parse_fares(data: bytes, today: datetime.date, previous: dict) -> dict:
+    """The three code tables of fares.json.
+
+    A table that parses to fewer than its MIN_ENTRIES keeps the one in
+    `previous`, the committed file, so a feed that has shifted under the
+    positions costs a month's updates rather than the names themselves.
+    """
     zf = zipfile.ZipFile(io.BytesIO(data))
     tables = {
         "ticketTypes": parse_tty(zf, today),
@@ -185,7 +202,11 @@ def parse_fares(data: bytes, today: datetime.date) -> dict:
     kept = {}
     for key, entries in tables.items():
         if len(entries) < MIN_ENTRIES[key]:
-            print(f"warning: only {len(entries)} {key} parsed, leaving them out")
+            if key in previous:
+                print(f"warning: only {len(entries)} {key} parsed, keeping the committed table")
+                kept[key] = previous[key]
+            else:
+                print(f"warning: only {len(entries)} {key} parsed and none committed, leaving them out")
             continue
         kept[key] = {k: entries[k] for k in sorted(entries)}
     return kept
@@ -241,7 +262,7 @@ def main():
     size_kb = OUT.stat().st_size / 1024
     print(f"wrote {len(entries)} NLC entries to {OUT} ({size_kb:.0f} KiB)")
 
-    fares = parse_fares(data, today)
+    fares = parse_fares(data, today, previous_fares())
     if fares:
         write_table(FARES_OUT, {"_note": FARES_NOTE, **fares}, compact=True)
         counts = ", ".join(f"{len(v)} {k}" for k, v in fares.items())
