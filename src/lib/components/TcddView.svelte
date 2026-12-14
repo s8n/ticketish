@@ -35,7 +35,7 @@
 		['PNR', ticket.printedPnr],
 		['Ticket number', ticket.ticketNumber],
 		['Purchased', fmtDateOrNull(ticket.purchased)],
-		// written in UTC, shown at the time the ticket was read in
+		// written in UTC, shown in Turkish time
 		['Booked', fmtZoned(ticket.booked, 'Europe/Istanbul')],
 		['Checksum', ticket.checksum, 'code']
 	]);

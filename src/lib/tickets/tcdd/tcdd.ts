@@ -40,9 +40,10 @@ export interface TcddTicket {
 	/** ISO local purchase date-time, older layout only. */
 	purchased: string | null;
 	/**
-	 * ISO instant of the booking, newer layout only. The record writes it in
-	 * UTC, and it falls a few minutes before the transaction time the ticket
-	 * prints, so it is the booking rather than the purchase.
+	 * ISO instant of the booking, newer layout only. It is read as UTC
+	 * because that is the reading which, on the newer layout's tickets seen,
+	 * puts it a few minutes before the transaction time the ticket prints,
+	 * so it is taken to be the booking rather than the purchase.
 	 */
 	booked: string | null;
 	trainNumber: string;
@@ -61,7 +62,7 @@ export interface TcddTicket {
 const SAME = 'the same on every ticket seen';
 
 /** The older layout's unplaced fields, from the magic. */
-export const CLASSIC_UNIDENTIFIED: readonly (readonly [number, string])[] = [
+const CLASSIC_UNIDENTIFIED: readonly (readonly [number, string])[] = [
 	[1, `One digit, ${SAME}. With the next two, possibly a format version.`],
 	[2, `One digit, ${SAME}.`],
 	[3, `One digit, ${SAME}.`],
@@ -81,20 +82,23 @@ export const CLASSIC_UNIDENTIFIED: readonly (readonly [number, string])[] = [
 	[25, 'A number that differs between tickets and seems to follow the tariff.']
 ];
 
-/** The newer layout's, from the magic. Only one ticket of it has been seen. */
-export const TCDDPROD_UNIDENTIFIED: readonly (readonly [number, string])[] = [
-	[5, 'Five digits; one ticket seen.'],
-	[6, 'Two capital letters; one ticket seen.'],
-	[7, 'One digit; one ticket seen.'],
-	[11, 'One digit; one ticket seen.'],
+/**
+ * The newer layout's, from the magic. Whether a field changes from ticket to
+ * ticket is not known yet, so the hints say only what it held.
+ */
+const TCDDPROD_UNIDENTIFIED: readonly (readonly [number, string])[] = [
+	[5, 'Five digits on the tickets seen.'],
+	[6, 'Two capital letters on the tickets seen.'],
+	[7, 'One digit on the tickets seen.'],
+	[11, 'One digit on the tickets seen.'],
 	[
 		12,
-		'One digit, one less than the printed car on the one ticket seen, so it may be a zero-based car index.'
+		'One digit, one less than the printed car on the tickets seen, so it may be a zero-based car index.'
 	],
-	[16, 'Six digits; one ticket seen.'],
+	[16, 'Six digits on the tickets seen.'],
 	[
 		17,
-		"Two digits; one ticket seen. The older layout's field 25, which seems to follow the tariff, holds a number like it."
+		"Two digits on the tickets seen. The older layout's field 25, which seems to follow the tariff, holds a number like it."
 	]
 ];
 
@@ -186,8 +190,8 @@ export function parseTcdd(data: Uint8Array): TcddTicket {
 		// the older layout uses
 		originCode: field(9),
 		destinationCode: field(10),
-		// field 12 is one less than the printed car on the one ticket seen,
-		// which is too little to read it as the car
+		// field 12 is one less than the printed car on the tickets seen, which
+		// is not yet enough to read it as the car
 		coach: '',
 		seat: field(13),
 		price: money(field(14)),
