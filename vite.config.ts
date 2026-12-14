@@ -60,6 +60,8 @@ export default defineConfig({
 		})
 	],
 	test: {
-		include: ['tests/**/*.test.ts']
+		include: ['tests/**/*.test.ts'],
+		// zxing-wasm would otherwise fetch its binaries from a CDN
+		setupFiles: ['tests/setup/zxing.ts']
 	}
 });

@@ -240,7 +240,8 @@ export async function renderBarcode(
 	const { prepareZXingModule, writeBarcode } = await import('zxing-wasm/writer');
 	// In the browser the binary has to come from our own origin, or the PWA
 	// cannot encode offline. Outside one (tests) the bundler has not rewritten
-	// the URL into a served asset, so the package resolves it from disk itself.
+	// the URL into a served asset, so tests/setup/zxing.ts hands the package
+	// the binary from node_modules instead.
 	if (typeof document !== 'undefined') {
 		prepareZXingModule({
 			overrides: {

@@ -20,7 +20,8 @@ function prepare() {
 	if (prepared) return;
 	prepared = true;
 	// Outside a browser (tests) the bundler has not rewritten the URL into a
-	// served asset, and the package finds the binary on disk by itself.
+	// served asset, so tests/setup/zxing.ts hands the package the binary from
+	// node_modules instead.
 	if (typeof document === 'undefined') return;
 	prepareZXingModule({
 		overrides: {
