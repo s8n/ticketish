@@ -142,12 +142,18 @@
 		['Passenger type', ticket.passengerDescriptionLabel ?? ticket.passengerDescription],
 		['Electronic ticket', yesNo(ticket.electronicTicket)],
 		['Checked in via', ticket.sourceOfCheckInLabel ?? ticket.sourceOfCheckIn],
-		['Pass issued via', ticket.sourceOfIssuanceLabel ?? ticket.sourceOfIssuance],
+		[
+			'Pass issued via',
+			ticket.sourceOfIssuance &&
+				(ticket.sourceOfIssuanceLabel ?? ticket.sourceOfIssuance) +
+					(ticket.sourceOfIssuanceUndeclared ? ' (written past the declared fields)' : '')
+		],
 		['Issued by', namedWithCode(ticket.issuerDesignator, ticket.legs[0]?.flightDate ?? null)],
 		['Issued', fmtDateOrNull(ticket.issueDate)],
 		['Bag tags', bags.join(', ') || null],
 		['Standard', ticket.version === null ? null : `Resolution 792 version ${ticket.version}`],
-		// Pegasus pads its passes past the last field the record accounts for.
+		// Anything past the last field the record accounts for, and not read
+		// as the undeclared item 14.
 		['Unaccounted for', ticket.trailing]
 	]);
 

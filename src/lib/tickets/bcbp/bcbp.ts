@@ -302,6 +302,11 @@ export interface BcbpTicket {
 	sourceOfCheckInLabel: string | null;
 	sourceOfIssuance: string | null;
 	sourceOfIssuanceLabel: string | null;
+	/**
+	 * True where item 14 was read from past the end of the record rather than
+	 * from a field the record declared. See `undeclaredIssuance`.
+	 */
+	sourceOfIssuanceUndeclared: boolean;
 	/** Item 22, resolved the same way a flight date is. */
 	issueDate: string | null;
 	documentType: string | null;
@@ -318,11 +323,23 @@ export interface BcbpTicket {
 	 * flight dates carry no year.
 	 */
 	yearFrom: 'issue' | null;
-	/**
-	 * Whatever followed the last field the record accounted for. Pegasus pads
-	 * its passes past the end, and nothing in the standard says what with.
-	 */
+	/** Whatever followed the last field the record accounted for. */
 	trailing: string | null;
+}
+
+/**
+ * Item 14 written where it would sit had the record declared its conditional
+ * items, after a leg that declares none.
+ *
+ * Pegasus writes "00" in item 6, then six blanks and one letter after the
+ * leg. Counted from the end of the leg, the blanks are where the ">", the
+ * version, the length and items 15 and 12 would go, and the letter falls on
+ * item 14. The letters on the passes seen fit what the pass was issued at,
+ * airport agent, kiosk thermal print or web on a phone, so it is read as
+ * item 14 even though the record does not declare it.
+ */
+function undeclaredIssuance(rest: string): string | null {
+	return /^ {6}[A-Z]$/.test(rest) ? rest[6] : null;
 }
 
 /** Two ASCII hex digits, which is how the record writes its own lengths. */
@@ -467,6 +484,7 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 	let documentType: string | null = null;
 	let issuerDesignator: string | null = null;
 	const bagTags: BcbpBagTag[] = [];
+	let firstDeclared: number | null = null;
 	const legs: BcbpLeg[] = [];
 
 	for (let i = 0; i < legCount && r.at < s.length; i++) {
@@ -485,6 +503,7 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 		// it is read, so a leg that declares none is followed straight by the
 		// next one and an issuer that pads the symbol does not shift anything.
 		const declared = fieldSize(r.take(2)) ?? 0;
+		if (i === 0) firstDeclared = declared;
 		const conditionalEnd = Math.min(r.at + declared, s.length);
 
 		// The items describing the whole booking ride along with the first leg,
@@ -572,6 +591,17 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 		if (length !== null) security = { type, data: r.take(length).trim() };
 	}
 
+	let rest = r.rest;
+	let sourceOfIssuanceUndeclared = false;
+	if (legCount === 1 && firstDeclared === 0 && security === null) {
+		const undeclared = undeclaredIssuance(rest);
+		if (undeclared) {
+			sourceOfIssuance = undeclared;
+			sourceOfIssuanceUndeclared = true;
+			rest = '';
+		}
+	}
+
 	const [surname, givenName] = passengerName.split('/');
 	return {
 		version,
@@ -587,6 +617,7 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 		sourceOfCheckInLabel: label(CHECK_IN_SOURCE, sourceOfCheckIn),
 		sourceOfIssuance,
 		sourceOfIssuanceLabel: label(ISSUANCE_SOURCE, sourceOfIssuance),
+		sourceOfIssuanceUndeclared,
 		issueDate,
 		documentType,
 		documentTypeLabel: label(DOCUMENT_TYPES, documentType),
@@ -594,6 +625,6 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 		bagTags,
 		security,
 		yearFrom: issued ? 'issue' : null,
-		trailing: meaningful(r.rest)
+		trailing: meaningful(rest)
 	};
 }

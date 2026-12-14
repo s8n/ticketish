@@ -274,11 +274,26 @@ describe('BCBP boarding passes', () => {
 		expect(t.version).toBeNull();
 	});
 
-	it('keeps what an issuer padded past the last field it accounted for', () => {
-		// a leg that declares nothing, then six spaces and a letter after it
+	it('reads six blanks and a letter after a leg that declares nothing as item 14', () => {
+		// where item 14 would sit had the leg declared its conditional items
 		const t = parseBcbp(ascii(new TextDecoder().decode(pass('A/B', 'E', leg())) + '      K'), NOW);
 		expect(t.legs[0].pnr).toBe('QQ11ZZ');
-		expect(t.trailing).toBe('K');
+		expect(t.sourceOfIssuance).toBe('K');
+		expect(t.sourceOfIssuanceLabel).toBe('Airport kiosk');
+		expect(t.sourceOfIssuanceUndeclared).toBe(true);
+		expect(t.trailing).toBeNull();
+	});
+
+	it('keeps anything else past the last field it accounted for', () => {
+		const body = new TextDecoder().decode(pass('A/B', 'E', leg()));
+		for (const extra of ['     K', '      KK', 'ZZZ']) {
+			const t = parseBcbp(ascii(body + extra), NOW);
+			expect(t.sourceOfIssuance).toBeNull();
+			expect(t.sourceOfIssuanceUndeclared).toBe(false);
+			expect(t.trailing).toBe(extra.trim());
+		}
+		// and a declared item 14 is never marked undeclared
+		expect(parseBcbp(full(), NOW).sourceOfIssuanceUndeclared).toBe(false);
 	});
 
 	it('reads a leg whose issuer stopped writing part way through the items', () => {
