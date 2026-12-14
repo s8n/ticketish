@@ -12,6 +12,7 @@
 import { Bits } from '../bits.ts';
 import { hex } from '../bytes.ts';
 import { dayOfYearUtc, isoDate, lastDigitYear, plusDays, timeOfDay } from '../dates.ts';
+import { unidentifiedFields, type UnidentifiedField } from '../unidentified.ts';
 
 export interface SsbEnvelope {
 	version: number;
@@ -60,6 +61,8 @@ export interface SsbNonReservationTicket extends SsbCommon {
 	arrivalStation: SsbStation;
 	/** SNCF's binary fields, in place of the open text. */
 	sncf: SsbSncfData | null;
+	/** ČD's key and value blocks, read out of the open text. */
+	cd: SsbCdData | null;
 }
 
 /**
@@ -85,6 +88,21 @@ export interface SsbSncfData {
 	distanceKm: number;
 	terminalId: string;
 	routeConstraint: boolean;
+}
+
+/**
+ * ČD's open text on a non-reservation ticket: comma separated blocks, each a
+ * key letter and a number, with or without an "=" between them.
+ */
+export interface SsbCdData {
+	/** C, in haléř. */
+	price: number | null;
+	/** D. */
+	distanceKm: number | null;
+	/** V, the UPOK number the face prints. */
+	upok: string | null;
+	/** Blocks whose key is not read, by their position among the blocks. */
+	unidentified: UnidentifiedField[];
 }
 
 export interface SsbReservationTicket extends SsbCommon {
@@ -338,21 +356,54 @@ function parseSncf(d: Bits): SsbSncfData {
 	};
 }
 
+/** Hints for the ČD blocks that are seen but not read. */
+const CD_BLOCK_HINTS: Record<string, string> = {
+	T: 'Key T, zero on every ticket seen.',
+	K: 'Key K, a single digit on the tickets seen.'
+};
+
+/**
+ * ČD's open text blocks. C and D are read as zuegli reads them, a price in
+ * haléř and a distance in km, and V is the UPOK number printed beside the
+ * issuing stamp. Anything else is listed as it stands.
+ */
+function parseCd(text: string): SsbCdData | null {
+	if (!text) return null;
+	const blocks = text.split(',');
+	const out: SsbCdData = { price: null, distanceKm: null, upok: null, unidentified: [] };
+	const hints: [number, string][] = [];
+	blocks.forEach((block, i) => {
+		const key = block[0];
+		const value = block.slice(1).replace(/^=/, '');
+		const number = /^\d+$/.test(value) ? Number(value) : null;
+		if (key === 'C' && number !== null) out.price = number;
+		else if (key === 'D' && number !== null) out.distanceKm = number;
+		else if (key === 'V' && number !== null) out.upok = value;
+		else hints.push([i, CD_BLOCK_HINTS[key] ?? 'A block whose key is not known.']);
+	});
+	out.unidentified = unidentifiedFields(blocks, hints);
+	return out;
+}
+
 const SNCF_RICS = 1187;
+const CD_RICS = 1154;
 
 function parseNonReservation(d: Bits, issuerRics: number, now: Date): SsbNonReservationTicket {
 	const issuing = issuingDateOf(d, now);
 	const st = stations(d, issuerRics, 137, 138);
 	const sncf = issuerRics === SNCF_RICS ? parseSncf(d) : null;
+	const text = sncf ? '' : d.str(212, 434);
+	const cd = issuerRics === CD_RICS ? parseCd(text) : null;
 	return {
 		kind: 'non-reservation',
-		...common(d, issuing, sncf ? '' : d.str(212, 434), d.int(198, 212)),
+		...common(d, issuing, cd ? '' : text, d.int(198, 212)),
 		returnIncluded: d.bool(118),
 		validityStart: isoDate(plusDays(issuing, d.int(119, 128))),
 		validityEnd: isoDate(plusDays(issuing, d.int(128, 137))),
 		departureStation: st.from,
 		arrivalStation: st.to,
-		sncf
+		sncf,
+		cd
 	};
 }
 

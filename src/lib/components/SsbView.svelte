@@ -13,6 +13,7 @@
 	import { uicCountryName } from '../tickets/countries.ts';
 	import { loadUicStations, uicStationName } from '../tickets/stations.ts';
 	import RouteLine from './RouteLine.svelte';
+	import UnidentifiedFields from './UnidentifiedFields.svelte';
 	import { table } from './table.svelte.ts';
 
 	let { envelope }: { envelope: SsbEnvelope } = $props();
@@ -159,6 +160,15 @@
 					<dt>Payment method</dt>
 					<dd><code>{f.paymentMethod}</code></dd>
 				{/if}
+				{#if r.kind === 'non-reservation' && r.cd}
+					{@const f = r.cd}
+					{#if f.price !== null}<dt>Price</dt>
+						<dd>{fmtPrice(f.price, 'CZK')}</dd>{/if}
+					{#if f.distanceKm !== null}<dt>Distance</dt>
+						<dd>{f.distanceKm} km</dd>{/if}
+					{#if f.upok}<dt>UPOK</dt>
+						<dd><code>{f.upok}</code></dd>{/if}
+				{/if}
 				{#if r.kind === 'group'}
 					{#if r.groupLeader}<dt>Group leader</dt>
 						<dd>{r.groupLeader}</dd>{/if}
@@ -189,6 +199,9 @@
 			{/if}
 		</dl>
 
+		{#if r.kind === 'non-reservation' && r.cd}
+			<UnidentifiedFields fields={r.cd.unidentified} />
+		{/if}
 	{:else}
 		<p class="note">{envelope.unsupported ?? 'This SSB ticket type is not decoded yet.'}</p>
 		<details class="readout">

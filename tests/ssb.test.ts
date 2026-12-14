@@ -392,6 +392,7 @@ describe('SNCF non-reservation tickets', () => {
 		expect(r?.kind).toBe('non-reservation');
 		if (r?.kind !== 'non-reservation') return;
 		expect(r.extraText).toBe('');
+		expect(r.cd).toBeNull();
 		expect(r.sncf).toEqual({
 			networkId: 250001,
 			contractProvider: 2,
@@ -412,5 +413,30 @@ describe('SNCF non-reservation tickets', () => {
 		if (e.data?.kind !== 'non-reservation') return;
 		expect(e.data.sncf).toBeNull();
 		expect(e.data.extraText).toBe('FREE TEXT');
+	});
+});
+
+describe('ČD non-reservation tickets', () => {
+	it('reads the price, distance and UPOK blocks, with or without "="', () => {
+		for (const extra of ['V=123,C=4500,D=17', 'V123,C4500,D17']) {
+			const e = parseSsb(ssb(CD_RICS, 2, nonReservation({ extra })), REFERENCE);
+			const r = e.data;
+			expect(r?.kind).toBe('non-reservation');
+			if (r?.kind !== 'non-reservation') return;
+			expect(r.cd, extra).toEqual({ price: 4500, distanceKm: 17, upok: '123', unidentified: [] });
+			expect(r.extraText).toBe('');
+		}
+	});
+
+	it('lists the blocks it does not read', () => {
+		const e = parseSsb(ssb(CD_RICS, 2, nonReservation({ extra: 'V1,C100,T0,K2,Q9' })), REFERENCE);
+		if (e.data?.kind !== 'non-reservation') return;
+		const u = e.data.cd!.unidentified;
+		expect(u.map((f) => [f.unit, f.start, f.raw])).toEqual([
+			['field', 2, 'T0'],
+			['field', 3, 'K2'],
+			['field', 4, 'Q9']
+		]);
+		expect(u[2].hint).toMatch(/not known/);
 	});
 });
