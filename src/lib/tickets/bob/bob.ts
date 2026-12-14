@@ -110,7 +110,7 @@ export interface BobPassengers {
  * documentation's own example reads
  * `42 : @P7M/20160618T0000 & 42:zone:[1,5,7] & (! #peakHours | #holidays)`.
  * Only the parts that stand alone whatever the rest of the expression does are
- * pulled out, which means an interval that is not under a negation and the
+ * pulled out, which means an interval the whole expression requires and the
  * names that appear. The raw string is always kept, because it is the only
  * complete statement of what the ticket is good for.
  */
@@ -200,28 +200,54 @@ function layers(payload: Uint8Array): { device: Layer | null; issuer: Layer } {
 	return { device: first, issuer };
 }
 
+/** MTS6's temporal token, `@` and an ISO 8601 date, interval or recurrence. */
+const TEMPORAL = /@[TRP0-9][A-Za-z0-9\-+:/]*/g;
+/** MTS6's macro, a named condition. */
+const MACRO = /#([A-Za-z][A-Za-z0-9_]*)/g;
+
 /**
  * The interval and the names out of a travel condition.
  *
- * Everything here is deliberately shallow. `@` introduces an interval and `#`
- * a named condition, and both are read wherever they appear, except that a
- * condition holding a `!` is left without an interval: under a negation the
- * interval says when the ticket is *not* valid, and a validity shown the wrong
- * way round is worse than one not shown at all. Anything else the syntax can
- * express, the participant scoped properties and the grouping, is left in the
- * raw string.
+ * Everything here is deliberately shallow, and an interval is read only where
+ * the expression as a whole cannot be true without it. That holds for a
+ * temporal token outside every parenthesis, not under a `!`, in an expression
+ * with no `|` and no second statement at that level: `&` binds tighter than
+ * `|`, so with no top level `|` the expression is a conjunction and the token
+ * is one of its terms. Anywhere else the interval may be one alternative of
+ * several, or say when the ticket is *not* valid, and a validity shown wrong
+ * is worse than one not shown at all. Two such intervals are left unread too,
+ * since the validity is then their overlap. A recurrence (`@R…`) is a pattern
+ * rather than one interval and is left in the raw string with the rest.
  */
 function parseTravelCondition(raw: string): BobTravelCondition {
-	const names = [...raw.matchAll(/#([A-Za-z0-9_.-]+)/g)].map((m) => m[1]);
+	const names = [...raw.matchAll(MACRO)].map((m) => m[1]);
 	const condition: BobTravelCondition = { raw, validFrom: null, validUntil: null, names };
-	if (raw.includes('!')) return condition;
-	const interval = /@(\S+)\/(\S+)/.exec(raw);
-	if (!interval) return condition;
+
+	// the paren depth at every position, and whether anything at the top
+	// level offers an alternative
+	const depth: number[] = [];
+	let level = 0;
+	let alternative = false;
+	for (const c of raw) {
+		if (c === '(') level++;
+		depth.push(level);
+		if (c === ')') level--;
+		if (level === 0 && (c === '|' || c === ';')) alternative = true;
+	}
+	if (alternative) return condition;
+
+	const required = [...raw.matchAll(TEMPORAL)].filter((m) => {
+		if (depth[m.index] !== 0 || m[0].startsWith('@R')) return false;
+		return !/!\s*$/.test(raw.slice(0, m.index));
+	});
+	if (required.length !== 1) return condition;
+	const parts = required[0][0].slice(1).split('/');
+	if (parts.length !== 2) return condition;
 	const isStamp = (s: string) => /^\d{8}T\d{4}/.test(s);
 	// an endpoint may be a duration (P7M) rather than a timestamp, and a
 	// duration only means something against the endpoint it is measured from
-	if (isStamp(interval[1])) condition.validFrom = expandTimestamp(interval[1]);
-	if (isStamp(interval[2])) condition.validUntil = expandTimestamp(interval[2]);
+	if (isStamp(parts[0])) condition.validFrom = expandTimestamp(parts[0]);
+	if (isStamp(parts[1])) condition.validUntil = expandTimestamp(parts[1]);
 	return condition;
 }
 

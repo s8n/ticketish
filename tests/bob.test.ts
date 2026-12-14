@@ -165,6 +165,31 @@ describe('BoB parsing', () => {
 		expect(claim.condition?.validUntil).toBeNull();
 	});
 
+	it('stops the interval at the end of the temporal token', () => {
+		const [claim] = parseBob(
+			buildBob({ claims: [bobClaim({ condition: '99:@20300715T1030Z/20300716T1030Z&#a' })] })
+		).claims;
+		expect(claim.condition?.validUntil).toBe('2030-07-16T10:30Z');
+		expect(claim.condition?.names).toEqual(['a']);
+	});
+
+	it('reads an interval inside the expression only when the whole requires it', () => {
+		const read = (condition: string) =>
+			parseBob(buildBob({ claims: [bobClaim({ condition })] })).claims[0].condition;
+		// one of two alternatives, at the top level or as a second statement
+		expect(read('99:@20300715T1030Z/20300716T1030Z | #a')?.validFrom).toBeNull();
+		expect(read('99:#a; 99:@20300715T1030Z/20300716T1030Z')?.validFrom).toBeNull();
+		// inside a group, which may itself be an alternative
+		expect(read('99:#a & (@20300715T1030Z/20300716T1030Z | #b)')?.validFrom).toBeNull();
+		// a negated group elsewhere does not touch it
+		const kept = read('99:@20300715T1030Z/20300716T1030Z & !(#a | #b)');
+		expect(kept?.validFrom).toBe('2030-07-15T10:30Z');
+		// two intervals, whose overlap is the validity
+		expect(read('99:@20300715T1030Z/20300716T1030Z & @20300701/20300801')?.validFrom).toBeNull();
+		// a recurrence is a pattern, not an interval
+		expect(read('99:@R/20300101T1800/P1W/PT6H & #a')?.validFrom).toBeNull();
+	});
+
 	it('leaves a duration endpoint unset rather than reading it as a date', () => {
 		const [claim] = parseBob(
 			buildBob({ claims: [bobClaim({ condition: '99:@P7M/20300618T0000Z' })] })
