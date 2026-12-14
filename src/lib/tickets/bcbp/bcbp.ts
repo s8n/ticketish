@@ -37,12 +37,21 @@
  *
  * What the format leaves out is the year and the time of day. A leg carries
  * only a day of the year, and the issuing date (item 22) carries a day plus
- * the last digit of its year, so both have to be resolved against something.
- * `flightDate` says what that came to and `yearFrom` says what fixed it.
+ * the last digit of its year. Where item 22 is filled in it fixes the flight
+ * year and `flightDate` is a full date. Where it is blank nothing in the
+ * record says which year the flight was in, so the year is dropped rather
+ * than guessed from today: `flightDate` is null and `yearlessFlightDate`
+ * holds the month and day.
  */
 import { ascii, isPrintableAscii } from '../bytes.ts';
 import { meaningful } from '../format.ts';
-import { dayOfYearDate, isDayOfYear, lastDigitYear, resolveDayOfYear } from '../dates.ts';
+import {
+	dayOfYearDate,
+	isDayOfYear,
+	lastDigitYear,
+	yearlessDay,
+	type YearlessDay
+} from '../dates.ts';
 
 /** Format code, leg count, passenger name, electronic ticket indicator. */
 const HEAD = 23;
@@ -212,8 +221,13 @@ export interface BcbpLeg {
 	flightNumber: string | null;
 	/** Item 46, day of the year. 1 January is day 1; the year is not in the record. */
 	dayOfFlight: number | null;
-	/** The day resolved to a calendar date, or null when it could not be. */
+	/**
+	 * The day resolved to a calendar date against the issuing date. Null when
+	 * the pass has no issuing date, since then nothing gives the year.
+	 */
 	flightDate: string | null;
+	/** The day as a month and day, where there is no year to put it in. */
+	yearlessFlightDate: YearlessDay | null;
 	/** Item 71, the cabin code. */
 	compartment: string | null;
 	compartmentLabel: string | null;
@@ -299,11 +313,11 @@ export interface BcbpTicket {
 	security: BcbpSecurity | null;
 	/**
 	 * What the year in `flightDate` was worked out from, since no year is in
-	 * the record. "issue" means the issuing date fixed it, which it does
-	 * whenever item 22 is filled in; "today" means nothing in the record could
-	 * and the occurrence nearest now was taken.
+	 * the leg. "issue" means the issuing date fixed it, which it does whenever
+	 * item 22 is filled in; null means nothing in the record could, and the
+	 * flight dates carry no year.
 	 */
-	yearFrom: 'issue' | 'today';
+	yearFrom: 'issue' | null;
 	/**
 	 * Whatever followed the last field the record accounted for. Pegasus pads
 	 * its passes past the end, and nothing in the standard says what with.
@@ -342,10 +356,9 @@ function issuingDate(value: string, now: Date): { year: number; day: number } | 
  * A pass is issued before the flight, so the issuing date fixes the year: the
  * same one when the flight falls later in it, the next one when it falls
  * earlier. Without an issuing date there is nothing in the record to count
- * from, and the nearest occurrence to today is the best that can be done.
+ * from, and the caller keeps the day without a year.
  */
-function flightDate(day: number, issued: { year: number; day: number } | null, now: Date): string | null {
-	if (!issued) return resolveDayOfYear(day, now);
+function flightDate(day: number, issued: { year: number; day: number }): string | null {
 	return dayOfYearDate(day >= issued.day ? issued.year : issued.year + 1, day);
 }
 
@@ -523,7 +536,8 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 			operatingCarrier,
 			flightNumber,
 			dayOfFlight: day,
-			flightDate: day === null ? null : flightDate(day, issued, now),
+			flightDate: day === null || !issued ? null : flightDate(day, issued),
+			yearlessFlightDate: day === null || issued ? null : yearlessDay(day),
 			compartment,
 			compartmentLabel: label(CABINS, compartment),
 			seat,
@@ -579,7 +593,7 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 		issuerDesignator,
 		bagTags,
 		security,
-		yearFrom: issued ? 'issue' : 'today',
+		yearFrom: issued ? 'issue' : null,
 		trailing: meaningful(r.rest)
 	};
 }

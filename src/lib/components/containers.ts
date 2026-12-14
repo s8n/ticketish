@@ -212,6 +212,8 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 			if (!code) return 'Boarding pass';
 			// Asked as of the flight rather than as of today, since IATA
 			// reassigns designators and an old pass belongs to the old holder.
+			// A pass with no issuing date has no flight year, and is asked
+			// with no date, which answers with the current holder.
 			// The table loads on demand, so this reads "Airline BA" until it
 			// arrives and for the designators it does not cover.
 			return (

@@ -12,7 +12,8 @@
 	 * itself prints.
 	 */
 	import type { BcbpLeg, BcbpTicket } from '../tickets/bcbp/bcbp.ts';
-	import { fmtDateOrNull } from '../tickets/format.ts';
+	import { fmtDate, fmtDateOrNull } from '../tickets/format.ts';
+	import { describeYearlessDay } from '../tickets/dates.ts';
 	import RouteLine from './RouteLine.svelte';
 	import {
 		airlineByAccountingCode,
@@ -46,7 +47,10 @@
 	 *
 	 * Every one of these is asked as of the flight, not as of today. IATA
 	 * reassigns two letter codes, so a pass out of a drawer has to be read
-	 * against the day it was flown or it gets its successor's name.
+	 * against the day it was flown or it gets its successor's name. A pass
+	 * with no issuing date gives no flight year, so there the question goes
+	 * without a date and the answer is the code's current holder, which is
+	 * wrong only for a code that has changed hands since the flight.
 	 */
 	const named = (code: string | null, on: string | null) =>
 		code ? airlineLabel(airlines.value, code, on) : null;
@@ -79,8 +83,19 @@
 		return billed && billed !== flying ? billed : null;
 	};
 
+	/**
+	 * The year comes from the issuing date, where the pass has one. Without
+	 * it there is no year to give, so the day is shown as a month and day.
+	 */
+	const flightDate = (leg: BcbpLeg) =>
+		leg.flightDate
+			? `${fmtDate(leg.flightDate)} (year from the issue date)`
+			: leg.yearlessFlightDate
+				? `${describeYearlessDay(leg.yearlessFlightDate)}, year not on the pass`
+				: null;
+
 	const legRows = (leg: BcbpLeg): Row[] => [
-		['Flight date', fmtDateOrNull(leg.flightDate)],
+		['Flight date', flightDate(leg)],
 		// ElbView does the same: once a name is on the route line, the code it
 		// came from should still be somewhere on the card.
 		[

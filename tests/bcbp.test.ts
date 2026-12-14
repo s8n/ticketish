@@ -225,12 +225,23 @@ describe('BCBP boarding passes', () => {
 		expect(t.legs[0].flightDate).toBe('2027-01-10');
 	});
 
-	it('takes the nearest year when the pass does not say when it was issued', () => {
-		const t = parseBcbp(full({ day: '010' }, { dateOfIssue: '    ' }), NOW);
+	it('drops the year when the pass does not say when it was issued', () => {
+		const t = parseBcbp(full({ day: '070' }, { dateOfIssue: '    ' }), NOW);
 		expect(t.issueDate).toBeNull();
-		expect(t.yearFrom).toBe('today');
-		// day 10 of 2027 is nearer 19 July 2026 than day 10 of 2026 is
-		expect(t.legs[0].flightDate).toBe('2027-01-10');
+		expect(t.yearFrom).toBeNull();
+		// nothing fixes the year, so none is guessed from today
+		expect(t.legs[0].flightDate).toBeNull();
+		expect(t.legs[0].dayOfFlight).toBe(70);
+		expect(t.legs[0].yearlessFlightDate).toEqual({
+			common: { month: 3, day: 11 },
+			leap: { month: 3, day: 10 }
+		});
+	});
+
+	it('keeps the full flight date, and no yearless one, when the issue date is there', () => {
+		const l = parseBcbp(full(), NOW).legs[0];
+		expect(l.flightDate).toBe('2026-07-19');
+		expect(l.yearlessFlightDate).toBeNull();
 	});
 
 	it('reads a pass with several legs, whose booking items ride on the first', () => {
