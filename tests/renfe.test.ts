@@ -104,6 +104,50 @@ describe('Renfe tickets', () => {
 		expect(t.signature).toHaveLength(64);
 	});
 
+	it('lists every character no field reads, exactly once', () => {
+		// what the parser reads of the long form: the common head, ADIF's
+		// reserved zeros, Renfe's block, its "0" filling and the signature
+		const long: [number, number][] = [
+			[0, 13], [13, 18], [18, 23], [23, 33], [33, 38], [38, 45], [45, 52], [52, 55],
+			[55, 58], [58, 60], [60, 67], [67, 100],
+			[100, 113], [113, 118], [118, 123], [123, 129], [129, 134], [134, 137], [137, 140],
+			[143, 149], [149, 151], [151, 156], [156, 416], [416, 516]
+		];
+		const short: [number, number][] = [
+			[0, 13], [13, 18], [18, 23], [23, 29], [29, 34], [34, 37], [37, 40], [43, 49],
+			[49, 51], [51, 56]
+		];
+		for (const [payload, read] of [
+			[aztec(), long],
+			[ascii(blockB()), short]
+		] as const) {
+			const t = parseRenfe(payload);
+			const seen = new Array(payload.length).fill(0);
+			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end])])
+				for (let i = s; i < e; i++) seen[i]++;
+			expect(seen.every((n) => n === 1)).toBe(true);
+		}
+	});
+
+	it('shows the unread characters after the seat as they are', () => {
+		const [short] = parseRenfe(ascii(blockB())).unidentified;
+		expect(short).toMatchObject({ unit: 'char', start: 40, end: 43, raw: '020' });
+		const [long] = parseRenfe(aztec()).unidentified;
+		expect(long).toMatchObject({ start: 140, end: 143, raw: '020' });
+	});
+
+	it('lists the filling after Renfe\'s block only where it is not filling', () => {
+		const payload = aztec();
+		payload[300] = 0x31;
+		const t = parseRenfe(payload);
+		expect(t.unidentified.map((f) => [f.start, f.end])).toEqual([[140, 143], [156, 416]]);
+	});
+
+	it('lists another operator\'s whole block as unread', () => {
+		const t = parseRenfe(aztec({ company: '09999' }));
+		expect(t.unidentified.map((f) => [f.start, f.end])).toEqual([[100, 416]]);
+	});
+
 	it('is not mistaken for an SSB barcode', () => {
 		const payload = aztec();
 		// ASCII "7" has a high nibble of 3, which reads as an SSB version

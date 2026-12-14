@@ -62,7 +62,7 @@ export function renfeBlockB(parts: RenfeParts = {}): string {
 	const to = p.destination.slice(-5);
 	// the three characters after the seat are not understood, so they are
 	// filled with something plausible rather than claimed to be empty
-	const head = `${p.ticketNumber}${from}${to}${compact}${p.train}${p.coach}${p.seat}010${p.booking}`;
+	const head = `${p.ticketNumber}${from}${to}${compact}${p.train}${p.coach}${p.seat}020${p.booking}`;
 	return p.code ? `${head}..${p.code}` : head;
 }
 

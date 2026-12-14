@@ -8,6 +8,7 @@
 	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { table } from './table.svelte.ts';
+	import UnidentifiedFields from './UnidentifiedFields.svelte';
 
 	let { ticket }: { ticket: RenfeTicket } = $props();
 
@@ -55,3 +56,5 @@
 	toTitle={ticket.destinationCode ? `code ${ticket.destinationCode}` : null}
 	{rows}
 />
+
+<UnidentifiedFields fields={ticket.unidentified} />

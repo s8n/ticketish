@@ -26,6 +26,7 @@
  */
 import { ascii, isPrintableAscii } from '../bytes.ts';
 import { calendarDate } from '../dates.ts';
+import { unidentifiedChars, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 export interface RenfeTicket {
 	/** "aztec" carries both blocks; "qr" is the short second block only. */
@@ -59,6 +60,8 @@ export interface RenfeTicket {
 	combinadoCercanias: string;
 	/** The long form's signature, base64, its "~" padding taken off. */
 	signature?: string;
+	/** What no field reads, counted in characters from the start of the barcode. */
+	unidentified: UnidentifiedField[];
 }
 
 /** Renfe's UIC company code, the issuer whose block this parser reads. */
@@ -77,6 +80,19 @@ function station(field: string): string | undefined {
 	if (!DIGITS.test(field) || /^0+$/.test(field)) return undefined;
 	return stripZeros(field);
 }
+
+/** The short block's ranges no field reads, from the start of the block. */
+const SHORT_UNIDENTIFIED: readonly Range[] = [
+	[
+		40,
+		43,
+		'Three digits, the same on every ticket seen. The fare, the class and something about the arrival are candidates, none of them confirmed.'
+	]
+];
+
+/** The ranges, moved to where the block starts. */
+const shifted = (ranges: readonly Range[], by: number): Range[] =>
+	ranges.map(([start, end, hint]) => [start + by, end + by, hint]);
 
 /** The short block without and with its ".." and Combinado Cercanías code. */
 const SHORT = 49;
@@ -97,7 +113,7 @@ function toIsoDate(value: string): string | null {
  * not yet read, the localizador and, after "..", the Combinado Cercanías code
  * where there is one.
  */
-function parseBlockB(b: string): Omit<RenfeTicket, 'variant'> | null {
+function parseBlockB(b: string): Omit<RenfeTicket, 'variant' | 'unidentified'> | null {
 	if (b.length < SHORT) return null;
 	const ticketNumber = b.slice(0, 13);
 	const date = toIsoDate(b.slice(23, 29));
@@ -134,7 +150,9 @@ export function parseRenfe(data: Uint8Array): RenfeTicket {
 	if (!isPrintableAscii(data)) throw new Error('not a Renfe barcode');
 	const s = ascii(data);
 
-	if (isShortForm(s)) return { variant: 'qr', ...parseBlockB(s)! };
+	if (isShortForm(s)) {
+		return { variant: 'qr', ...parseBlockB(s)!, unidentified: unidentifiedChars(s, SHORT_UNIDENTIFIED) };
+	}
 
 	const date = isLongForm(s) ? toIsoDate(s.slice(23, 33)) : null;
 	if (!date) throw new Error('not a Renfe barcode');
@@ -158,6 +176,31 @@ export function parseRenfe(data: Uint8Array): RenfeTicket {
 		seat: s.slice(55, 58).trim(),
 		bookingReference: block?.bookingReference ?? '',
 		combinadoCercanias: block?.combinadoCercanias ?? '',
-		signature: s.slice(SIGNATURE).replace(/~+$/, '') || undefined
+		signature: s.slice(SIGNATURE).replace(/~+$/, '') || undefined,
+		unidentified: unidentifiedChars(s, operatorRanges(s, block !== null))
 	};
+}
+
+/**
+ * The long form's ranges no field reads, all inside the operator's block:
+ * everything ADIF specifies around it is read. Renfe's block leaves its three
+ * unread characters, and the "0" filling after it is listed only where it
+ * holds something else. Any other operator's block is not read at all.
+ */
+function operatorRanges(s: string, renfe: boolean): Range[] {
+	const end = Math.min(s.length, SIGNATURE);
+	if (end <= OPERATOR_BLOCK) return [];
+	if (!renfe) {
+		return [[OPERATOR_BLOCK, end, "The operator's block, which is read only where it is Renfe's."]];
+	}
+	const ranges = shifted(SHORT_UNIDENTIFIED, OPERATOR_BLOCK);
+	const fill = OPERATOR_BLOCK + SHORT_WITH_CODE;
+	if (end > fill && /[^0]/.test(s.slice(fill, end))) {
+		ranges.push([
+			fill,
+			end,
+			'After Renfe\'s block, where the specification has "0" filling and every other ticket seen has.'
+		]);
+	}
+	return ranges;
 }
