@@ -39,8 +39,8 @@ function renfeOperator(companyCode: string | undefined): OperatorCode | undefine
  * Every Renfe barcode is a seat on a named train on a date, so this is always
  * a journey even in the short form, which carries the train and the seat but
  * neither the stations nor the departure time. Both wallets handle a journey
- * whose endpoints are missing, and a pass that says "train 03112, coach 18,
- * seat 15B" is the ticket: showing it as a period pass would drop the train.
+ * whose endpoints are missing, and a pass that says "train 04321, coach 5,
+ * seat 12A" is the ticket: showing it as a period pass would drop the train.
  *
  * The times are Spanish local and the barcode never says so, which is the
  * usual case here, so no offset goes on the pass and the wall clock travels as

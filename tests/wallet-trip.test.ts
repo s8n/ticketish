@@ -400,16 +400,16 @@ describe('a Renfe ticket', () => {
 	it('is a journey with the train, the seat and the localizador', async () => {
 		const trip = (await tripFor(renfe(renfeAztec())))!;
 		expect(trip.shape).toBe('journey');
-		expect(trip.from).toBe('BARCELONA-SANTS');
-		expect(trip.to).toBe('MADRID-PUERTA DE ATOCHA-ALMUDENA GRANDES');
+		expect(trip.from).toBe('ZARAGOZA DELICIAS');
+		expect(trip.to).toBe('SEVILLA-SANTA JUSTA');
 		expect(trip.departure).toBe('2024-05-19T11:00');
-		expect(trip.train).toBe('3112');
-		expect(trip.coach).toBe('18');
-		expect(trip.seat).toBe('15B');
+		expect(trip.train).toBe('4321');
+		expect(trip.coach).toBe('5');
+		expect(trip.seat).toBe('12A');
 		expect(trip.reference).toBe('TESTAB');
 		expect(trip.ticketId).toBe('7250000000001');
-		expect(trip.details).toContainEqual({ label: 'Verification code', value: 'C3HGJ' });
-		expect(tripTitle(trip)).toBe('BARCELONA-SANTS to MADRID-PUERTA DE ATOCHA-ALMUDENA GRANDES');
+		expect(trip.details).toContainEqual({ label: 'Verification code', value: 'QX7TZ' });
+		expect(tripTitle(trip)).toBe('ZARAGOZA DELICIAS to SEVILLA-SANTA JUSTA');
 	});
 
 	it('reads the company code as Renfe, since Renfe is what it may be', async () => {
@@ -432,15 +432,15 @@ describe('a Renfe ticket', () => {
 
 	it('shows a station it cannot name as the code the barcode carried', async () => {
 		const trip = (await tripFor(renfe(renfeAztec({ destination: '0099999' }))))!;
-		expect(trip.from).toBe('BARCELONA-SANTS');
+		expect(trip.from).toBe('ZARAGOZA DELICIAS');
 		expect(trip.to).toBe('Station 99999');
 	});
 
 	it('keeps the short form a journey, because the train is the point of it', async () => {
 		const trip = (await tripFor(renfe(ascii(renfeBlockB()))))!;
 		expect(trip.shape).toBe('journey');
-		expect(trip.train).toBe('3112');
-		expect(trip.seat).toBe('15B');
+		expect(trip.train).toBe('4321');
+		expect(trip.seat).toBe('12A');
 		// the short barcode carries neither, so the pass claims neither and
 		// says on the back why the route is missing
 		expect(trip.from).toBeUndefined();

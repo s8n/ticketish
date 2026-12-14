@@ -35,15 +35,15 @@ export interface RenfeParts {
 const DEFAULTS: Required<RenfeParts> = {
 	ticketNumber: '7250000000001',
 	company: '01071',
-	train: '03112',
+	train: '04321',
 	date: '19/05/2024',
 	time: '11:00',
-	origin: '0071801',
-	destination: '0060000',
-	coach: '018',
-	seat: '15B',
+	origin: '0004040',
+	destination: '0051003',
+	coach: '005',
+	seat: '12A',
 	booking: 'TESTAB',
-	code: 'C3HGJ'
+	code: 'QX7TZ'
 };
 
 /** The short block, which Renfe also issues on its own as a QR code. */
@@ -52,7 +52,7 @@ export function renfeBlockB(parts: RenfeParts = {}): string {
 	const compact = p.date.slice(0, 2) + p.date.slice(3, 5) + p.date.slice(8, 10);
 	// the region after the ticket number is not understood, so it is filled
 	// with something plausible rather than claimed to be empty
-	return `${p.ticketNumber}7180160000${compact}${p.train}${p.coach}${p.seat}010${p.booking}..${p.code}`;
+	return `${p.ticketNumber}0404051003${compact}${p.train}${p.coach}${p.seat}010${p.booking}..${p.code}`;
 }
 
 /** The long Aztec form: block A, the short block, padding, signature, "~". */
@@ -61,7 +61,7 @@ export function renfeAztec(parts: RenfeParts = {}): Uint8Array {
 	const blockA =
 		p.ticketNumber + p.company + p.train + p.date + p.time +
 		p.origin + p.destination + p.coach + p.seat;
-	const signature = 'MCwCFEojPU7IR9qyfwaehgZcZq8gQve4AhQ+5TQZ5asM+LxZwEIu5HeU9d3s4Q==';
+	const signature = 'bm90IGEgc2lnbmF0dXJlIG92ZXIgYW55dGhpbmcsIG1hZGUgdXAgZm9yIHRlc3Rz';
 	const body = blockA.padEnd(100, '0') + renfeBlockB(parts);
 	return ascii(body.padEnd(416, '0') + signature + '~'.repeat(36));
 }
