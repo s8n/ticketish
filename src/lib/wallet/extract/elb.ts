@@ -11,7 +11,7 @@ import {
 } from '../../tickets/elb/elb.ts';
 import { benerailStationName } from '../../tickets/stations.ts';
 import { fmtDateOrNull } from '../../tickets/format.ts';
-import { fullName, type TripField, type TripSummary, type Tables } from '../summary.ts';
+import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 /**
  * An ELB ticket as a pass: the outward leg is the journey, and a return leg
@@ -64,7 +64,7 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 	return {
 		shape: 'journey',
 		issuer: elbIssuer(ticket.ticketCode),
-		operator: ticket.carrier ? { scheme: 'rics', code: Number(ticket.carrier) } : undefined,
+		operator: ricsOperator(ticket.carrier),
 		from: station(outward.departureStation),
 		to: station(outward.arrivalStation),
 		departure: outward.departureDate ?? undefined,

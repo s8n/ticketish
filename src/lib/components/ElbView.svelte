@@ -8,6 +8,7 @@
 		type ElbSegment,
 		type ElbTicket
 	} from '../tickets/elb/elb.ts';
+	import { hex } from '../tickets/bytes.ts';
 	import { fmtDate, fmtDateOrNull } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
@@ -85,7 +86,7 @@
 		ticket.signature
 			? {
 					label: 'Signature',
-					hex: Array.from(ticket.signature, (b) => b.toString(16).padStart(2, '0')).join('')
+					hex: hex(ticket.signature)
 				}
 			: null
 	);
