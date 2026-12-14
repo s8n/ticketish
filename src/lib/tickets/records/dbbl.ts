@@ -59,6 +59,16 @@ const serialOf = (bytes: Uint8Array) => utf8.decode(bytes).replace(/\0/g, '').tr
 const productClassOf = (value: string): DbProductClass | null =>
 	value === 'A' || value === 'B' || value === 'C' ? value : null;
 
+/**
+ * S035 and S036 hold the IBNR with its leading 80 and zeros sometimes
+ * stripped. kitinerary's uic9183parser.cpp lays the value right-aligned over
+ * 8000000 when it is seven characters or fewer, and so does this.
+ */
+function ibnrOf(value: string): number | null {
+	if (!/^\d{1,7}$/.test(value)) return null;
+	return Number('8000000'.slice(0, 7 - value.length) + value);
+}
+
 function dmyToIso(s: string): string | null {
 	const m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
 	return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
@@ -204,12 +214,14 @@ function parseDbBl(record: RawRecord): DbBlData {
 			case 'S032':
 				out.validityEnd = dmyToIso(value);
 				break;
-			// the IBNR without its 80 country prefix, as kitinerary reads it
+			// a value that is not a station number is kept with the unnamed fields
 			case 'S035':
-				out.fromStationIbnr = 8000000 + parseInt(value, 10);
+				out.fromStationIbnr = ibnrOf(value);
+				if (out.fromStationIbnr === null) out.blocks[blockId] = value;
 				break;
 			case 'S036':
-				out.toStationIbnr = 8000000 + parseInt(value, 10);
+				out.toStationIbnr = ibnrOf(value);
+				if (out.toStationIbnr === null) out.blocks[blockId] = value;
 				break;
 			case 'S040':
 				out.numTravellers = parseInt(value, 10) || 0;

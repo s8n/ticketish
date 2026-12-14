@@ -87,6 +87,26 @@ describe('0080BL', () => {
 		expect(t.toStationIbnr).toBe(8054321);
 	});
 
+	it('lays the station numbers over 8000000 the way kitinerary does', () => {
+		const t = bl([
+			['S035', '8012345'],
+			['S036', '7']
+		]);
+		expect(t.fromStationIbnr).toBe(8012345);
+		expect(t.toStationIbnr).toBe(8000007);
+	});
+
+	it('keeps a station number it cannot read rather than inventing one', () => {
+		const t = bl([
+			['S035', ''],
+			['S036', '12345678']
+		]);
+		expect(t.fromStationIbnr).toBeNull();
+		expect(t.toStationIbnr).toBeNull();
+		expect(t.blocks).toEqual({ S035: '', S036: '12345678' });
+		expect(bl([['S035', '12A45']]).fromStationIbnr).toBeNull();
+	});
+
 	it('reads the travellers and their BahnCards', () => {
 		const t = bl([
 			['S009', '2-1-49'],
