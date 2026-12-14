@@ -211,6 +211,30 @@ function count(value: string): number | null {
 	return /^\d+$/.test(value) ? parseInt(value, 10) : null;
 }
 
+/**
+ * Characters 4 to 22 of the record: the PNR, the ticket number, the specimen
+ * flag, the barcode version and the sequence. The SNCF e-billet lays its
+ * first 23 characters out the same way, so it reads them here too.
+ */
+export function readElbHeader(s: string): {
+	pnr: string;
+	ticketNumber: string;
+	specimen: boolean;
+	barcodeVersion: string;
+	ticketInSequence: number | null;
+	ticketsInSequence: number | null;
+} {
+	return {
+		pnr: s.slice(4, 10),
+		ticketNumber: s.slice(10, 19),
+		// 0 is a specimen in B.12 and in the e-billet's kaitai spec alike
+		specimen: s.slice(19, 20) === '0',
+		barcodeVersion: s.slice(20, 21),
+		ticketInSequence: count(s.slice(21, 22)),
+		ticketsInSequence: count(s.slice(22, 23))
+	};
+}
+
 /** Day of the year as B.12 writes it, "1/1=1, 2/1=2", or null if unusable. */
 function day(value: string): number | null {
 	const n = count(value);
@@ -279,7 +303,6 @@ export function parseElb(data: Uint8Array, now?: Date): ElbTicket {
 	// last character on SNCF card stock, which is not a seal.
 	const sealFrom =
 		segments.length === 2 || s.length <= TWO_SEGMENTS ? TWO_SEGMENTS : MIN_LENGTH;
-	const sequence = s.slice(21, 23);
 	const seal = s.slice(sealFrom).trim() || null;
 	const carrierCode = s.slice(24, 28);
 	const carrier = /^\d{4}$/.test(carrierCode) && carrierCode !== '0000' ? carrierCode : null;
@@ -287,12 +310,7 @@ export function parseElb(data: Uint8Array, now?: Date): ElbTicket {
 	return {
 		pectab: s.slice(1, 2),
 		ticketCode: s.slice(2, 4),
-		pnr: s.slice(4, 10),
-		ticketNumber: s.slice(10, 19),
-		specimen: s.slice(19, 20) === '0',
-		barcodeVersion: s.slice(20, 21),
-		ticketInSequence: count(sequence.slice(0, 1)),
-		ticketsInSequence: count(sequence.slice(1, 2)),
+		...readElbHeader(s),
 		travelerType: meaningful(s.slice(33, 35)),
 		numAdults: count(s.slice(35, 37)),
 		numChildren: count(s.slice(37, 39)),

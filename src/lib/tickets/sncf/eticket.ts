@@ -8,9 +8,10 @@
  * sncf-connect tickets.
  *
  * The first 23 characters are laid out the way an ELB record's are (see
- * elb/elb.ts): a format letter, a character in the pectab's place, the two
- * character ticket code, the PNR, the ticket number, then the specimen flag,
- * the barcode version and the sequence. After that the two part ways, with a
+ * elb/elb.ts, whose readElbHeader reads them here too): a format letter, a
+ * character in the pectab's place, the two character ticket code, the PNR,
+ * the ticket number, then the specimen flag, the barcode version and the
+ * sequence. After that the two part ways, with a
  * different length and a different field order. This one names the
  * passenger and carries a date of birth, and notably has no coach or seat,
  * which ELB does have. All three sample tickets print a coach and place
@@ -49,6 +50,7 @@
 import { isLatin1Text, latin1 } from '../bytes.ts';
 import { meaningful, unpad } from '../format.ts';
 import { calendarDate } from '../dates.ts';
+import { readElbHeader } from '../elb/elb.ts';
 
 export interface SncfReturnLeg {
 	travelClass: string;
@@ -116,8 +118,6 @@ const MEDIUM: Record<string, string> = {
 };
 
 
-const digit = (value: string) => (/^\d$/.test(value) ? Number(value) : null);
-
 function parseDob(value: string): string | null {
 	const m = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
 	if (!m) return null;
@@ -152,8 +152,6 @@ export function parseSncfETicket(data: Uint8Array): SncfETicket {
 	return {
 		medium: s[1],
 		mediumLabel: MEDIUM[s[1]] ?? null,
-		pnr: s.slice(4, 10),
-		ticketNumber: s.slice(10, 19),
 		dateOfBirth: parseDob(s.slice(23, 33)),
 		customerReference: meaningful(s.slice(53, 72)),
 		surname: s.slice(72, 91).trim(),
@@ -165,9 +163,6 @@ export function parseSncfETicket(data: Uint8Array): SncfETicket {
 		travelClass: s.slice(110, 111),
 		tariffCode: s.slice(111, 115).trim() || null,
 		returnLeg,
-		specimen: s[19] === '0',
-		barcodeVersion: s[20],
-		ticketInSequence: digit(s[21]),
-		ticketsInSequence: digit(s[22])
+		...readElbHeader(s)
 	};
 }
