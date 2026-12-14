@@ -6,8 +6,8 @@ import type { Ssb1Ticket } from '../../tickets/ssb/ssb1.ts';
 import { uicStationName } from '../../tickets/stations.ts';
 import { ricsLabel } from '../../tickets/uic/rics.ts';
 import { describeYearlessDay, timeOfDay } from '../../tickets/dates.ts';
-import { digitClassLabel } from '../../tickets/format.ts';
-import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
+import { digitClassLabel, fmtTravellers } from '../../tickets/format.ts';
+import { ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 
 /**
@@ -39,10 +39,7 @@ export function ssb1Trip(ticket: Ssb1Ticket, tables: Tables): TripSummary | null
 		const end = timeOfDay(h * 60 + m + 29);
 		details.push({ label: 'Departs', value: `between ${ticket.departureTime} and ${end}` });
 	}
-	const travellers = fullName(
-		ticket.numAdults ? `${ticket.numAdults} adult${ticket.numAdults === 1 ? '' : 's'}` : null,
-		ticket.numChildren ? `${ticket.numChildren} child${ticket.numChildren === 1 ? '' : 'ren'}` : null
-	);
+	const travellers = fmtTravellers(ticket.numAdults, ticket.numChildren);
 	if (travellers) details.push({ label: 'Travellers', value: travellers });
 	if (ticket.reservationReference) {
 		details.push({ label: 'Reservation', value: String(ticket.reservationReference) });

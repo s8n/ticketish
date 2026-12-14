@@ -4,22 +4,13 @@
 
 	import { SSB1_TICKET_TYPES, type Ssb1Ticket } from '../tickets/ssb/ssb1.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
-	import { digitClassLabel, fmtSequence } from '../tickets/format.ts';
+	import { digitClassLabel, fmtSequence, fmtTravellers } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
 
 	let { ticket }: { ticket: Ssb1Ticket } = $props();
 
-	const travelers = $derived(
-		[
-			ticket.numAdults ? `${ticket.numAdults} adult${ticket.numAdults === 1 ? '' : 's'}` : null,
-			ticket.numChildren
-				? `${ticket.numChildren} child${ticket.numChildren === 1 ? '' : 'ren'}`
-				: null
-		]
-			.filter(Boolean)
-			.join(', ')
-	);
+	const travelers = $derived(fmtTravellers(ticket.numAdults, ticket.numChildren));
 
 	// the record carries a day of the year and no year, so none is shown
 	const from = $derived(describeYearlessDay(ticket.validFrom));

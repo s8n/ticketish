@@ -9,8 +9,8 @@ import {
 	type ElbTicket
 } from '../../tickets/elb/elb.ts';
 import { benerailStationName } from '../../tickets/stations.ts';
-import { digitClassLabel, fmtDateOrNull, fmtSequence } from '../../tickets/format.ts';
-import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
+import { digitClassLabel, fmtDateOrNull, fmtSequence, fmtTravellers } from '../../tickets/format.ts';
+import { ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 /**
  * An ELB ticket as a pass: the outward leg is the journey, and a return leg
@@ -49,10 +49,7 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 		].filter(Boolean);
 		details.push({ label: 'Return', value: leg.join(', ') });
 	}
-	const passengers = fullName(
-		ticket.numAdults ? `${ticket.numAdults} adult${ticket.numAdults > 1 ? 's' : ''}` : null,
-		ticket.numChildren ? `${ticket.numChildren} child${ticket.numChildren > 1 ? 'ren' : ''}` : null
-	);
+	const passengers = fmtTravellers(ticket.numAdults, ticket.numChildren);
 	if (passengers) details.push({ label: 'Passengers', value: passengers });
 	const sequence = fmtSequence(ticket.ticketInSequence, ticket.ticketsInSequence);
 	if (sequence) details.push({ label: 'Ticket', value: sequence });

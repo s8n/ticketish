@@ -3,7 +3,7 @@
 
 /** Display formatting shared by the views. */
 import { describe, expect, it } from 'vitest';
-import { digitClassLabel, fmtDuration, fmtSequence, fmtStamp, routeCodes, withCode } from '../src/lib/tickets/format.ts';
+import { digitClassLabel, fmtDuration, fmtSequence, fmtStamp, fmtTravellers, routeCodes, withCode } from '../src/lib/tickets/format.ts';
 
 describe('fmtStamp', () => {
 	it('shows an instant as the wall clock in the zone given', () => {
@@ -83,5 +83,18 @@ describe('routeCodes', () => {
 
 	it('says nothing while the route line still shows the codes', () => {
 		expect(routeCodes(['AAA', 'AAA'], ['BBB', 'BBB'])).toBeNull();
+	});
+});
+
+describe('fmtTravellers', () => {
+	it('counts adults and children', () => {
+		expect(fmtTravellers(2, 1)).toBe('2 adults, 1 child');
+		expect(fmtTravellers(1, 0)).toBe('1 adult');
+		expect(fmtTravellers(0, 3)).toBe('3 children');
+	});
+
+	it('says nothing where it counts nobody', () => {
+		expect(fmtTravellers(0, 0)).toBeNull();
+		expect(fmtTravellers(null, undefined)).toBeNull();
 	});
 });

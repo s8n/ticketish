@@ -8,7 +8,7 @@
 		type ElbTicket
 	} from '../tickets/elb/elb.ts';
 	import { hex } from '../tickets/bytes.ts';
-	import { digitClassLabel, fmtDate, fmtDateOrNull, fmtSequence, routeCodes } from '../tickets/format.ts';
+	import { digitClassLabel, fmtDate, fmtDateOrNull, fmtSequence, fmtTravellers, routeCodes } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -41,16 +41,7 @@
 			.filter(Boolean)
 			.join(' · ');
 
-	const passengers = $derived(
-		[
-			ticket.numAdults ? `${ticket.numAdults} adult${ticket.numAdults > 1 ? 's' : ''}` : null,
-			ticket.numChildren
-				? `${ticket.numChildren} child${ticket.numChildren > 1 ? 'ren' : ''}`
-				: null
-		]
-			.filter(Boolean)
-			.join(', ')
-	);
+	const passengers = $derived(fmtTravellers(ticket.numAdults, ticket.numChildren));
 
 	const sequence = $derived(fmtSequence(ticket.ticketInSequence, ticket.ticketsInSequence));
 

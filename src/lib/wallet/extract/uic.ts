@@ -16,6 +16,7 @@ import {
 import { ricsName } from '../../tickets/uic/rics.ts';
 import { uicStationName, isUicCodeTable } from '../../tickets/stations.ts';
 import { type TripField, type TripSummary, type Tables, travelClass, ricsOperator, fullName } from '../summary.ts';
+import { fmtTravellers } from '../../tickets/format.ts';
 import { fcbUtcOffset } from '../time.ts';
 
 /** FCB prices are minor units, with the fraction digits set on the issuer. */
@@ -149,11 +150,8 @@ function dbBlDetails(bl: DbBlData): TripField[] {
 	const details: TripField[] = [];
 	if (bl.priceLevel) details.push({ label: 'Fare', value: bl.priceLevel });
 	if (bl.bahncardType) details.push({ label: 'Railcard', value: bl.bahncardType });
-	const heads = [
-		bl.numAdults && `${bl.numAdults} adult${bl.numAdults === 1 ? '' : 's'}`,
-		bl.numChildren && `${bl.numChildren} child${bl.numChildren === 1 ? '' : 'ren'}`
-	].filter(Boolean);
-	if (heads.length) details.push({ label: 'Travellers', value: heads.join(', ') });
+	const heads = fmtTravellers(bl.numAdults, bl.numChildren);
+	if (heads) details.push({ label: 'Travellers', value: heads });
 	if (bl.returnFromStationName && bl.returnToStationName) {
 		details.push({
 			label: 'Return',

@@ -11,7 +11,7 @@
 		type SsbInformationFlags,
 		type SsbStation
 	} from '../tickets/ssb/ssb.ts';
-	import { digitClassLabel, fmtDate, fmtPrice } from '../tickets/format.ts';
+	import { digitClassLabel, fmtDate, fmtPrice, fmtTravellers } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel } from '../tickets/uic/rics.ts';
 	import { loadUicStations, uicStationName } from '../tickets/stations.ts';
 	import HexBlock from './HexBlock.svelte';
@@ -67,14 +67,8 @@
 		].filter((x): x is string => x !== null);
 	}
 
-	function travelers(adults: number, children: number): string {
-		return [
-			`${adults} adult${adults === 1 ? '' : 's'}`,
-			children ? `${children} child${children === 1 ? '' : 'ren'}` : null
-		]
-			.filter(Boolean)
-			.join(', ');
-	}
+	const travelers = (adults: number, children: number) =>
+		fmtTravellers(adults, children) ?? '–';
 </script>
 
 <div class="ssb">

@@ -152,6 +152,20 @@ export function fmtSequence(
 	return index && total && total > 1 ? `${index} of ${total}` : null;
 }
 
+/** Heads on a ticket, "2 adults, 1 child", or null where it counts none. */
+export function fmtTravellers(
+	adults: number | null | undefined,
+	children: number | null | undefined
+): string | null {
+	const count = (n: number | null | undefined, one: string, many: string) =>
+		n ? `${n} ${n === 1 ? one : many}` : null;
+	return (
+		[count(adults, 'adult', 'adults'), count(children, 'child', 'children')]
+			.filter(Boolean)
+			.join(', ') || null
+	);
+}
+
 /**
  * The codes a route was read from, "FRPNO → GBSPX", once names have taken
  * their place on the route line, and null while the line still shows them.
