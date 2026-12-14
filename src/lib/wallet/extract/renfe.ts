@@ -56,9 +56,8 @@ export function renfeTrip(ticket: RenfeTicket, tables: Tables): TripSummary | nu
 	const operator = renfeOperator(ticket.companyCode);
 
 	const details: TripField[] = [];
-	if (ticket.verificationCode) {
-		// printed under the localizador and asked for alongside it
-		details.push({ label: 'Verification code', value: ticket.verificationCode });
+	if (ticket.combinadoCercanias) {
+		details.push({ label: 'Combinado Cercanías', value: ticket.combinadoCercanias });
 	}
 	// the company code is the pass's operator when it is one this app can name;
 	// when it is not, the number goes on the back rather than nowhere

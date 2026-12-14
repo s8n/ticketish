@@ -22,7 +22,7 @@
 		],
 		['Place', `coach ${ticket.coach} · seat ${ticket.seat}`],
 		['Localizador', ticket.bookingReference, 'code'],
-		['Verification code', ticket.bookingReference ? ticket.verificationCode : null],
+		['Combinado Cercanías', ticket.combinadoCercanias, 'code'],
 		['Ticket number', ticket.ticketNumber, 'code']
 	]);
 </script>

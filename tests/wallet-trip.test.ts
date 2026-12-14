@@ -408,7 +408,7 @@ describe('a Renfe ticket', () => {
 		expect(trip.seat).toBe('12A');
 		expect(trip.reference).toBe('TESTAB');
 		expect(trip.ticketId).toBe('7250000000001');
-		expect(trip.details).toContainEqual({ label: 'Verification code', value: 'QX7TZ' });
+		expect(trip.details).toContainEqual({ label: 'Combinado Cercanías', value: 'QX7TZ' });
 		expect(tripTitle(trip)).toBe('ZARAGOZA DELICIAS to SEVILLA-SANTA JUSTA');
 	});
 

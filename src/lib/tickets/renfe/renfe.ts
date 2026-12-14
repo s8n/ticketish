@@ -31,8 +31,12 @@ export interface RenfeTicket {
 	seat: string;
 	/** Renfe "localizador" booking reference */
 	bookingReference: string;
-	/** Short code printed under the localizador */
-	verificationCode: string;
+	/**
+	 * The code printed as "Combinado Cercanías", for the Cercanías journey
+	 * to or from the station that comes with a long distance ticket; empty
+	 * when the barcode carries none.
+	 */
+	combinadoCercanias: string;
 	signature?: string;
 }
 
@@ -62,7 +66,7 @@ function parseBlockB(b: string): Omit<RenfeTicket, 'variant'> | null {
 		coach: stripZeros(b.slice(34, 37)),
 		seat: b.slice(37, 40).trim(),
 		bookingReference: b.slice(43, 49).trim(),
-		verificationCode: b.slice(51, 56).trim()
+		combinadoCercanias: b.slice(51, 56).trim()
 	};
 }
 
@@ -105,7 +109,7 @@ export function parseRenfe(data: Uint8Array): RenfeTicket {
 		coach: stripZeros(s.slice(52, 55)),
 		seat: s.slice(55, 58).trim(),
 		bookingReference: block?.bookingReference ?? '',
-		verificationCode: block?.verificationCode ?? '',
+		combinadoCercanias: block?.combinadoCercanias ?? '',
 		signature
 	};
 }
