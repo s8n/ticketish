@@ -353,7 +353,7 @@ describe('Trenitalia tickets', () => {
 	it('shows the unidentified bits as they are', () => {
 		const t = parseTrenitalia(trenitalia());
 		const flag = t.unidentified.find((f) => f.start === 109)!;
-		expect(flag.bits).toBe('1');
+		expect(flag.raw).toBe('1');
 		expect(flag.value).toBe(1);
 		// too wide for a number, so only the bits
 		expect(t.unidentified.find((f) => f.start === 412)!.value).toBeNull();

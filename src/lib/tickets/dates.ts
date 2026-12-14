@@ -106,6 +106,69 @@ export function dayOfYearOnOrAfter(day: number, from: string): string | null {
 	return null;
 }
 
+export interface MonthDay {
+	/** 1 to 12. */
+	month: number;
+	day: number;
+}
+
+/**
+ * A day of the year whose year is not known. Days after 28 February fall a
+ * day earlier in a leap year, so both readings are kept: `common` is null for
+ * day 366, which only a leap year has.
+ */
+export interface YearlessDay {
+	common: MonthDay | null;
+	leap: MonthDay;
+}
+
+function monthDay(year: number, dayOfYear: number): MonthDay | null {
+	const iso = dayOfYearDate(year, dayOfYear);
+	return iso ? { month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) } : null;
+}
+
+/**
+ * A day of the year with no year attached, for the formats that carry none
+ * and give nothing to infer one from. Guessing the year from today's date
+ * reads a ticket from last spring as one for next spring, so a parser that
+ * cannot tell keeps the day without one.
+ */
+export function yearlessDay(dayOfYear: number): YearlessDay | null {
+	// any common year and any leap year give the same two readings
+	const leap = monthDay(2024, dayOfYear);
+	return leap ? { common: monthDay(2025, dayOfYear), leap } : null;
+}
+
+const MONTHS = [
+	'January', 'February', 'March', 'April', 'May', 'June',
+	'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+/** 1st, 2nd, 3rd, 4th, and 11th to 13th, which are th whatever they end in. */
+function ordinal(n: number): string {
+	const teen = n % 100 >= 11 && n % 100 <= 13;
+	const suffix = teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+	return `${n}${suffix}`;
+}
+
+/** A month and day in words, "July 15th". */
+export const describeMonthDay = (d: MonthDay) => `${MONTHS[d.month - 1]} ${ordinal(d.day)}`;
+
+/**
+ * A yearless day in words: "July 15th" where the two readings agree, and the
+ * common year's day first with the leap year's after it where they do not, as
+ * in "March 20th (March 19th on leap years)". Day 366 only exists in a leap
+ * year, so it is given as that.
+ */
+export function describeYearlessDay(t: YearlessDay | null): string | null {
+	if (!t) return null;
+	const { common, leap } = t;
+	if (!common || (common.month === leap.month && common.day === leap.day)) {
+		return describeMonthDay(leap);
+	}
+	return `${describeMonthDay(common)} (${describeMonthDay(leap)} on leap years)`;
+}
+
 /**
  * Expand the last digit of a year into a full one.
  *

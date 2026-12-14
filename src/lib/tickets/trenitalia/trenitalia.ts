@@ -57,7 +57,8 @@
  * after it, both zero on tickets from the app.
  */
 import { Bits } from '../bits.ts';
-import { dayOfYearDate } from '../dates.ts';
+import { describeYearlessDay, yearlessDay, type YearlessDay } from '../dates.ts';
+import { unidentifiedBits, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 /**
  * A six character 6-bit alphanumeric code, which is how the PNR and the CP
@@ -79,7 +80,7 @@ export interface TrenitaliaTicket {
 	 * payload has no year, so the two cannot be told apart; they are the same
 	 * day before 1 March. `common` is null for day 366.
 	 */
-	travelDay: { common: MonthDay | null; leap: MonthDay } | null;
+	travelDay: YearlessDay | null;
 	dayOfYear: number;
 	/**
 	 * A half hour as HH:MM, or null where unset: the departure on a reserved
@@ -112,24 +113,6 @@ export interface TrenitaliaTicket {
 	salesPoint: { office: number; terminal: number } | null;
 	/** Every bit no field above reads, in ranges, with what is known of each. */
 	unidentified: UnidentifiedField[];
-}
-
-export interface MonthDay {
-	/** 1 to 12. */
-	month: number;
-	day: number;
-}
-
-export interface UnidentifiedField {
-	start: number;
-	/** Exclusive. */
-	end: number;
-	/** The bits as 0s and 1s, most significant first. */
-	bits: string;
-	/** The bits as one unsigned number, where they fit in 32. */
-	value: number | null;
-	/** What is known of the range from the tickets read so far. */
-	hint: string;
 }
 
 /**
@@ -172,17 +155,8 @@ const PLACE_BITS: readonly Range[] = [
 	[251, 263, 'The seat where the service code has seats. The same value wherever the code is the same.']
 ];
 
-type Range = readonly [start: number, end: number, hint: string];
-
 function unidentified(d: Bits): UnidentifiedField[] {
-	const ranges = hasPlace(d) ? UNIDENTIFIED : [...UNIDENTIFIED, ...PLACE_BITS];
-	return [...ranges]
-		.sort((x, y) => x[0] - y[0])
-		.map(([start, end, hint]) => {
-			let bits = '';
-			for (let i = start; i < end; i++) bits += d.bit(i);
-			return { start, end, bits, value: end - start <= 32 ? d.int(start, end) : null, hint };
-		});
+	return unidentifiedBits(d, hasPlace(d) ? UNIDENTIFIED : [...UNIDENTIFIED, ...PLACE_BITS]);
 }
 
 /**
@@ -230,42 +204,12 @@ export const LIKELY_SERVICES: Record<number, string> = {
 	34: 'regional'
 };
 
-function monthDay(year: number, dayOfYear: number): MonthDay | null {
-	const iso = dayOfYearDate(year, dayOfYear);
-	return iso ? { month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) } : null;
-}
-
-function travelDay(dayOfYear: number): TrenitaliaTicket['travelDay'] {
-	// any common year and any leap year give the same two readings
-	const leap = monthDay(2024, dayOfYear);
-	return leap ? { common: monthDay(2025, dayOfYear), leap } : null;
-}
-
-const MONTHS = [
-	'January', 'February', 'March', 'April', 'May', 'June',
-	'July', 'August', 'September', 'October', 'November', 'December'
-];
-
-/** 1st, 2nd, 3rd, 4th, and 11th to 13th, which are th whatever they end in. */
-function ordinal(n: number): string {
-	const teen = n % 100 >= 11 && n % 100 <= 13;
-	const suffix = teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-	return `${n}${suffix}`;
-}
-
 /**
  * The travel day in words, with no year: "July 15th" where the two readings
  * agree, and the common year's day first with the leap year's after it where
- * they do not, as in "March 20th (March 19th on leap years)". Day 366 only
- * exists in a leap year, so it is given as that.
+ * they do not, as in "March 20th (March 19th on leap years)".
  */
-export function describeTravelDay(t: TrenitaliaTicket['travelDay']): string | null {
-	if (!t) return null;
-	const { common, leap } = t;
-	const words = (d: MonthDay) => `${MONTHS[d.month - 1]} ${ordinal(d.day)}`;
-	if (!common || (common.month === leap.month && common.day === leap.day)) return words(leap);
-	return `${words(common)} (${words(leap)} on leap years)`;
-}
+export const describeTravelDay = describeYearlessDay;
 
 export function isTrenitalia(data: Uint8Array): boolean {
 	if (data.length !== 67) return false;
@@ -284,7 +228,7 @@ export function parseTrenitalia(data: Uint8Array): TrenitaliaTicket {
 		version: d.int(0, 4),
 		issuerRics: d.int(4, 18),
 		ticketType: d.int(22, 27),
-		travelDay: travelDay(dayOfYear),
+		travelDay: yearlessDay(dayOfYear),
 		dayOfYear,
 		timeWindow: timeWindow(d),
 		unreserved: d.bool(408),
