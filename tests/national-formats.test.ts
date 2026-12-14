@@ -107,13 +107,34 @@ describe('TCDD tickets', () => {
 		const c = parsePayload(ascii(modern.join('$')));
 		expect(c.kind).toBe('tcdd');
 		if (c.kind !== 'tcdd') return;
-		// no field in this layout matches the printed car
+		// no field in this layout is read as the printed car
 		expect(c.ticket.coach).toBe('');
-		expect(c.ticket.extraFields).toContain('tcddprod');
-		expect(c.ticket.extraFields).toContain('AH');
+		const raw = c.ticket.unidentified.map((f) => f.raw);
+		expect(raw).toContain('AH');
 		// claimed fields are not repeated among the unplaced ones
-		expect(c.ticket.extraFields).not.toContain('5');
-		expect(c.ticket.extraFields).not.toContain('345');
+		expect(raw).not.toContain('tcddprod');
+		expect(raw).not.toContain('345');
+	});
+
+	it('lists every field no other one reads, exactly once', () => {
+		// counted from the magic, which the newer layout puts second
+		for (const [record, magic, read] of [
+			[classic, 0, [0, 4, 5, 6, 11, 12, 13, 15, 16, 18, 19, 20, 26]],
+			[modern, 1, [0, 1, 2, 3, 4, 8, 9, 10, 13, 14, 15, 18]]
+		] as const) {
+			const t = parseTcdd(ascii(record.join('$')));
+			const seen = new Array(record.length - magic).fill(0);
+			for (const i of [...read, ...t.unidentified.map((f) => f.start)]) seen[i]++;
+			expect(seen.every((n) => n === 1)).toBe(true);
+			expect(t.unidentified.every((f) => f.unit === 'field' && f.end === f.start + 1)).toBe(true);
+		}
+	});
+
+	it('keeps an empty or "null" field in the list, as it is', () => {
+		const t = parseTcdd(ascii(classic.join('$')));
+		expect(t.unidentified.find((f) => f.start === 21)?.raw).toBe('null');
+		expect(t.unidentified.find((f) => f.start === 23)?.raw).toBe('0');
+		expect(t.unidentified.find((f) => f.start === 24)?.raw).toBe('');
 	});
 
 	it('names the stations of the newer layout from the built-in table', async () => {

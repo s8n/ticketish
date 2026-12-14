@@ -7,6 +7,7 @@
 	import { fmtDateOrNull, fmtZoned } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { table } from './table.svelte.ts';
+	import UnidentifiedFields from './UnidentifiedFields.svelte';
 
 	let { ticket }: { ticket: TcddTicket } = $props();
 
@@ -35,7 +36,8 @@
 		['Ticket number', ticket.ticketNumber],
 		['Purchased', fmtDateOrNull(ticket.purchased)],
 		// written in UTC, shown at the time the ticket was read in
-		['Booked', fmtZoned(ticket.booked, 'Europe/Istanbul')]
+		['Booked', fmtZoned(ticket.booked, 'Europe/Istanbul')],
+		['Checksum', ticket.checksum, 'code']
 	]);
 </script>
 
@@ -48,3 +50,5 @@
 		? 'Data may be incomplete, specification unavailable.'
 		: null}
 />
+
+<UnidentifiedFields fields={ticket.unidentified} />

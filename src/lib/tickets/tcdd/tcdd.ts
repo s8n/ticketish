@@ -12,8 +12,8 @@
  *
  * They share almost nothing beyond the magic, so the fields are read per
  * layout. Meanings were established by comparing barcodes against their
- * printed tickets; positions that could not be confirmed are kept in
- * `extraFields` rather than guessed at.
+ * printed tickets; fields that could not be placed are listed as
+ * unidentified, counted from the magic as field 0, rather than guessed at.
  *
  * The two layouts also number stations differently: the older one uses the
  * 9 digit ids of the retired api-yebsp backend, the newer one the small ids
@@ -21,6 +21,7 @@
  */
 import { ascii, isPrintableAscii } from '../bytes.ts';
 import { calendarDate, isoInstant } from '../dates.ts';
+import { unidentifiedFields, type UnidentifiedField } from '../unidentified.ts';
 
 export type TcddVariant = 'classic' | 'tcddprod';
 
@@ -53,8 +54,49 @@ export interface TcddTicket {
 	fullPrice: string | null;
 	/** SHA-1 style integrity hash at the end of the record */
 	checksum: string | null;
-	extraFields: string[];
+	/** The fields no other one reads, counted from the magic as field 0. */
+	unidentified: UnidentifiedField[];
 }
+
+const SAME = 'the same on every ticket seen';
+
+/** The older layout's unplaced fields, from the magic. */
+export const CLASSIC_UNIDENTIFIED: readonly (readonly [number, string])[] = [
+	[1, `One digit, ${SAME}. With the next two, possibly a format version.`],
+	[2, `One digit, ${SAME}.`],
+	[3, `One digit, ${SAME}.`],
+	[
+		7,
+		'Eleven digits, different on every ticket seen. What it numbers is not known; a customer number is one possibility.'
+	],
+	[8, `Five digits, ${SAME}.`],
+	[9, `One digit, ${SAME}.`],
+	[10, `One digit, ${SAME}.`],
+	[14, 'Eleven digits, different on every ticket seen, though they start alike.'],
+	[17, `One digit, ${SAME}.`],
+	[21, `The text "null" on every ticket seen.`],
+	[22, `The text "null" on every ticket seen.`],
+	[23, `A zero on every ticket seen.`],
+	[24, 'Empty on every ticket seen.'],
+	[25, 'A number that differs between tickets and seems to follow the tariff.']
+];
+
+/** The newer layout's, from the magic. Only one ticket of it has been seen. */
+export const TCDDPROD_UNIDENTIFIED: readonly (readonly [number, string])[] = [
+	[5, 'Five digits; one ticket seen.'],
+	[6, 'Two capital letters; one ticket seen.'],
+	[7, 'One digit; one ticket seen.'],
+	[11, 'One digit; one ticket seen.'],
+	[
+		12,
+		'One digit, one less than the printed car on the one ticket seen, so it may be a zero-based car index.'
+	],
+	[16, 'Six digits; one ticket seen.'],
+	[
+		17,
+		"Two digits; one ticket seen. The older layout's field 25, which seems to follow the tariff, holds a number like it."
+	]
+];
 
 /**
  * yyyymmddHHMMSS or yyyymmddHHMM to an ISO local string. `zeroIsNoTime` is
@@ -125,9 +167,7 @@ export function parseTcdd(data: Uint8Array): TcddTicket {
 			price: money(field(18)),
 			fullPrice: money(field(19)),
 			checksum,
-			extraFields: [field(7), field(8), field(9), field(10), field(14), field(17), field(25)].filter(
-				(v) => v && v !== 'null'
-			)
+			unidentified: unidentifiedFields(fields.slice(magic), CLASSIC_UNIDENTIFIED)
 		};
 	}
 
@@ -146,14 +186,13 @@ export function parseTcdd(data: Uint8Array): TcddTicket {
 		// the older layout uses
 		originCode: field(9),
 		destinationCode: field(10),
-		// no field here matches the printed car, so none is claimed as one
+		// field 12 is one less than the printed car on the one ticket seen,
+		// which is too little to read it as the car
 		coach: '',
 		seat: field(13),
 		price: money(field(14)),
 		fullPrice: null,
 		checksum,
-		extraFields: [field(1), field(5), field(6), field(7), field(11), field(12), field(16), field(17)].filter(
-			(v) => v && v !== 'null'
-		)
+		unidentified: unidentifiedFields(fields.slice(magic), TCDDPROD_UNIDENTIFIED)
 	};
 }
