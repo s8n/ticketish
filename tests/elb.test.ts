@@ -125,26 +125,26 @@ describe('ELB records', () => {
 	describe('dates', () => {
 		it('resolves the year digit and the days of the year around it', () => {
 			const t = parseElb(
-				buildElb({ year: '4', emissionDay: '254', beginDay: '266', endDay: '300' }),
+				buildElb({ year: '3', emissionDay: '131', beginDay: '140', endDay: '300' }),
 				NOW
 			);
-			expect(t.year).toBe(2024);
-			expect(t.issuedDate).toBe('2024-09-10');
-			expect(t.validFrom).toBe('2024-09-22');
-			expect(t.validUntil).toBe('2024-10-26');
+			expect(t.year).toBe(2023);
+			expect(t.issuedDate).toBe('2023-05-11');
+			expect(t.validFrom).toBe('2023-05-20');
+			expect(t.validUntil).toBe('2023-10-27');
 		});
 
 		it('rolls end of validity into the next year when it falls before the start', () => {
-			const t = parseElb(buildElb({ year: '4', beginDay: '339', endDay: '156' }), NOW);
-			expect(t.validFrom).toBe('2024-12-04');
-			expect(t.validUntil).toBe('2025-06-05');
+			const t = parseElb(buildElb({ year: '3', beginDay: '339', endDay: '156' }), NOW);
+			expect(t.validFrom).toBe('2023-12-05');
+			expect(t.validUntil).toBe('2024-06-04');
 		});
 
 		it('puts travel after an issue late in the year into the next one', () => {
-			// issued on 15 December 2024 for a journey on 10 January
+			// issued on 16 December 2023 for a journey on 10 January
 			const t = parseElb(
 				buildElb({
-					year: '4',
+					year: '3',
 					emissionDay: '350',
 					beginDay: '010',
 					endDay: '020',
@@ -152,26 +152,26 @@ describe('ELB records', () => {
 				}),
 				NOW
 			);
-			expect(t.issuedDate).toBe('2024-12-15');
-			expect(t.validFrom).toBe('2025-01-10');
-			expect(t.validUntil).toBe('2025-01-20');
-			expect(t.segments[0].departureDate).toBe('2025-01-10');
+			expect(t.issuedDate).toBe('2023-12-16');
+			expect(t.validFrom).toBe('2024-01-10');
+			expect(t.validUntil).toBe('2024-01-20');
+			expect(t.segments[0].departureDate).toBe('2024-01-10');
 		});
 
 		it('dates the departure from the segment, against the same year', () => {
-			const t = parseElb(buildElb({ year: '4', segment1: { departureDay: '266' } }), NOW);
-			expect(t.segments[0].departureDay).toBe(266);
-			expect(t.segments[0].departureDate).toBe('2024-09-22');
+			const t = parseElb(buildElb({ year: '3', segment1: { departureDay: '140' } }), NOW);
+			expect(t.segments[0].departureDay).toBe(140);
+			expect(t.segments[0].departureDate).toBe('2023-05-20');
 		});
 
 		it('doubts a validity period that starts after the departure', () => {
-			const fine = parseElb(buildElb({ beginDay: '266', segment1: { departureDay: '266' } }), NOW);
+			const fine = parseElb(buildElb({ beginDay: '140', segment1: { departureDay: '140' } }), NOW);
 			expect(elbValidityDoubtful(fine)).toBe(false);
 			const late = parseElb(
-				buildElb({ beginDay: '300', endDay: '310', segment1: { departureDay: '266' } }),
+				buildElb({ beginDay: '300', endDay: '310', segment1: { departureDay: '140' } }),
 				NOW
 			);
-			expect(late.validFrom).toBe('2024-10-26');
+			expect(late.validFrom).toBe('2023-10-27');
 			expect(elbValidityDoubtful(late)).toBe(true);
 		});
 
@@ -282,7 +282,7 @@ describe('date helpers', () => {
 
 	it('turns a day of the year into a date, 1 January being day 1', () => {
 		expect(dayOfYearDate(2024, 1)).toBe('2024-01-01');
-		expect(dayOfYearDate(2024, 266)).toBe('2024-09-22');
+		expect(dayOfYearDate(2024, 140)).toBe('2024-05-19');
 		expect(dayOfYearDate(2024, 366)).toBe('2024-12-31');
 	});
 

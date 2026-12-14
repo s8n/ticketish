@@ -33,8 +33,8 @@ describe('an ELB ticket', () => {
 		expect(trip.issuer).toBe('Eurostar');
 		expect(trip.from).toBe('Paris Gare du Nord');
 		expect(trip.to).toBe('London St Pancras International');
-		// day 266 of 2024, with no time in the record
-		expect(trip.departure).toBe('2024-09-22');
+		// day 140 of 2023, with no time in the record
+		expect(trip.departure).toBe('2023-05-20');
 		expect(trip.train).toBe('9999');
 		expect(trip.coach).toBe('3');
 		expect(trip.seat).toBe('7');
@@ -59,13 +59,13 @@ describe('an ELB ticket', () => {
 
 	it('leaves off a validity period that starts after the departure', async () => {
 		const fine = (await tripFor(ticket()))!;
-		expect(fine.validFrom).toBe('2024-09-22');
+		expect(fine.validFrom).toBe('2023-05-20');
 		const late = (await tripFor(
-			ticket({ beginDay: '300', endDay: '310', segment1: { departureDay: '266' } })
+			ticket({ beginDay: '300', endDay: '310', segment1: { departureDay: '140' } })
 		))!;
 		expect(late.validFrom).toBeUndefined();
 		expect(late.validUntil).toBeUndefined();
-		expect(late.departure).toBe('2024-09-22');
+		expect(late.departure).toBe('2023-05-20');
 	});
 
 	it('names the issuer from the ticket code', async () => {
@@ -74,7 +74,7 @@ describe('an ELB ticket', () => {
 
 	it('puts the return leg on the back in one line', async () => {
 		const trip = (await tripFor(
-			ticket({ segment2: { departure: 'GBSPX', arrival: 'FRPNO', train: '09000 ', departureDay: '270' } })
+			ticket({ segment2: { departure: 'GBSPX', arrival: 'FRPNO', train: '09000 ', departureDay: '144' } })
 		))!;
 		const back = previewFields(trip).find((f) => f.label === 'Return')!;
 		expect(back.value).toContain('London St Pancras International to Paris Gare du Nord');
