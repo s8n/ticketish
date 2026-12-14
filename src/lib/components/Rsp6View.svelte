@@ -2,10 +2,22 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import type { Rsp6Ticket, Rsp6TicketData, Rsp6RailcardData } from '../tickets/rsp/rsp6.ts';
+	import {
+		COUPON_LABELS,
+		type Rsp6Ticket,
+		type Rsp6TicketData,
+		type Rsp6RailcardData
+	} from '../tickets/rsp/rsp6.ts';
 	import { fmtDate } from '../tickets/format.ts';
 	import { loadNlcNames, nlcEntry, nlcLabel } from '../tickets/rsp/nlc.ts';
-	import { discountName, loadFareNames, routeName, ticketTypeName } from '../tickets/rsp/fares.ts';
+	import {
+		discountName,
+		loadFareNames,
+		paddedDiscountCode,
+		paddedRouteCode,
+		routeName,
+		ticketTypeName
+	} from '../tickets/rsp/fares.ts';
 	import RouteLine from './RouteLine.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
 	import { table } from './table.svelte.ts';
@@ -52,12 +64,6 @@
 			? fmtDate(t.startDate.slice(0, 10))
 			: fmtDate(t.startDate);
 
-	const COUPON_LABELS: Record<string, string> = {
-		single: 'Single',
-		season: 'Season',
-		outbound: 'Return - outbound',
-		inbound: 'Return - inbound'
-	};
 </script>
 
 <div class="rsp">
@@ -145,14 +151,14 @@
 			<dt>Route</dt>
 			<dd>
 				{routeName(fareNames.value, t.routeCode) ?? 'Route'}
-				<code>{String(t.routeCode).padStart(5, '0')}</code>
+				<code>{paddedRouteCode(t.routeCode)}</code>
 			</dd>
 			{#if t.restrictionCode}<dt>Restriction</dt>
 				<dd><code>{t.restrictionCode}</code></dd>{/if}
 			{#if t.discountCode}<dt>Discount</dt>
 				<dd>
 					{discountName(fareNames.value, t.discountCode) ?? 'Code'}
-					<code>{String(t.discountCode).padStart(3, '0')}</code>
+					<code>{paddedDiscountCode(t.discountCode)}</code>
 				</dd>{/if}
 			{#if price}<dt>Price</dt>
 				<dd>{price}</dd>{/if}

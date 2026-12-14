@@ -38,6 +38,12 @@ export const loadFareNames = lazyTable(async () => {
 	return fareNames(load ? await load() : null);
 });
 
+/** A route code as the table keys it and a ticket prints it, five digits. */
+export const paddedRouteCode = (code: number) => String(code).padStart(5, '0');
+
+/** A status discount code as the table keys it, three digits. */
+export const paddedDiscountCode = (code: number) => String(code).padStart(3, '0');
+
 /** The ticket type a fare label names, or null when the table does not know it. */
 export function ticketTypeName(names: FareNames | null, code: string): string | null {
 	return (code && names?.ticketTypes[code]) || null;
@@ -49,10 +55,10 @@ export function ticketTypeName(names: FareNames | null, code: string): string | 
  */
 export function routeName(names: FareNames | null, code: number): string | null {
 	if (code === 0) return 'Any permitted';
-	return names?.routes[String(code).padStart(5, '0')] ?? null;
+	return names?.routes[paddedRouteCode(code)] ?? null;
 }
 
 /** The status discount a discount code names, or null. */
 export function discountName(names: FareNames | null, code: number): string | null {
-	return names?.discounts[String(code).padStart(3, '0')] ?? null;
+	return names?.discounts[paddedDiscountCode(code)] ?? null;
 }

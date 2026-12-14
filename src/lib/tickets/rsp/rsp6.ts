@@ -220,6 +220,14 @@ class RspBits extends Bits {
 }
 
 const COUPON_TYPES = ['single', 'season', 'outbound', 'inbound'] as const;
+
+/** The coupon type in words, for the view and the pass alike. */
+export const COUPON_LABELS: Record<Rsp6TicketData['couponType'], string> = {
+	single: 'Single',
+	season: 'Season',
+	outbound: 'Return, outbound',
+	inbound: 'Return, inbound'
+};
 const DEPART_FLAGS = ['notSet', 'validAfter', 'specificDeparture', 'suggestedDeparture'] as const;
 
 /**
@@ -284,7 +292,7 @@ export const UNIDENTIFIED: readonly Range[] = [
 ];
 
 /** The disputed ranges inside the purchase details, present only with them. */
-export const PURCHASE_UNIDENTIFIED: readonly Range[] = [
+const PURCHASE_UNIDENTIFIED: readonly Range[] = [
 	[
 		436,
 		449,
@@ -301,7 +309,7 @@ export const PURCHASE_UNIDENTIFIED: readonly Range[] = [
 ];
 
 /** The railcard's reserved bits, as zuegli has them. */
-export const RAILCARD_UNIDENTIFIED: readonly Range[] = [
+const RAILCARD_UNIDENTIFIED: readonly Range[] = [
 	[541, 566, 'Reserved for future use in zuegli.'],
 	[743, 744, 'Reserved for future use in zuegli.']
 ];

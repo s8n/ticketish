@@ -2,16 +2,10 @@
 // SPDX-License-Identifier: MIT OR EUPL-1.2
 
 /** The wallet mapping for UK RSP6 tickets. */
-import type { Rsp6Ticket, Rsp6TicketData } from '../../tickets/rsp/rsp6.ts';
+import { COUPON_LABELS, type Rsp6Ticket } from '../../tickets/rsp/rsp6.ts';
+import { paddedRouteCode } from '../../tickets/rsp/fares.ts';
 import { nlcEntry } from '../../tickets/rsp/nlc.ts';
 import type { TripField, TripSummary, Tables } from '../summary.ts';
-
-const COUPONS: Record<Rsp6TicketData['couponType'], string> = {
-	single: 'Single',
-	season: 'Season',
-	outbound: 'Return, outbound',
-	inbound: 'Return, inbound'
-};
 
 /**
  * An RSP6 travel ticket as a pass.
@@ -66,13 +60,13 @@ export function rsp6Trip(ticket: Rsp6Ticket, tables: Tables): TripSummary | null
 		const days = t.purchase.daysOfValidity;
 		details.push({ label: 'Validity', value: days ? `${days} or ${days + 1} days` : '1 day' });
 	}
-	if (t.routeCode) details.push({ label: 'Route code', value: String(t.routeCode) });
+	if (t.routeCode) details.push({ label: 'Route code', value: paddedRouteCode(t.routeCode) });
 	if (t.restrictionCode) details.push({ label: 'Restriction', value: t.restrictionCode });
 
 	return {
 		shape: 'journey',
 		issuer: 'National Rail',
-		product: COUPONS[t.couponType],
+		product: COUPON_LABELS[t.couponType],
 		travelClass: t.standardClass ? 'Standard' : 'First',
 		from: station(t.originNlc),
 		to: station(t.destinationNlc),
