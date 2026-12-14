@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
-import { summarizeFcb, zugbindung, type FcbTicket } from '../src/lib/tickets/model.ts';
+import { summarizeFcb, type FcbTicket } from '../src/lib/tickets/model.ts';
 import type { FlexData } from '../src/lib/tickets/records/uflex.ts';
 import { publicFixtureNames } from './helpers/fixtures.ts';
 
@@ -79,7 +79,10 @@ describe('envelope parsing', () => {
 		const ticket = (flex!.data as FlexData).ticket as FcbTicket;
 
 		// issuing date 2025 day 92 (2025-04-02); travelDate +3 → 2025-04-05, 719 min → 11:59
-		const bindings = zugbindung(ticket);
+		const docs = summarizeFcb(ticket);
+		expect(docs).toHaveLength(1);
+		expect(docs[0].type).toBe('openTicket');
+		const bindings = docs[0].trainBindings;
 		expect(bindings).toEqual([
 			{
 				train: 'ICE573',
@@ -92,10 +95,6 @@ describe('envelope parsing', () => {
 		const issuedYear = ticket.issuingDetail.issuingYear;
 		const expectedDate = new Date(Date.UTC(issuedYear, 0, ticket.issuingDetail.issuingDay + 3));
 		expect(bindings[0].departureDate).toBe(expectedDate.toISOString().slice(0, 10));
-
-		const docs = summarizeFcb(ticket);
-		expect(docs).toHaveLength(1);
-		expect(docs[0].type).toBe('openTicket');
 	});
 
 	it('binds the return trains of a ticket that includes the way back', () => {
@@ -123,7 +122,5 @@ describe('envelope parsing', () => {
 		const link = doc.data.returnDescription!.validReturnRegion![0].value as { travelDate: number };
 		const expected = new Date(Date.UTC(issuing.issuingYear, 0, issuing.issuingDay + link.travelDate));
 		expect(back.departureDate).toBe(expected.toISOString().slice(0, 10));
-
-		expect(zugbindung(ticket)).toEqual([...doc.trainBindings, back]);
 	});
 });

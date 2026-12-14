@@ -45,7 +45,7 @@ interface HeadClock {
  * some their own local time. An issuer not listed here has its time shown as
  * written and labelled as having no stated zone.
  */
-export const HEAD_CLOCKS: Record<number, HeadClock> = {
+const HEAD_CLOCKS: Record<number, HeadClock> = {
 	80: {
 		utc: false,
 		zone: 'Europe/Berlin',

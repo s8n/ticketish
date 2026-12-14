@@ -172,9 +172,7 @@
 			...((d.includedCarrierIA5 as string[]) ?? []),
 			...((d.carrierIA5 as string[]) ?? [])
 		];
-		return [
-			...new Set([...nums.map((n) => carrierName(n, undefined) ?? String(n)), ...ia5])
-		];
+		return [...new Set([...nums.map((n) => carrierName(n, undefined)!), ...ia5])];
 	}
 
 	/** A station in a region entry, named where its code table is UIC. */

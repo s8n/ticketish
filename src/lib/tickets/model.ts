@@ -341,11 +341,3 @@ export function addOnValidity(
 ): { validFrom?: string; validUntil?: string } {
 	return offsetValidity(issuingDate(issuing), addOn as ValidityOffsets);
 }
-
-/** All train bindings (Zugbindung) across a ticket's documents, outbound then return. */
-export function zugbindung(
-	ticket: FcbTicket,
-	stations: StationTable | null = null
-): TrainBinding[] {
-	return summarizeFcb(ticket, stations).flatMap((d) => [...d.trainBindings, ...d.returnBindings]);
-}

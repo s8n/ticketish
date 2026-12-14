@@ -126,7 +126,7 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 		},
 		needsIssuerNames: true,
 		chips: ({ envelope }) => [
-			...(envelope.keyId !== null && envelope.keyId !== undefined ? [`key ${envelope.keyId}`] : []),
+			...(envelope.keyId !== null ? [`key ${envelope.keyId}`] : []),
 			// counted from the timestamp in the dynamic data the issuer's app writes
 			...(envelope.validityDuration
 				? [`barcode valid ${envelope.validityDuration} s from its timestamp`]
