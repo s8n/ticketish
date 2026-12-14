@@ -103,9 +103,13 @@ export interface Rsp6TicketData {
 
 export interface Rsp6RailcardData {
 	kind: 'railcard';
+	mandatoryManualCheck: boolean;
+	nonRevenue: boolean;
 	specVersion: number;
 	issuerId: string;
 	ticketReference: string;
+	checksum: string;
+	barcodeVersion: number;
 	startDate: string;
 	endDate: string;
 	passenger1: string;
@@ -114,8 +118,15 @@ export interface Rsp6RailcardData {
 	railcardType: string;
 	railcardTypeName: string;
 	railcardNumber: string;
+	sellingMachineType: number;
 	sellingNlc: string;
+	sellingMachineNumber: number;
+	sellingTransactionNumber: number;
+	/** zuegli's no_ipe, a flag it names and does not explain. */
+	noIpe: boolean;
 	freeUse: string;
+	/** The bits zuegli has as reserved, and anything past the free text. */
+	unidentified: UnidentifiedField[];
 }
 
 /**
@@ -289,6 +300,12 @@ export const PURCHASE_UNIDENTIFIED: readonly Range[] = [
 	]
 ];
 
+/** The railcard's reserved bits, as zuegli has them. */
+export const RAILCARD_UNIDENTIFIED: readonly Range[] = [
+	[541, 566, 'Reserved for future use in zuegli.'],
+	[743, 744, 'Reserved for future use in zuegli.']
+];
+
 const RAILCARD_NAMES: Record<string, string> = {
 	TSU: '16-17 Saver',
 	YNG: '16-25 Railcard',
@@ -301,6 +318,15 @@ const RAILCARD_NAMES: Record<string, string> = {
 	NEW: 'Network Railcard',
 	NGC: 'Gold Card',
 	'2TR': 'Two Together Railcard',
+	CRC: 'Cambrian Railcard',
+	CTD: 'Cotswold Railcard',
+	DRD: 'Dales Railcard',
+	DCR: 'Devon & Cornwall Railcard',
+	EVC: 'Esk Valley Railcard',
+	HOW: 'Heart of Wales Railcard',
+	HRC: 'Highlands Railcard',
+	IRC: 'Island Resident Card',
+	PBR: 'Pembrokeshire Railcard',
 	JCP: 'Jobcentre Plus Travel Discount Card',
 	PRV: 'Staff Travel Card'
 };
@@ -410,11 +436,19 @@ function parseRailcardData(payload: Uint8Array): Rsp6RailcardData {
 	const p1 = fullName(d.str(108, 132), d.str(132, 222), d.str(222, 312));
 	const p2 = fullName(d.str(312, 336), d.str(336, 426), d.str(426, 516));
 	const railcardType = d.str(566, 584);
+	const ranges: Range[] = [...RAILCARD_UNIDENTIFIED];
+	if (payload.length * 8 > 864) {
+		ranges.push([864, payload.length * 8, 'After the free text, to the end of the payload.']);
+	}
 	return {
 		kind: 'railcard',
+		mandatoryManualCheck: d.bool(0),
+		nonRevenue: d.bool(1),
 		specVersion: d.int(2, 4),
 		issuerId: d.str(4, 16),
 		ticketReference: d.str(16, 70),
+		checksum: d.str(70, 76),
+		barcodeVersion: d.int(76, 80),
 		startDate: d.date(80, 94),
 		endDate: d.date(94, 108),
 		passenger1: p1,
@@ -423,8 +457,13 @@ function parseRailcardData(payload: Uint8Array): Rsp6RailcardData {
 		railcardType,
 		railcardTypeName: RAILCARD_NAMES[railcardType] ?? railcardType,
 		railcardNumber: d.str(584, 680),
+		sellingMachineType: d.int(680, 687),
 		sellingNlc: d.str(687, 711).replace(/^[ 0]+/, ''),
-		freeUse: d.str(744, 864)
+		sellingMachineNumber: d.int(711, 725),
+		sellingTransactionNumber: d.int(725, 742),
+		noIpe: d.bool(742),
+		freeUse: d.str(744, 864),
+		unidentified: unidentifiedBits(d, ranges)
 	};
 }
 

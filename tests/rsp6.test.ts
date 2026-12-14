@@ -7,12 +7,19 @@
  * hands the parser the matching public key. No real ticket is involved.
  */
 import { describe, expect, it } from 'vitest';
-import { parseRsp6, isRsp6, type Rsp6TicketData } from '../src/lib/tickets/rsp/rsp6.ts';
+import {
+	parseRsp6,
+	isRsp6,
+	type Rsp6RailcardData,
+	type Rsp6TicketData
+} from '../src/lib/tickets/rsp/rsp6.ts';
 import {
 	buildRsp6,
+	rsp6RailcardBody,
 	rsp6TicketBody,
 	utnRef,
 	type Rsp6Fields,
+	type Rsp6RailcardFields,
 	type Rsp6Purchase
 } from './helpers/rsp6.ts';
 
@@ -264,6 +271,60 @@ describe('RSP6 tickets', () => {
 			// the vowels are not in it
 			const built = buildRsp6(rsp6TicketBody(FIELDS), { ticketRef: 'AAAAAAAAA' });
 			expect(parseRsp6(built.barcode, built.keys).utn).toBeNull();
+		});
+	});
+
+	describe('railcards', () => {
+		const read = (fields: Rsp6RailcardFields) => {
+			const built = buildRsp6(rsp6RailcardBody(fields), { ticketType: '08' });
+			return parseRsp6(built.barcode, built.keys).data as Rsp6RailcardData;
+		};
+
+		it('reads the header and the selling machine', () => {
+			const d = read({
+				mandatoryManualCheck: true,
+				nonRevenue: true,
+				checksum: 'K',
+				barcodeVersion: 3,
+				sellingMachineType: 17,
+				sellingMachineNumber: 1234,
+				sellingTransactionNumber: 98765,
+				noIpe: true,
+				sellingNlc: '0123'
+			});
+			expect(d.kind).toBe('railcard');
+			expect(d.mandatoryManualCheck).toBe(true);
+			expect(d.nonRevenue).toBe(true);
+			expect(d.issuerId).toBe('ZZ');
+			expect(d.ticketReference).toBe('RCREF0001');
+			expect(d.checksum).toBe('K');
+			expect(d.barcodeVersion).toBe(3);
+			expect(d.sellingMachineType).toBe(17);
+			expect(d.sellingNlc).toBe('123');
+			expect(d.sellingMachineNumber).toBe(1234);
+			expect(d.sellingTransactionNumber).toBe(98765);
+			expect(d.noIpe).toBe(true);
+			expect(d.passenger1).toBe('MX TEST PERSON');
+		});
+
+		it('names the regional railcards', () => {
+			expect(read({ railcardType: 'DCR' }).railcardTypeName).toBe('Devon & Cornwall Railcard');
+			expect(read({ railcardType: 'HRC' }).railcardTypeName).toBe('Highlands Railcard');
+			expect(read({ railcardType: 'ZZZ' }).railcardTypeName).toBe('ZZZ');
+		});
+
+		it('lists every bit no field reads, exactly once', () => {
+			const fields: [number, number][] = [
+				[0, 1], [1, 2], [2, 4], [4, 16], [16, 70], [70, 76], [76, 80], [80, 94],
+				[94, 108], [108, 312], [312, 516], [516, 541], [566, 584], [584, 680],
+				[680, 687], [687, 711], [711, 725], [725, 742], [742, 743], [744, 864]
+			];
+			const d = read({});
+			const seen = new Array(108 * 8).fill(0);
+			for (const [s, e] of [...fields, ...d.unidentified.map((f) => [f.start, f.end])]) {
+				for (let i = s; i < e; i++) seen[i]++;
+			}
+			expect(seen.every((n) => n === 1)).toBe(true);
 		});
 	});
 

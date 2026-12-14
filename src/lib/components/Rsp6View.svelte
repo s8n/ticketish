@@ -177,6 +177,13 @@
 			</dl>
 		{/if}
 	{:else if rc}
+		{#if rc.mandatoryManualCheck || rc.nonRevenue}
+			<p class="warning">
+				{[rc.mandatoryManualCheck && 'Must be checked by hand', rc.nonRevenue && 'Non-revenue']
+					.filter(Boolean)
+					.join('. ')}.
+			</p>
+		{/if}
 		<p class="caveat">Data may be incomplete, railcards use a separate standard.</p>
 		<dl class="fields">
 			<dt>Railcard</dt>
@@ -187,12 +194,31 @@
 			<dd>{fmtDate(rc.startDate)} – {fmtDate(rc.endDate)}</dd>
 			<dt>Purchased</dt>
 			<dd>{fmtDate(rc.purchaseDate)}</dd>
+			{#if rc.sellingNlc}<dt>Sold by</dt>
+				<dd>{station(rc.sellingNlc)}</dd>{/if}
+			<dt>Sold on</dt>
+			<dd>
+				machine {rc.sellingMachineNumber}
+				<span class="soft">(type {rc.sellingMachineType})</span>, transaction
+				{rc.sellingTransactionNumber}
+			</dd>
+			{#if rc.issuerId}<dt>Issuer ID</dt>
+				<dd><code>{rc.issuerId}</code></dd>{/if}
+			{#if rc.ticketReference}<dt>Reference</dt>
+				<dd><code>{rc.ticketReference}</code></dd>{/if}
+			{#if rc.noIpe}<dt>No IPE</dt>
+				<dd>Set</dd>{/if}
 			{#if rc.freeUse}<dt>Notes</dt>
 				<dd class="small">{rc.freeUse}</dd>{/if}
+			<dt>Barcode</dt>
+			<dd>
+				RSP6 {SPEC_VERSIONS[rc.specVersion]}, version {rc.barcodeVersion}{#if rc.checksum}, check
+					character <code>{rc.checksum}</code>{/if}
+			</dd>
 		</dl>
 	{/if}
 
-	{#if t}<UnidentifiedFields fields={t.unidentified} />{/if}
+	{#if data}<UnidentifiedFields fields={data.unidentified} />{/if}
 
 	<dl class="fields divider">
 		<dt>Ticket ref</dt>

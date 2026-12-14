@@ -218,3 +218,54 @@ export function rsp6TicketBody(f: Rsp6Fields): Uint8Array {
 	const length = f.length ?? 108;
 	return w.padTo(length * 8).bytes(length);
 }
+
+export interface Rsp6RailcardFields {
+	mandatoryManualCheck?: boolean;
+	nonRevenue?: boolean;
+	specVersion?: number;
+	issuerId?: string;
+	ticketReference?: string;
+	checksum?: string;
+	barcodeVersion?: number;
+	/** Days since 1997-01-01. */
+	startDay?: number;
+	endDay?: number;
+	holder?: [title: string, forename: string, surname: string];
+	railcardType?: string;
+	railcardNumber?: string;
+	sellingMachineType?: number;
+	sellingNlc?: string;
+	sellingMachineNumber?: number;
+	sellingTransactionNumber?: number;
+	noIpe?: boolean;
+	freeText?: string;
+}
+
+/** Pack the 108 byte railcard record, every name invented. */
+export function rsp6RailcardBody(f: Rsp6RailcardFields = {}): Uint8Array {
+	const w = new BitWriter();
+	const [title, forename, surname] = f.holder ?? ['MX', 'TEST', 'PERSON'];
+	w.bool(f.mandatoryManualCheck ?? false);
+	w.bool(f.nonRevenue ?? false);
+	w.int(f.specVersion ?? 1, 2);
+	w.str6(f.issuerId ?? 'ZZ', 2); // bits 4..16
+	w.str6(f.ticketReference ?? 'RCREF0001', 9); // bits 16..70
+	w.str6(f.checksum ?? '', 1);
+	w.int(f.barcodeVersion ?? 0, 4);
+	w.int(f.startDay ?? 10000, 14);
+	w.int(f.endDay ?? 10365, 14);
+	w.str6(title, 4).str6(forename, 15).str6(surname, 15); // bits 108..312
+	w.str6('', 4).str6('', 15).str6('', 15); // second holder, bits 312..516
+	w.int(9990, 14).int(600, 11); // purchase, bits 516..541
+	w.int(0, 25); // reserved
+	w.str6(f.railcardType ?? 'YNG', 3); // bits 566..584
+	w.str6(f.railcardNumber ?? 'RC0000000001', 16); // bits 584..680
+	w.int(f.sellingMachineType ?? 0, 7);
+	w.str6((f.sellingNlc ?? '9012').padStart(4, '0'), 4); // bits 687..711
+	w.int(f.sellingMachineNumber ?? 0, 14);
+	w.int(f.sellingTransactionNumber ?? 0, 17);
+	w.bool(f.noIpe ?? false);
+	w.bool(false); // reserved
+	w.str6(f.freeText ?? '', 20); // bits 744..864
+	return w.padTo(108 * 8).bytes(108);
+}
