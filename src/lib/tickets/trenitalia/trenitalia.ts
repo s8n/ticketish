@@ -34,11 +34,11 @@
  * filled on the ticket of the passenger whose card the booking was made with
  * and zero on everyone else's. Bit 109 itself is set on every ticket seen.
  *
- * The six bits at 240 look like a service code: 25 on every Frecciarossa
- * ticket, first class and standard alike, 34 on reserved regional and
- * Leonardo Express tickets, and 0 wherever there is no reservation. The names
- * for those are a reading of the tickets seen and are labelled as
- * unconfirmed.
+ * The six bits at 240 look like a service code: 25 on national long-distance
+ * tickets, Frecciarossa and Intercity alike and whatever the class, 34 on
+ * reserved regional and Leonardo Express tickets, and 0 wherever there is no
+ * reservation. The names for those are a reading of the tickets seen and are
+ * labelled as unconfirmed.
  *
  * The time is only a half hour slot, in the six bits between the destination
  * and the train number: 1 is 00:00 to 00:29, 2 is 00:30 to 00:59, and so on,
@@ -138,7 +138,7 @@ export const UNIDENTIFIED: readonly Range[] = [
 	[
 		52,
 		61,
-		'A day of the year: the travel day plus 3 on Frecciarossa tickets, the travel day itself on regional and Leonardo Express ones.'
+		'A day of the year: the travel day plus 3 on national tickets (Frecciarossa and Intercity, whatever the fare), the travel day itself on regional and Leonardo Express ones.'
 	],
 	[61, 77, 'Zero on every ticket seen.'],
 	[109, 110, 'Set on every ticket seen.'],
@@ -221,8 +221,8 @@ function timeWindow(d: Bits): { from: string; to: string } | null {
  * so the view says so rather than presenting it as the issuer's own name.
  */
 export const LIKELY_SERVICES: Record<number, string> = {
-	25: 'Frecciarossa',
-	34: 'Regionale'
+	25: 'national long-distance',
+	34: 'regional'
 };
 
 function monthDay(year: number, dayOfYear: number): MonthDay | null {
