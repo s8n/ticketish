@@ -33,11 +33,11 @@ export type SsbRecord =
 	| SsbPass
 	| SsbCdOneTicket;
 
-/** A station reference, which may be a code or a printed name. */
+/** A station reference, as a code in one of the numbering schemes. */
 export interface SsbStation {
 	value: string;
-	/** uic = UIC station code, name = printed name, other = issuer-specific code */
-	type: 'uic' | 'name' | 'other' | 'benerail';
+	/** uic = UIC station code, other = issuer-specific code, benerail = Benerail mnemonic */
+	type: 'uic' | 'other' | 'benerail';
 }
 
 interface SsbCommon {
@@ -175,15 +175,6 @@ const TICKET_TYPE_NAMES: Record<number, string> = {
 	24: 'ČD OneTicket'
 };
 
-/** Issuers whose station "name" fields are really UIC codes. */
-const UIC_IN_NAME_FIELD = new Set([
-	80, // DB
-	82, // CFL
-	88, // SNCB/NMBS
-	1080, // DB Fernverkehr
-	1088 // SNCB/NMBS
-]);
-
 /**
  * SSB stores only the last digit of the year; resolve it to the most recent
  * matching year that is not in the future. The field is four bits wide, so a
@@ -225,6 +216,17 @@ function parseKeycard(d: Bits, now: Date): SsbKeycard {
 /**
  * Station pair layout shared by the non-reservation, group and reservation
  * records; the field offsets differ per record so they are passed in.
+ *
+ * B.12 (7.2.2, the station encoding) has the pair as "two 30 bit binary
+ * values" in numerical format, and that is what the issuers write whatever
+ * the flag in front says: DB, CFL, SNCB and ČD all put a UIC code in the full
+ * 30 bits with the flag set, where reading text gives mojibake. CFL's
+ * Luxembourg to Charleroi decodes to "?1^D" and "&?4%)" as characters, and to
+ * 8200100 and 8872009 as numbers. The top bits can carry something else,
+ * hence the modulo. With the flag clear the field can instead open with a
+ * four bit code list and two 28 bit codes, which is how SNCF writes it; ČD
+ * leaves that list at 0 and writes the same two 30 bit numbers, so a list of
+ * 0 is read as no list at all.
  */
 function stations(
 	d: Bits,
@@ -241,8 +243,8 @@ function stations(
 			codeTable: null
 		};
 	}
-	if (!d.bool(flagBit)) {
-		const codeTable = d.int(start, start + 4);
+	const codeTable = d.int(start, start + 4);
+	if (!d.bool(flagBit) && codeTable !== 0) {
 		const numStart = start + 4;
 		const numMid = numStart + 28;
 		const type = codeTable === 1 ? 'uic' : 'other';
@@ -252,21 +254,9 @@ function stations(
 			codeTable
 		};
 	}
-	// The flag says the fields hold printed names, but these issuers put a UIC
-	// code in the same 30 bits instead. Read as text it comes out as mojibake,
-	// which is how a ticket lands here: CFL's Luxembourg to Charleroi decodes
-	// to "?1^D" and "&?4%)" as characters, and to 8200100 and 8872009 as
-	// numbers. The top bits can carry something else, hence the modulo.
-	if (UIC_IN_NAME_FIELD.has(issuerRics)) {
-		return {
-			from: { value: String(d.int(start, mid) % 10000000), type: 'uic' },
-			to: { value: String(d.int(mid, end) % 10000000), type: 'uic' },
-			codeTable: null
-		};
-	}
 	return {
-		from: { value: d.str(start, mid), type: 'name' },
-		to: { value: d.str(mid, end), type: 'name' },
+		from: { value: String(d.int(start, mid) % 10000000), type: 'uic' },
+		to: { value: String(d.int(mid, end) % 10000000), type: 'uic' },
 		codeTable: null
 	};
 }

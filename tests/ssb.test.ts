@@ -273,13 +273,12 @@ describe('ČD OneTicket record (SSB type 24)', () => {
 	});
 });
 
-describe('issuers that put a UIC code in the station name field', () => {
+describe('station codes', () => {
 	/** CFL, whose tickets are what turned this up. */
 	const CFL_RICS = 82;
 
-	it('reads the code rather than decoding it as text', () => {
-		// with the flag set the field nominally holds a printed name, and read
-		// that way this comes out as mojibake instead of a station
+	it('reads two 30 bit numbers with the flag set, rather than decoding text', () => {
+		// read as text these come out as mojibake instead of a station
 		const e = parseSsb(
 			ssb(CFL_RICS, 2, nonReservation({ from: 8200100, to: 8872009 })),
 			REFERENCE
@@ -302,15 +301,37 @@ describe('issuers that put a UIC code in the station name field', () => {
 		expect(e.data.arrivalStation.value).toBe('8872009');
 	});
 
-	it('covers the other issuers known to do it, and nobody else', () => {
-		for (const rics of [80, 82, 88, 1080, 1088]) {
-			const e = parseSsb(ssb(rics, 2, nonReservation({ from: 8200100 })), REFERENCE);
+	it('reads numbers for every issuer, ČD included', () => {
+		for (const rics of [80, 82, 88, 1080, 1088, CD_RICS]) {
+			const e = parseSsb(ssb(rics, 2, nonReservation({ from: 5400010 })), REFERENCE);
 			if (e.data?.kind !== 'non-reservation') continue;
-			expect(e.data.departureStation.type, `rics ${rics}`).toBe('uic');
+			expect(e.data.departureStation, `rics ${rics}`).toEqual({ value: '5400010', type: 'uic' });
 		}
-		// an issuer that really does print names still gets them as text
-		const other = parseSsb(ssb(1154, 2, nonReservation({ from: 8200100 })), REFERENCE);
-		if (other.data?.kind !== 'non-reservation') return;
-		expect(other.data.departureStation.type).toBe('name');
+	});
+
+	it('reads the same 30 bits with the flag clear and no code list', () => {
+		// ČD writes it this way too: list type 0 in the top four bits
+		const e = parseSsb(
+			ssb(CD_RICS, 2, nonReservation({ stationFlag: false, from: 5400010, to: 5400020 })),
+			REFERENCE
+		);
+		if (e.data?.kind !== 'non-reservation') return;
+		expect(e.data.departureStation).toEqual({ value: '5400010', type: 'uic' });
+		expect(e.data.arrivalStation).toEqual({ value: '5400020', type: 'uic' });
+	});
+
+	it('reads a code list and two 28 bit codes where the list is set', () => {
+		// list 1 is UIC: four bits of list, then two 28 bit codes across the
+		// two 30 bit fields the helper writes
+		const [a, b] = [87000018, 87000026];
+		const from = (1 << 26) | (a >>> 2);
+		const to = (a & 3) * 2 ** 28 + b;
+		const e = parseSsb(
+			ssb(1187, 2, nonReservation({ stationFlag: false, from, to })),
+			REFERENCE
+		);
+		if (e.data?.kind !== 'non-reservation') return;
+		expect(e.data.departureStation).toEqual({ value: String(a), type: 'uic' });
+		expect(e.data.arrivalStation).toEqual({ value: String(b), type: 'uic' });
 	});
 });
