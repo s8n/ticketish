@@ -152,6 +152,19 @@ export function fmtSequence(
 	return index && total && total > 1 ? `${index} of ${total}` : null;
 }
 
+/**
+ * The codes a route was read from, "FRPNO → GBSPX", once names have taken
+ * their place on the route line, and null while the line still shows them.
+ * The codes are what the barcode actually says, so they stay on the card.
+ * Each end is its code and what the route line shows for it.
+ */
+export function routeCodes(
+	[fromCode, fromShown]: [string, string | null],
+	[toCode, toShown]: [string, string | null]
+): string | null {
+	return fromShown !== fromCode || toShown !== toCode ? `${fromCode} → ${toCode}` : null;
+}
+
 /** A length of time in units, each part optional. */
 export interface DurationParts {
 	years?: number;

@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { SncfETicket } from '../tickets/sncf/eticket.ts';
-	import { digitClassLabel, fmtDateOrNull, fmtSequence } from '../tickets/format.ts';
+	import { digitClassLabel, fmtDateOrNull, fmtSequence, routeCodes } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -15,12 +15,8 @@
 
 	const origin = $derived(benerailStationLabel(stations.value, ticket.originCode));
 	const destination = $derived(benerailStationLabel(stations.value, ticket.destinationCode));
-	// The mnemonics are what is actually in the barcode, so keep them visible
-	// once the route line has been replaced by names.
 	const codes = $derived(
-		origin !== ticket.originCode || destination !== ticket.destinationCode
-			? `${ticket.originCode} → ${ticket.destinationCode}`
-			: null
+		routeCodes([ticket.originCode, origin], [ticket.destinationCode, destination])
 	);
 
 	const classLabel = $derived(digitClassLabel(ticket.travelClass));

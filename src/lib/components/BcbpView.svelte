@@ -12,7 +12,7 @@
 	 * itself prints.
 	 */
 	import type { BcbpLeg, BcbpTicket } from '../tickets/bcbp/bcbp.ts';
-	import { fmtDate, fmtDateOrNull, withCode } from '../tickets/format.ts';
+	import { fmtDate, fmtDateOrNull, routeCodes, withCode } from '../tickets/format.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
 	import RouteLine from './RouteLine.svelte';
 	import {
@@ -93,14 +93,12 @@
 
 	const legRows = (leg: BcbpLeg): Row[] => [
 		['Flight date', flightDate(leg)],
-		// ElbView does the same: once a name is on the route line, the code it
-		// came from should still be somewhere on the card.
 		[
 			'Airport codes',
-			airportName(airports.value, leg.fromAirport) === leg.fromAirport &&
-			airportName(airports.value, leg.toAirport) === leg.toAirport
-				? null
-				: `${leg.fromAirport} → ${leg.toAirport}`
+			routeCodes(
+				[leg.fromAirport, airportName(airports.value, leg.fromAirport)],
+				[leg.toAirport, airportName(airports.value, leg.toAirport)]
+			)
 		],
 		['Cabin', leg.compartmentLabel ?? leg.compartment],
 		['Seat', leg.seat],

@@ -8,7 +8,7 @@
 		type ElbTicket
 	} from '../tickets/elb/elb.ts';
 	import { hex } from '../tickets/bytes.ts';
-	import { digitClassLabel, fmtDate, fmtDateOrNull, fmtSequence } from '../tickets/format.ts';
+	import { digitClassLabel, fmtDate, fmtDateOrNull, fmtSequence, routeCodes } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -29,12 +29,11 @@
 
 	const origin = $derived(benerailStationLabel(stations.value, outward.departureStation));
 	const destination = $derived(benerailStationLabel(stations.value, outward.arrivalStation));
-	// The mnemonics are what is actually in the barcode, so keep them visible
-	// once the route line has been replaced by names.
 	const codes = $derived(
-		origin !== outward.departureStation || destination !== outward.arrivalStation
-			? `${outward.departureStation} → ${outward.arrivalStation}`
-			: null
+		routeCodes(
+			[outward.departureStation, origin],
+			[outward.arrivalStation, destination]
+		)
 	);
 
 	const place = (s: ElbSegment) =>

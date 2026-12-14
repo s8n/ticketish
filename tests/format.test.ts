@@ -3,7 +3,7 @@
 
 /** Display formatting shared by the views. */
 import { describe, expect, it } from 'vitest';
-import { digitClassLabel, fmtDuration, fmtSequence, fmtStamp, withCode } from '../src/lib/tickets/format.ts';
+import { digitClassLabel, fmtDuration, fmtSequence, fmtStamp, routeCodes, withCode } from '../src/lib/tickets/format.ts';
 
 describe('fmtStamp', () => {
 	it('shows an instant as the wall clock in the zone given', () => {
@@ -73,5 +73,15 @@ describe('digitClassLabel', () => {
 		expect(digitClassLabel('3')).toBe('3');
 		expect(digitClassLabel(' ')).toBeNull();
 		expect(digitClassLabel(null)).toBeNull();
+	});
+});
+
+describe('routeCodes', () => {
+	it('keeps the codes once a name has replaced either end', () => {
+		expect(routeCodes(['AAA', 'Aville'], ['BBB', 'BBB'])).toBe('AAA → BBB');
+	});
+
+	it('says nothing while the route line still shows the codes', () => {
+		expect(routeCodes(['AAA', 'AAA'], ['BBB', 'BBB'])).toBeNull();
 	});
 });
