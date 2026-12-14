@@ -173,6 +173,26 @@ describe('VR tickets (SSB1)', () => {
 		expect(corporate.frequentTravelerId).toBeNull();
 	});
 
+	it('lists every signed bit no field reads, exactly once', () => {
+		// the fields, with each station's name bits where it is a name
+		const always: [number, number][] = [
+			[0, 4], [4, 18], [18, 19], [19, 25], [25, 32], [32, 39], [39, 48], [48, 57],
+			[57, 58], [58, 105], [105, 106], [136, 137], [167, 173], [173, 190], [190, 230],
+			[230, 236], [236, 246], [246, 253], [253, 259], [259, 260], [260, 302], [302, 306],
+			[306, 307]
+		];
+		for (const [parts, read] of [
+			[{}, [...always, [106, 136], [137, 167]]],
+			[{ departureUic: 1000001 }, [...always, [106, 126], [137, 167]]]
+		] as const) {
+			const t = parseSsb1(ssb1(parts));
+			const seen = new Array(536).fill(0);
+			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end] as const)])
+				for (let i = s; i < e; i++) seen[i]++;
+			expect(seen.every((n) => n === 1)).toBe(true);
+		}
+	});
+
 	it('is reached through the format dispatcher', () => {
 		expect(parsePayload(ssb1()).kind).toBe('ssb1');
 	});

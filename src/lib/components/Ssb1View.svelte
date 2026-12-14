@@ -5,6 +5,7 @@
 	import { SSB1_TICKET_TYPES, type Ssb1Ticket } from '../tickets/ssb/ssb1.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
+	import UnidentifiedFields from './UnidentifiedFields.svelte';
 
 	let { ticket }: { ticket: Ssb1Ticket } = $props();
 
@@ -76,3 +77,5 @@
 	to={ticket.arrivalStation}
 	{rows}
 />
+
+<UnidentifiedFields fields={ticket.unidentified} />

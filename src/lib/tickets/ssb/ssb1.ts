@@ -11,6 +11,7 @@
  */
 import { Bits } from '../bits.ts';
 import { timeOfDay, yearlessDay, type YearlessDay } from '../dates.ts';
+import { unidentifiedBits, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 export interface Ssb1Ticket {
 	version: number;
@@ -43,7 +44,27 @@ export interface Ssb1Ticket {
 	/** 1 to 9; see SSB1_TICKET_TYPES. */
 	ticketType: number;
 	specimen: boolean;
+	unidentified: UnidentifiedField[];
 }
+
+/**
+ * The bits after the specimen flag, up to where the seal is taken to start.
+ * Appendix B puts via stations and a carrier contract reference here, and
+ * VR's tickets do not fit that layout.
+ */
+export const UNIDENTIFIED: readonly Range[] = [
+	[
+		307,
+		536,
+		'Not laid out as Appendix B has it. Zero for the first 20 bits and then six ones on the ' +
+			'tickets seen, and varying after that. The end assumes a 40 byte DSA seal closes the ' +
+			'barcode, so if the seal is longer the tail of this belongs to it.'
+	]
+];
+
+/** Where a station is a number, the bits after it that the name would fill. */
+const DEPARTURE_PADDING: Range = [126, 136, 'Padding after a numeric departure station, zero by Appendix B.'];
+const ARRIVAL_PADDING: Range = [157, 167, 'Padding after a numeric arrival station, zero by Appendix B.'];
 
 /** Appendix B's ticket types, as the two letter codes it gives them. */
 export const SSB1_TICKET_TYPES: Record<number, string> = {
@@ -110,6 +131,11 @@ export function parseSsb1(data: Uint8Array): Ssb1Ticket {
 		overbooked: d.bool(259),
 		pnr: d.strAlpha(260, 302).trim(),
 		ticketType: d.int(302, 306),
-		specimen: !d.bool(306)
+		specimen: !d.bool(306),
+		unidentified: unidentifiedBits(d, [
+			...UNIDENTIFIED,
+			...(d.bool(105) ? [DEPARTURE_PADDING] : []),
+			...(d.bool(136) ? [ARRIVAL_PADDING] : [])
+		])
 	};
 }
