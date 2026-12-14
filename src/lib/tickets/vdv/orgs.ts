@@ -18,6 +18,7 @@
  * until it arrives the numeric ID is shown.
  */
 import { lazyTable } from '../lazy.ts';
+import { withCode } from '../format.ts';
 
 interface OrgEntry {
 	name: string;
@@ -54,8 +55,7 @@ export function vdvOrgLabel(
 	code: number | undefined | null
 ): string {
 	if (code === undefined || code === null) return 'unknown';
-	const name = vdvOrgName(orgs, code);
-	return name ? `${name} (${code})` : `org ${code}`;
+	return withCode(vdvOrgName(orgs, code), code, `org ${code}`);
 }
 
 export function vdvOrgSource(code: number): string {

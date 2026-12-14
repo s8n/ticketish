@@ -116,6 +116,18 @@ export function localInZone(
 	};
 }
 
+/**
+ * A name with the code it was read from beside it, "Name (code)", for the
+ * places where the code is what the barcode says and the name is this app's
+ * reading of it. Without a name the code stands alone, or `unnamed` where a
+ * bare number would not say what it is.
+ */
+export const withCode = (
+	name: string | null | undefined,
+	code: string | number,
+	unnamed: string = String(code)
+): string => (name ? `${name} (${code})` : unnamed);
+
 /** Drop leading zeros but keep a single one, so "000" reads as "0". */
 export const unpad = (value: string) => value.replace(/^0+(?=\d)/, '');
 

@@ -3,7 +3,7 @@
 
 /** Display formatting shared by the views. */
 import { describe, expect, it } from 'vitest';
-import { fmtStamp } from '../src/lib/tickets/format.ts';
+import { fmtStamp, withCode } from '../src/lib/tickets/format.ts';
 
 describe('fmtStamp', () => {
 	it('shows an instant as the wall clock in the zone given', () => {
@@ -19,5 +19,17 @@ describe('fmtStamp', () => {
 
 	it('shows the placeholder for nothing', () => {
 		expect(fmtStamp(null, 'Europe/Stockholm')).toBe('–');
+	});
+});
+
+describe('withCode', () => {
+	it('puts the code after a name', () => {
+		expect(withCode('Somewhere', 12)).toBe('Somewhere (12)');
+		expect(withCode('Some Air', 'XY')).toBe('Some Air (XY)');
+	});
+
+	it('shows the code alone, or the caller\'s wording, without a name', () => {
+		expect(withCode(null, 12)).toBe('12');
+		expect(withCode(undefined, 12, 'type 12')).toBe('type 12');
 	});
 });

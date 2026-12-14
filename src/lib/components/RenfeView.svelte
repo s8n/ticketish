@@ -3,8 +3,8 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { RenfeTicket } from '../tickets/renfe/renfe.ts';
-	import { loadRenfeStations, renfeStationLabel } from '../tickets/renfe/stations.ts';
-	import { fmtDate } from '../tickets/format.ts';
+	import { loadRenfeStations, renfeStationLabel, renfeStationName } from '../tickets/renfe/stations.ts';
+	import { fmtDate, withCode } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { table } from './table.svelte.ts';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
@@ -18,7 +18,11 @@
 
 	const via = $derived(
 		ticket.viaCode
-			? `${renfeStationLabel(stations.value, ticket.viaCode)} (code ${ticket.viaCode})`
+			? withCode(
+					renfeStationName(stations.value, ticket.viaCode),
+					ticket.viaCode,
+					renfeStationLabel(stations.value, ticket.viaCode)
+				)
 			: null
 	);
 

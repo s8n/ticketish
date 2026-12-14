@@ -12,7 +12,7 @@
 	 * itself prints.
 	 */
 	import type { BcbpLeg, BcbpTicket } from '../tickets/bcbp/bcbp.ts';
-	import { fmtDate, fmtDateOrNull } from '../tickets/format.ts';
+	import { fmtDate, fmtDateOrNull, withCode } from '../tickets/format.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
 	import RouteLine from './RouteLine.svelte';
 	import {
@@ -60,11 +60,8 @@
 	 * code appears nowhere else on the card, since the code is the part the
 	 * pass actually says and the name is this app's reading of it.
 	 */
-	const namedWithCode = (code: string | null, on: string | null) => {
-		if (!code) return null;
-		const name = airlineName(airlines.value, code, on);
-		return name ? `${name} (${code})` : code;
-	};
+	const namedWithCode = (code: string | null, on: string | null) =>
+		code ? withCode(airlineName(airlines.value, code, on), code) : null;
 
 	const frequentFlyer = (leg: BcbpLeg) =>
 		[named(leg.frequentFlyerAirline, leg.flightDate), leg.frequentFlyerNumber]

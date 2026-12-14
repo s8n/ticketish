@@ -13,7 +13,7 @@
 	import type { Choice } from '../../tickets/asn1/index.ts';
 	import { timeOfDay } from '../../tickets/dates.ts';
 	import { hex, utf8OrNull } from '../../tickets/bytes.ts';
-	import { docTypeLabel, fmtClass, fmtDate, fmtPrice } from '../../tickets/format.ts';
+	import { docTypeLabel, fmtClass, fmtDate, fmtPrice, withCode } from '../../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel, ricsName } from '../../tickets/uic/rics.ts';
 	import { parseDbVia, type ViaCarrier } from '../../tickets/via.ts';
 	import { uicCountryName, isoNumericCountryName } from '../../tickets/countries.ts';
@@ -250,7 +250,7 @@
 		const code = d.passType as number | undefined;
 		if (code === undefined) return null;
 		const named = d.productOwnerNum === EURAIL_RICS ? EURAIL_PASS_TYPES[code] : undefined;
-		return named ? `${named} (${code})` : `type ${code}`;
+		return withCode(named, code, `type ${code}`);
 	}
 
 	function addOnsOf(d: Record<string, unknown>): Record<string, unknown>[] {

@@ -23,6 +23,7 @@
  * big-endian.
  */
 import { beUint, hex } from '../bytes.ts';
+import { withCode } from '../format.ts';
 
 export type SpatialVariant = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M';
 
@@ -232,8 +233,7 @@ export function spatialRows(s: VdvSpatialValidity, productOrgId?: number): Spati
 	const meaning = ID_MEANINGS[org];
 	const id = (n: number) => {
 		if (n === 0) return '–';
-		const name = meaning?.name?.(n);
-		return name ? `${name} (${n})` : String(n);
+		return withCode(meaning?.name?.(n), n);
 	};
 	const list = (ns: number[]) => (ns.length ? ns.map(id).join(', ') : '–');
 	const kind = meaning?.kind;
