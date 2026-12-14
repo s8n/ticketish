@@ -77,6 +77,30 @@ export function buildRsp6(
 	throw new Error('could not build an RSP6 barcode');
 }
 
+/** The purchase details, present when bit 384 is set. */
+export interface Rsp6Purchase {
+	/** Days since 1997-01-01. */
+	day: number;
+	minutes: number;
+	pricePence: number;
+	/** Bits 436 to 449, whose reading is disputed, as one number. */
+	bits436?: number;
+	reference: string;
+	daysOfValidity: number;
+	/** Bits 506 to 512, whose reading is disputed, as one number. */
+	bits506?: number;
+}
+
+export interface Rsp6ReservationFields {
+	/** The two letters of the retail service id. */
+	letters: string;
+	/** Its number, written as a 14 bit integer. */
+	number: number;
+	coach: string;
+	seatLetter?: string;
+	seatNumber?: number;
+}
+
 export interface Rsp6Fields {
 	ticketReference: string;
 	standardClass: boolean;
@@ -95,20 +119,44 @@ export interface Rsp6Fields {
 	specVersion: number;
 	/** 0 not set, 1 valid after, 2 specific departure, 3 suggested departure. */
 	departTimeFlag?: number;
+	mandatoryManualCheck?: boolean;
+	/** Bits 1 to 4, whose reading is disputed, as one number. */
+	bits1?: number;
+	nonRevenue?: boolean;
+	checksum?: string;
+	barcodeVersion?: number;
+	passengerId?: number;
+	/** Bits 255 to 327, twelve characters. */
+	parentReference?: string;
+	gender?: number;
+	restrictionCode?: string;
+	/** Bits 347 to 371, whose reading is disputed, as one number. */
+	bits347?: number;
+	bidirectional?: boolean;
+	carnetCount?: number;
+	limitedDuration?: number;
+	/** Bit 383, whose reading is disputed. Set unless said otherwise. */
+	bit383?: boolean;
+	/** Bit 385, which says free text follows the reservations. */
+	printFreeUse?: boolean;
+	purchase?: Rsp6Purchase;
+	reservations?: Rsp6ReservationFields[];
+	/** Written straight after the reservations, whatever bit 385 says. */
+	freeText?: string;
+	/** Bytes in the payload, 108 unless a test needs a longer one. */
+	length?: number;
 }
 
-/** Pack the 108 byte ticket record the parser reads. */
+/** Pack the ticket record the parser reads. */
 export function rsp6TicketBody(f: Rsp6Fields): Uint8Array {
 	const w = new BitWriter();
-	w.bool(false); // mandatory manual check
-	w.bool(false); // multiple supplements
-	w.bool(false); // on paper
-	w.int(0, 2); // static/dynamic
-	w.bool(false); // non revenue
+	w.bool(f.mandatoryManualCheck ?? false);
+	w.int(f.bits1 ?? 0, 4); // bits 1..5
+	w.bool(f.nonRevenue ?? false);
 	w.int(f.specVersion, 2);
 	w.str6(f.ticketReference, 9); // bits 8..62
-	w.str6('', 1); // checksum, bits 62..68
-	w.int(0, 4); // barcode version
+	w.str6(f.checksum ?? '', 1); // bits 62..68
+	w.int(f.barcodeVersion ?? 0, 4);
 	w.bool(f.standardClass);
 	w.str6(f.lennonTicketType, 3);
 	w.str6(f.fareLabel, 3);
@@ -121,19 +169,37 @@ export function rsp6TicketBody(f: Rsp6Fields): Uint8Array {
 	w.int(f.routeCode, 17);
 	w.int(f.startDay, 14);
 	w.int(f.startMinutes, 11);
-	w.int(f.departTimeFlag ?? 0, 2); // depart time flag
-	w.int(0, 17); // passenger id
-	w.str6('', 12); // parent reference, bits 255..327
-	w.int(0, 2); // gender
-	w.str6('', 3); // restriction code, bits 329..347
-	w.bool(false); // via london
-	w.str6('', 4); // osi nlc, bits 348..372
-	w.bool(false); // bidirectional
-	w.int(0, 6); // carnet count
-	w.int(0, 4); // limited duration
-	w.bool(true); // sub utn
-	w.bool(false); // has optional data, bit 384
-	w.bool(false); // print free use
-	w.int(0, 4); // reservation count
-	return w.padTo(108 * 8).bytes(108);
+	w.int(f.departTimeFlag ?? 0, 2);
+	w.int(f.passengerId ?? 0, 17);
+	w.str6(f.parentReference ?? '', 12); // bits 255..327
+	w.int(f.gender ?? 0, 2);
+	w.str6(f.restrictionCode ?? '', 3); // bits 329..347
+	w.int(f.bits347 ?? 0, 25); // bits 347..372
+	w.bool(f.bidirectional ?? false);
+	w.int(f.carnetCount ?? 0, 6);
+	w.int(f.limitedDuration ?? 0, 4);
+	w.bool(f.bit383 ?? true);
+	w.bool(f.purchase !== undefined); // bit 384
+	w.bool(f.printFreeUse ?? false);
+	w.int(f.reservations?.length ?? 0, 4);
+	if (f.purchase) {
+		const p = f.purchase;
+		w.int(p.day, 14);
+		w.int(p.minutes, 11);
+		w.int(p.pricePence, 21);
+		w.int(p.bits436 ?? 0, 13);
+		w.str6(p.reference, 8);
+		w.int(p.daysOfValidity, 9);
+		w.int(p.bits506 ?? 0, 6);
+	}
+	for (const r of f.reservations ?? []) {
+		w.str6(r.letters, 2);
+		w.int(r.number, 14);
+		w.str6(r.coach, 1);
+		w.str6(r.seatLetter ?? '', 1);
+		w.int(r.seatNumber ?? 0, 7);
+	}
+	if (f.freeText) w.str6(f.freeText, f.freeText.length);
+	const length = f.length ?? 108;
+	return w.padTo(length * 8).bytes(length);
 }

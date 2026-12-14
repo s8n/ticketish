@@ -32,6 +32,7 @@ export type RspKeyStore = Record<string, RspKey[]>;
 const KEYS = keysJson as unknown as RspKeyStore;
 
 export interface Rsp6Reservation {
+	/** The retail service id, two letters and four digits: "XX0200". */
 	serviceId: string;
 	coach: string;
 	seat: string;
@@ -213,8 +214,10 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 	for (let i = 0; i < numReservations; i++) {
 		const seatLetters = d.str(offset + 32, offset + 38);
 		const seatNum = d.int(offset + 38, offset + 45);
+		// the number is zero padded to four digits, the way the id is printed
+		const serviceNumber = String(d.int(offset + 12, offset + 26)).padStart(4, '0');
 		reservations.push({
-			serviceId: `${d.str(offset, offset + 12)}${d.int(offset + 12, offset + 26)}`,
+			serviceId: `${d.str(offset, offset + 12)}${serviceNumber}`,
 			coach: d.str(offset + 26, offset + 32),
 			seat: seatNum ? `${seatNum}${seatLetters}` : ''
 		});

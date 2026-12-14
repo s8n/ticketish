@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseRsp6, isRsp6, type Rsp6TicketData } from '../src/lib/tickets/rsp/rsp6.ts';
-import { buildRsp6, rsp6TicketBody, type Rsp6Fields } from './helpers/rsp6.ts';
+import { buildRsp6, rsp6TicketBody, type Rsp6Fields, type Rsp6Purchase } from './helpers/rsp6.ts';
 
 const FIELDS: Rsp6Fields = {
 	ticketReference: 'TESTREF01',
@@ -26,6 +26,14 @@ const FIELDS: Rsp6Fields = {
 	startDay: 10000,
 	startMinutes: 9 * 60 + 45,
 	specVersion: 1
+};
+
+const PURCHASE: Rsp6Purchase = {
+	day: 9990,
+	minutes: 600,
+	pricePence: 1234,
+	reference: 'PURCHREF',
+	daysOfValidity: 0
 };
 
 describe('RSP6 tickets', () => {
@@ -58,6 +66,23 @@ describe('RSP6 tickets', () => {
 		expect(d.startDate).toBe('2024-05-19T09:45');
 		expect(d.specVersion).toBe(FIELDS.specVersion);
 		expect(d.purchase).toBeNull();
+	});
+
+	it('pads the retail service id number to four digits', () => {
+		const body = rsp6TicketBody({
+			...FIELDS,
+			purchase: PURCHASE,
+			reservations: [
+				{ letters: 'XX', number: 200, coach: 'A', seatLetter: '', seatNumber: 12 },
+				{ letters: 'YY', number: 12345, coach: 'B' }
+			]
+		});
+		const { barcode, keys } = buildRsp6(body);
+		const d = parseRsp6(barcode, keys).data as Rsp6TicketData;
+		expect(d.reservations).toEqual([
+			{ serviceId: 'XX0200', coach: 'A', seat: '12' },
+			{ serviceId: 'YY12345', coach: 'B', seat: '' }
+		]);
 	});
 
 	it('reports an unknown issuer instead of throwing', () => {
