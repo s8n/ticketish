@@ -73,6 +73,15 @@
 			: null
 	);
 
+	const signature = $derived(
+		ticket.signature
+			? {
+					label: 'Signature',
+					hex: Array.from(ticket.signature, (b) => b.toString(16).padStart(2, '0')).join('')
+				}
+			: null
+	);
+
 	const rows = $derived<Row[]>([
 		['Travel date', fmtDateOrNull(outward.departureDate)],
 		['Class', elbClassLabel(outward.travelClass)],
@@ -86,6 +95,8 @@
 		['Service', outward.classOfService],
 		['Station codes', codes],
 		['Return', returnLeg],
+		// a seal not in the shifted hex form is shown as written
+		['Seal', ticket.signature ? null : ticket.seal, 'code'],
 		['Issued', fmtDateOrNull(ticket.issuedDate)],
 		[
 			'Specimen flag',
@@ -107,6 +118,7 @@
 	from={origin}
 	to={destination}
 	{rows}
+	undecoded={signature}
 />
 
 <UnidentifiedFields fields={ticket.unidentified} />

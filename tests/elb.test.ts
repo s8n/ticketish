@@ -212,6 +212,20 @@ describe('ELB records', () => {
 		expect(star.seal).toBeNull();
 	});
 
+	it('reads the seal as hex digits shifted 17 places up the ASCII table', () => {
+		// 0 to 9 are A to J and A to F are R to W, so "BRJW" is 0x1a 0x9f
+		const seal = 'BRJW'.repeat(20);
+		const t = parseElb(buildElb({ seal, length: 165 }));
+		expect(t.seal).toBe(seal);
+		expect(t.signature).toHaveLength(40);
+		expect([...t.signature!.subarray(0, 4)]).toEqual([0x1a, 0x9f, 0x1a, 0x9f]);
+
+		// letters outside the sixteen leave the seal as written
+		const other = parseElb(buildElb({ seal: 'ABCDEFGHIK'.repeat(8), length: 165 }));
+		expect(other.seal).toBe('ABCDEFGHIK'.repeat(8));
+		expect(other.signature).toBeNull();
+	});
+
 	it('rejects payloads that do not match the layout', () => {
 		expect(isElb(buildElb())).toBe(true);
 

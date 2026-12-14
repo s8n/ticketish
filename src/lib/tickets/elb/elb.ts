@@ -29,9 +29,13 @@
  *
  * B.12 states ELB has no seal, and recommends against it for new work. Some
  * issuers add one anyway: records of 165 characters carry a one segment trip
- * followed by an 80 character alphabetic block, which also puts them past the
- * 144 byte maximum the specification gives. That block is kept as `seal`
- * without any claim about what it covers.
+ * followed by an 80 character block, which also puts them past the 144 byte
+ * maximum the specification gives. The block uses sixteen letters, A to J and
+ * R to W, which are the hex digits 0 to 9 and A to F moved 17 places up the
+ * ASCII table. Moved back it is 40 bytes, the size of the r and s pair of a
+ * DSA or ECDSA signature over a 160 bit group, so it is read as a signature
+ * and kept as `signature`. What it signs, and with which key, is not known,
+ * and nothing here verifies it.
  *
  * Offsets here were first established by reading barcodes against the printed
  * face of the same ticket, and later checked against B.12's element table,
@@ -104,8 +108,10 @@ export interface ElbTicket {
 	validUntil: string | null;
 	/** One entry for a single leg, two for an out and back. */
 	segments: ElbSegment[];
-	/** Issuer added block past the end of the specified record. */
+	/** Issuer added block past the end of the specified record, as written. */
 	seal: string | null;
+	/** The seal moved back from its letters to bytes, where it is in that form. */
+	signature: Uint8Array | null;
 	/**
 	 * Characters 24 to 27 as a RICS company code, where they are four digits
 	 * and not all zero. Eurostar writes its own code there.
@@ -177,6 +183,18 @@ const TAG: Range = [
 	33,
 	'B.12 leaves it unused. Letters and digits like a system tag on the tickets that name a carrier, zeros on the others seen.'
 ];
+
+/**
+ * A seal written as hex digits shifted 17 places up the ASCII table, so 0 to
+ * 9 become A to J and A to F become R to W, turned back into the bytes.
+ */
+function shiftedHex(seal: string | null): Uint8Array | null {
+	if (!seal || seal.length % 2 !== 0 || !/^[A-JR-W]+$/.test(seal)) return null;
+	const hex = [...seal].map((c) => String.fromCharCode(c.charCodeAt(0) - 17)).join('');
+	return Uint8Array.from({ length: hex.length / 2 }, (_, i) =>
+		parseInt(hex.slice(2 * i, 2 * i + 2), 16)
+	);
+}
 
 function count(value: string): number | null {
 	return /^\d+$/.test(value) ? parseInt(value, 10) : null;
@@ -251,6 +269,7 @@ export function parseElb(data: Uint8Array, now?: Date): ElbTicket {
 	const sealFrom =
 		segments.length === 2 || s.length <= TWO_SEGMENTS ? TWO_SEGMENTS : MIN_LENGTH;
 	const sequence = s.slice(21, 23);
+	const seal = s.slice(sealFrom).trim() || null;
 	const carrierCode = s.slice(24, 28);
 	const carrier = /^\d{4}$/.test(carrierCode) && carrierCode !== '0000' ? carrierCode : null;
 
@@ -272,7 +291,8 @@ export function parseElb(data: Uint8Array, now?: Date): ElbTicket {
 		validFrom,
 		validUntil,
 		segments,
-		seal: s.slice(sealFrom).trim() || null,
+		seal,
+		signature: shiftedHex(seal),
 		carrier,
 		unidentified: unidentifiedChars(s, carrier ? [FLAG, TAG] : [FLAG, CARRIER, TAG])
 	};
