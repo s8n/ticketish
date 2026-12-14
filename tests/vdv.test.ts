@@ -68,6 +68,21 @@ describe('VDV tickets', () => {
 		});
 	});
 
+	it('names payment types by the VDV-KA code table', () => {
+		const payment = (code: number) => {
+			const data = BASIC_DATA.slice();
+			data[0] = code;
+			const built = buildVdv({ header: HEADER, productData: tlv(0xda, data) });
+			return parseVdv(built.barcode, built.caKeys).tickets[0].productData[0].data?.paymentType;
+		};
+		expect(payment(3)).toBe('Kreditkarte');
+		expect(payment(5)).toBe('POB/PEB');
+		expect(payment(26)).toBe('Visa');
+		expect(payment(111)).toBe('PayPal');
+		// unassigned in the table, so shown as the code
+		expect(payment(2)).toBe(2);
+	});
+
 	it('reads the same ticket inside a MOTICS container', () => {
 		const wrapped = wrapMotics(built.barcode);
 		expect(isVdv(wrapped)).toBe(true);

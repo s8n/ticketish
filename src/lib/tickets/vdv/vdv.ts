@@ -299,13 +299,24 @@ function parsePassengerData(d: Uint8Array): VdvPassenger | null {
 	};
 }
 
+// BezahlArt_CODE, from the VDV-KA spec table 6-43 as reproduced in KCD
+// eTicketinfo, plus PayPal from zuegli. The table leaves 2 and 4 unassigned
+// and reserves 19 to 23 for CEN.
 const PAYMENT_TYPES: Record<number, string> = {
 	1: 'Bar',
-	2: 'Kreditkarte',
-	3: 'POB/PEB',
+	3: 'Kreditkarte',
+	5: 'POB/PEB',
 	6: 'EC-Karte / Lastschrift',
 	7: 'Rechnung',
-	8: 'Werteinheiten'
+	8: 'Werteinheiten',
+	14: 'Gutschein',
+	17: 'ec cash',
+	24: 'GeldKarte',
+	25: 'Mastercard',
+	26: 'Visa',
+	27: 'HandyTicket Konto',
+	28: 'Mobilfunkrechnung',
+	111: 'PayPal'
 };
 
 const SERVICE_CLASSES: Record<number, string> = { 1: '1. Klasse', 2: '2. Klasse', 3: '1. Klasse (Zuschlag)' };
