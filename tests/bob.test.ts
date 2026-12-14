@@ -13,7 +13,9 @@ import { zlibSync } from 'fflate';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { describeDuration, isBob, parseBob } from '../src/lib/tickets/bob/bob.ts';
 import { decodeCbor } from '../src/lib/tickets/bob/cbor.ts';
-import { buildBob, bobClaim, encodeCbor, type Encodable } from './helpers/bob.ts';
+import { render } from 'svelte/server';
+import BobView from '../src/lib/components/BobView.svelte';
+import { buildBob, bobClaim, CborFloat, encodeCbor, type Encodable } from './helpers/bob.ts';
 
 describe('CBOR', () => {
 	it('round trips the types BoB uses', () => {
@@ -28,10 +30,23 @@ describe('CBOR', () => {
 	});
 
 	it('rejects the forms the format does not use', () => {
-		// indefinite length array, a tag, and a float
+		// indefinite length array, a tag, undefined and a one byte simple value
 		expect(() => decodeCbor(new Uint8Array([0x9f, 0x01, 0xff]))).toThrow();
 		expect(() => decodeCbor(new Uint8Array([0xc0, 0x61, 0x61]))).toThrow();
-		expect(() => decodeCbor(new Uint8Array([0xfa, 0, 0, 0, 0]))).toThrow();
+		expect(() => decodeCbor(new Uint8Array([0xf7]))).toThrow();
+		expect(() => decodeCbor(new Uint8Array([0xf8, 0x20]))).toThrow();
+	});
+
+	it('reads floats at all three widths', () => {
+		// 1.0, -2.5, the smallest subnormal (2^-24, read as the shortest
+		// decimal that is still it) and infinity at half precision
+		expect(decodeCbor(new Uint8Array([0xf9, 0x3c, 0x00]))).toBe(1);
+		expect(decodeCbor(new Uint8Array([0xf9, 0xc1, 0x00]))).toBe(-2.5);
+		expect(decodeCbor(new Uint8Array([0xf9, 0x00, 0x01]))).toBe(6e-8);
+		expect(decodeCbor(new Uint8Array([0xf9, 0x7c, 0x00]))).toBe(Infinity);
+		// the decimal that was meant, not the nearest single precision value
+		expect(decodeCbor(encodeCbor(new CborFloat(32, 39.9)))).toBe(39.9);
+		expect(decodeCbor(encodeCbor(new CborFloat(64, 0.1)))).toBe(0.1);
 	});
 
 	it('rejects trailing bytes and truncated items', () => {
@@ -321,6 +336,25 @@ describe('BoB parsing', () => {
 		expect(claim.ticketId).toBeNull();
 		expect(claim.passengers).toEqual([]);
 		expect(claim.condition?.names).toEqual(['anytime']);
+	});
+
+	it('reads a fare written as a float at any width', () => {
+		// 39.9 at half precision is 39.90625, the nearest value it holds
+		const widths: [string, Encodable][] = [
+			['half', new CborFloat(16, 0x50fd)],
+			['single', new CborFloat(32, 39.9)],
+			['double', new CborFloat(64, 39.9)]
+		];
+		for (const [width, amt] of widths) {
+			const far = { amt, vat: new CborFloat(32, 12.5), cur: 'SEK' };
+			const claim = { ...(bobClaim() as object), c_md: [{ far }] };
+			const payload = buildBob({ claims: [claim] });
+			expect(isBob(payload), width).toBe(true);
+			const [read] = parseBob(payload).claims;
+			expect(read.fare, width).toEqual({ amount: '39.9', vat: '12.5', currency: 'SEK' });
+			const body = render(BobView, { props: { ticket: parseBob(payload) } }).body;
+			expect(body, width).toContain('39.90 SEK, VAT 12.5');
+		}
 	});
 });
 

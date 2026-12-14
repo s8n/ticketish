@@ -4,10 +4,12 @@
 /**
  * Enough CBOR (RFC 8949) to read a BoB ticket.
  *
- * BoB uses a narrow slice of the format: unsigned integers, byte and text
- * strings, arrays, maps and the three simple values. Everything it carries is
- * definite length, and it has no use for tags, floats or the indefinite length
- * forms, so those are rejected rather than half-supported. A decoder that
+ * BoB uses a narrow slice of the format: integers, floats, byte and text
+ * strings, arrays, maps and the three simple values. Floats are there because
+ * MTS3 types the fare's `amt` and `vat` as JSON numbers, which an issuer may
+ * well encode as half, single or double precision. Everything BoB carries is
+ * definite length, and it has no use for tags or the indefinite length forms,
+ * so those are rejected rather than half-supported. A decoder that
  * quietly accepts what the format cannot contain is a worse detector, and
  * detection here is the whole job: `isBob` decides a payload is a BoB ticket
  * by whether it decodes to the right shape.
@@ -35,6 +37,50 @@ export type CborValue =
  * megabytes of array is a reason to stop rather than to allocate.
  */
 const MAX_ITEMS = 4096;
+
+const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+
+/** An IEEE 754 half precision float, which DataView has no getter for. */
+function half(b: Uint8Array): number {
+	const bits = (b[0] << 8) | b[1];
+	const sign = bits & 0x8000 ? -1 : 1;
+	const exponent = (bits >> 10) & 0x1f;
+	const mantissa = bits & 0x3ff;
+	if (exponent === 0) return sign * mantissa * 2 ** -24;
+	if (exponent === 0x1f) return mantissa ? NaN : sign * Infinity;
+	return sign * (1024 + mantissa) * 2 ** (exponent - 25);
+}
+
+/**
+ * The nearest half precision value to a number, for checking that a decimal
+ * round trips. Only ever given values near one that came out of `half`, so
+ * it does not need to handle overflow.
+ */
+function roundHalf(x: number): number {
+	const abs = Math.abs(x);
+	if (abs === 0 || !Number.isFinite(abs)) return x;
+	// ten mantissa bits at this magnitude, or the subnormal spacing below it
+	const step = 2 ** (Math.max(Math.floor(Math.log2(abs)), -14) - 10);
+	return Math.sign(x) * Math.round(abs / step) * step;
+}
+
+/**
+ * A float as the shortest decimal that encodes back to the same bits at the
+ * width it was sent in.
+ *
+ * An issuer writing a fare of 39.9 as a single precision float sends
+ * 39.900001525878906, which is the nearest value the format holds rather
+ * than anything the issuer meant. Reading it back at the precision it was
+ * written gives the decimal they started from.
+ */
+function shortest(value: number, digits: number, round: (x: number) => number): number {
+	if (!Number.isFinite(value)) return value;
+	for (let p = 1; p < digits; p++) {
+		const candidate = Number(value.toPrecision(p));
+		if (round(candidate) === value) return candidate;
+	}
+	return value;
+}
 
 class Reader {
 	private pos = 0;
@@ -126,7 +172,11 @@ class Reader {
 				if (info === 20) return false;
 				if (info === 21) return true;
 				if (info === 22) return null;
-				// 23 is undefined, 25-27 are floats, none of which appear here
+				if (info === 25) return shortest(half(this.bytes(2)), 5, roundHalf);
+				if (info === 26) return shortest(view(this.bytes(4)).getFloat32(0), 9, Math.fround);
+				if (info === 27) return view(this.bytes(8)).getFloat64(0);
+				// 23 is undefined and 24 a one byte simple value, neither of which
+				// BoB has a use for
 				throw new Error(`unsupported CBOR simple value ${info}`);
 			default:
 				// major 6 is tags, which BoB does not use
@@ -167,7 +217,8 @@ export function cborText(map: CborValue, key: string): string | null {
 	if (!isCborMap(map)) return null;
 	const value = map[key];
 	if (typeof value === 'string') return value;
-	if (typeof value === 'number' || typeof value === 'bigint') return String(value);
+	if (typeof value === 'bigint') return String(value);
+	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
 	return null;
 }
 

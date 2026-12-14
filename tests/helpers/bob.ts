@@ -15,8 +15,21 @@ import { concat } from './build.ts';
 
 // ---------------------------------------------------------------- CBOR -----
 
+/**
+ * A number to encode as a float of the given width, which plain numbers never
+ * are: the encoder writes them as integers. Half precision takes the raw
+ * sixteen bits, since there is no typed array to convert into them.
+ */
+export class CborFloat {
+	constructor(
+		readonly width: 16 | 32 | 64,
+		readonly value: number
+	) {}
+}
+
 export type Encodable =
 	| number
+	| CborFloat
 	| string
 	| Uint8Array
 	| boolean
@@ -35,6 +48,15 @@ function head(major: number, value: number): Uint8Array {
 }
 
 export function encodeCbor(value: Encodable): Uint8Array {
+	if (value instanceof CborFloat) {
+		const out = new Uint8Array(1 + value.width / 8);
+		const data = new DataView(out.buffer, 1);
+		if (value.width === 16) data.setUint16(0, value.value);
+		else if (value.width === 32) data.setFloat32(0, value.value);
+		else data.setFloat64(0, value.value);
+		out[0] = 0xe0 | { 16: 25, 32: 26, 64: 27 }[value.width];
+		return out;
+	}
 	if (value === null) return new Uint8Array([0xf6]);
 	if (typeof value === 'boolean') return new Uint8Array([value ? 0xf5 : 0xf4]);
 	if (typeof value === 'number') {

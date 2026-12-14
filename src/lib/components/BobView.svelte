@@ -59,8 +59,17 @@
 		return [head, ...rest].filter(Boolean).join(', ') || null;
 	};
 
+	/**
+	 * An amount with a fraction in it is a price in currency units, so one
+	 * decimal place gets a second: 39.9 SEK reads as 39.90 SEK. Whole numbers
+	 * and longer fractions are left as the issuer wrote them, since MTS3 does
+	 * not say whether an integer amount is in kronor or öre.
+	 */
+	const amountText = (amount: string | null) =>
+		amount && /^-?\d+\.\d$/.test(amount) ? `${amount}0` : amount;
+
 	const fareText = (f: BobFare) => {
-		const price = [f.amount, f.currency].filter(Boolean).join(' ');
+		const price = [amountText(f.amount), f.currency].filter(Boolean).join(' ');
 		return [price, f.vat !== null ? `VAT ${f.vat}` : null].filter(Boolean).join(', ') || '–';
 	};
 
