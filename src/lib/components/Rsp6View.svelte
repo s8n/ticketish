@@ -131,6 +131,20 @@
 	<dl class="fields divider">
 		<dt>Ticket ref</dt>
 		<dd><code>{ticket.ticketRef}</code></dd>
+		{#if ticket.utn}
+			<!-- the reference read as a UTN: day of issue, machine, transaction -->
+			<dt>Issued</dt>
+			<dd>
+				{#if ticket.utn.issueDate}
+					{fmtDate(ticket.utn.issueDate)}
+				{:else}
+					Day {ticket.utn.dayOfIssue} of a five year cycle
+					<span class="soft">(the ticket's own dates do not say which)</span>
+				{/if}
+			</dd>
+			<dt>Machine</dt>
+			<dd>{ticket.utn.machine}, transaction {ticket.utn.transaction}</dd>
+		{/if}
 		<dt>Issuer</dt>
 		<dd>RSP issuer {ticket.issuerId}</dd>
 	</dl>

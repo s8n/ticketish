@@ -46,6 +46,21 @@ function toBase26(signature: bigint): string | null {
 	return out;
 }
 
+/**
+ * A ticket reference that reads as the given UTN: the day of issue,
+ * machine and transaction packed into a number and written in base 30.
+ */
+export function utnRef(dayOfIssue: number, machine: number, transaction: number): string {
+	const alphabet = 'BCDEFGHJKLMNPQRSTVWXYZ23456789';
+	let n = (BigInt(dayOfIssue) << 31n) | (BigInt(machine) << 17n) | BigInt(transaction);
+	let out = '';
+	for (let i = 0; i < 9; i++) {
+		out = alphabet[Number(n % 30n)] + out;
+		n /= 30n;
+	}
+	return out;
+}
+
 export interface BuiltRsp6 {
 	barcode: Uint8Array;
 	keys: RspKeyStore;

@@ -8,7 +8,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseRsp6, isRsp6, type Rsp6TicketData } from '../src/lib/tickets/rsp/rsp6.ts';
-import { buildRsp6, rsp6TicketBody, type Rsp6Fields, type Rsp6Purchase } from './helpers/rsp6.ts';
+import {
+	buildRsp6,
+	rsp6TicketBody,
+	utnRef,
+	type Rsp6Fields,
+	type Rsp6Purchase
+} from './helpers/rsp6.ts';
 
 const FIELDS: Rsp6Fields = {
 	ticketReference: 'TESTREF01',
@@ -109,6 +115,66 @@ describe('RSP6 tickets', () => {
 			const extended = read({ freeText: long, printFreeUse: true, bit383: true });
 			expect(plain).toHaveLength(65);
 			expect(extended).toHaveLength(78);
+		});
+	});
+
+	describe('UTN', () => {
+		// 1997-01-01 plus 9990 days is 2024-05-09, day 1225 of the cycle
+		// that starts on 2020-12-31
+		const ref = utnRef(1225, 4321, 98765);
+		const read = (fields: Partial<Rsp6Fields>, issuerId = 'ZZ') => {
+			const built = buildRsp6(rsp6TicketBody({ ...FIELDS, ...fields }), {
+				ticketRef: ref,
+				issuerId
+			});
+			return parseRsp6(built.barcode, built.keys);
+		};
+
+		it('reads the machine and transaction out of the reference', () => {
+			const { utn } = read({ purchase: PURCHASE });
+			expect(utn?.machine).toBe(4321);
+			expect(utn?.transaction).toBe(98765);
+			expect(utn?.dayOfIssue).toBe(1225);
+		});
+
+		it('pins the cycle to the purchase date', () => {
+			expect(read({ purchase: PURCHASE }).utn?.issueDate).toBe('2024-05-09');
+			// the same count on a ticket bought two cycles on
+			const later = { ...PURCHASE, day: 13642 };
+			expect(read({ purchase: later }).utn?.issueDate).toBe('2034-05-09');
+		});
+
+		it('falls back to the start date without purchase details', () => {
+			// start 2024-05-19, ten days after the day of issue
+			expect(read({}).utn?.issueDate).toBe('2024-05-09');
+		});
+
+		it('leaves the date out when no cycle comes near the ticket', () => {
+			// day 1225 of any cycle is in May, two years from this start
+			expect(read({ startDay: 10000 + 730 }).utn?.issueDate).toBeNull();
+		});
+
+		it('leaves the date out when the payload is unreadable', () => {
+			const built = buildRsp6(rsp6TicketBody(FIELDS), { ticketRef: ref });
+			const ticket = parseRsp6(built.barcode, {});
+			expect(ticket.utn?.machine).toBe(4321);
+			expect(ticket.utn?.issueDate).toBeNull();
+		});
+
+		it('counts plain 2048 day cycles for the issuers zuegli names', () => {
+			// day 10 of the second 2048 day cycle, which starts 2021-08-09
+			const day = { ...PURCHASE, day: 8996 };
+			const built = buildRsp6(rsp6TicketBody({ ...FIELDS, purchase: day }), {
+				ticketRef: utnRef(10, 1, 1),
+				issuerId: 'TP'
+			});
+			expect(parseRsp6(built.barcode, built.keys).utn?.issueDate).toBe('2021-08-19');
+		});
+
+		it('is null for a reference outside the UTN alphabet', () => {
+			// the vowels are not in it
+			const built = buildRsp6(rsp6TicketBody(FIELDS), { ticketRef: 'AAAAAAAAA' });
+			expect(parseRsp6(built.barcode, built.keys).utn).toBeNull();
 		});
 	});
 

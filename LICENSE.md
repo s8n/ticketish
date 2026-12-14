@@ -21,7 +21,8 @@ the EUPL's compatibility list, so the files ported from it are EUPL-1.2 only:
 - `src/lib/tickets/records/dbbl.ts` (0080BL parser)
 - `src/lib/tickets/records/rct2.ts` (RCT2 grid reader, from `main/uic/rct2_parse.py`)
 - `src/lib/tickets/sncf/eticket.ts` (from `main/sncf/data.py`)
-- `src/lib/tickets/rsp/rsp6.ts` (bit layouts, from `main/rsp/data.py`)
+- `src/lib/tickets/rsp/rsp6.ts` (bit layouts, from `main/rsp/data.py`, and UTN
+  decoding, from `main/rsp/utn.py`)
 - `src/lib/tickets/ssb/ssb.ts` (layouts, from `main/ssb`)
 - `src/lib/tickets/ssb/ssb1.ts` (layout, from `main/ssb1`)
 - `src/lib/tickets/vdv/vdv.ts` (structures, from `main/vdv`)

@@ -11,7 +11,8 @@
  * are a SHA-256 integrity check. Public keys are published by RSP; the copy
  * here is vendored from eta's rsp6-decoder (MIT).
  *
- * Bit layouts ported from zuegli's main/rsp/data.py (EUPL-1.2).
+ * Bit layouts ported from zuegli's main/rsp/data.py, and the UTN decoding
+ * from its main/rsp/utn.py (both EUPL-1.2).
  */
 import keysJson from './keys.json' with { type: 'json' };
 import { sha256 } from './sha256.ts';
@@ -102,10 +103,25 @@ export interface Rsp6RailcardData {
 	freeUse: string;
 }
 
+/**
+ * The ticket reference read as a UTN, the unique ticket number: a base 30
+ * number packing the day of issue, the issuing machine and its transaction.
+ */
+export interface Rsp6Utn {
+	transaction: number;
+	machine: number;
+	/** Days from the start of the cycle of issue, which rolls over (see `utn`). */
+	dayOfIssue: number;
+	/** The day of issue as a date, where the ticket's own dates pin the cycle. */
+	issueDate: string | null;
+}
+
 export interface Rsp6Ticket {
 	ticketType: '06' | '08';
 	ticketRef: string;
 	issuerId: string;
+	/** The ticket reference as a UTN, null when it is not one. */
+	utn: Rsp6Utn | null;
 	keyRecovered: boolean;
 	error?: string;
 	data: Rsp6TicketData | Rsp6RailcardData | null;
@@ -303,6 +319,80 @@ function parseRailcardData(payload: Uint8Array): Rsp6RailcardData {
 	};
 }
 
+/** The UTN alphabet: base 30, without vowels, 0 or 1. */
+const UTN_ALPHABET = 'BCDEFGHJKLMNPQRSTVWXYZ23456789';
+
+/** The day count's cycle starts, one every five years from this one. */
+const UTN_EPOCH_YEAR = 2015;
+
+/**
+ * Issuers zuegli treats as also counting the day in plain 2048 day cycles
+ * from the epoch, the field's own width, rather than five year ones.
+ */
+const UTN_2048_ISSUERS = new Set(['TP', 'TV', 'TK', 'TS']);
+
+/**
+ * The furthest the day of issue is taken to lie from the date it is pinned
+ * to. A ticket's purchase date is its day of issue on the tickets seen, and
+ * a start date is rarely far past it; beyond this the reference is not read
+ * as a date at all.
+ */
+const UTN_MAX_DRIFT_DAYS = 366;
+
+/**
+ * The ticket reference as a UTN.
+ *
+ * The day of issue is eleven bits counted from 31 December 2015, and the
+ * count starts again every five years, from 31 December 2020, 2025 and so
+ * on. Which cycle a ticket belongs to is not in the barcode. zuegli takes
+ * the latest one not after today, which goes wrong once a ticket is older
+ * than a cycle; here the cycle is the one that puts the day nearest the
+ * ticket's own purchase date, or its start date where there are no purchase
+ * details. Without either, because the payload could not be recovered, or
+ * when no cycle lands within a year of it, the date is left out and only the
+ * count is kept.
+ */
+export function utn(ref: string, issuerId: string, anchor: string | null): Rsp6Utn | null {
+	let n = 0n;
+	for (const c of ref) {
+		const digit = UTN_ALPHABET.indexOf(c);
+		if (digit < 0) return null;
+		n = n * 30n + BigInt(digit);
+	}
+	const dayOfIssue = Number((n >> 31n) & 0x7ffn);
+	return {
+		transaction: Number(n & 0x1ffffn),
+		machine: Number((n >> 17n) & 0x3fffn),
+		dayOfIssue,
+		issueDate: anchor ? utnIssueDate(dayOfIssue, issuerId, anchor) : null
+	};
+}
+
+function utnIssueDate(day: number, issuerId: string, anchor: string): string | null {
+	const DAY = 86_400_000;
+	const target = Date.parse(`${anchor.slice(0, 10)}T00:00Z`);
+	if (Number.isNaN(target)) return null;
+	// every cycle that could put the day within reach of the anchor
+	const until = target + UTN_MAX_DRIFT_DAYS * DAY;
+	const first = new Date(Date.UTC(UTN_EPOCH_YEAR, 11, 31));
+	const candidates: Date[] = [];
+	for (let year = UTN_EPOCH_YEAR; Date.UTC(year, 11, 31) <= until; year += 5) {
+		candidates.push(plusDays(new Date(Date.UTC(year, 11, 31)), day));
+	}
+	if (UTN_2048_ISSUERS.has(issuerId)) {
+		for (let start = first; start.getTime() <= until; start = plusDays(start, 2048)) {
+			candidates.push(plusDays(start, day));
+		}
+	}
+	const distance = (d: Date) => Math.abs(d.getTime() - target);
+	const best = candidates.reduce<Date | null>(
+		(a, c) => (a === null || distance(c) < distance(a) ? c : a),
+		null
+	);
+	if (!best || distance(best) > UTN_MAX_DRIFT_DAYS * DAY) return null;
+	return isoDate(best);
+}
+
 export function parseRsp6(data: Uint8Array, keys: RspKeyStore = KEYS): Rsp6Ticket {
 	const s = asciiOrNull(data);
 	if (!s || !isRsp6(data)) throw new Error('not an RSP6 barcode');
@@ -317,6 +407,7 @@ export function parseRsp6(data: Uint8Array, keys: RspKeyStore = KEYS): Rsp6Ticke
 	if (!payload) {
 		return {
 			...base,
+			utn: utn(base.ticketRef, base.issuerId, null),
 			keyRecovered: false,
 			error: keys[base.issuerId]
 				? 'signature recovery failed with all known keys for this issuer'
@@ -327,10 +418,22 @@ export function parseRsp6(data: Uint8Array, keys: RspKeyStore = KEYS): Rsp6Ticke
 
 	try {
 		const parsed = ticketType === '08' ? parseRailcardData(payload) : parseTicketData(payload);
-		return { ...base, keyRecovered: true, data: parsed, payloadHex: hex(payload) };
+		// the purchase is the day of issue; a start date is close after it
+		const anchor =
+			parsed.kind === 'railcard'
+				? parsed.purchaseDate
+				: (parsed.purchase?.purchaseDate ?? parsed.startDate);
+		return {
+			...base,
+			utn: utn(base.ticketRef, base.issuerId, anchor),
+			keyRecovered: true,
+			data: parsed,
+			payloadHex: hex(payload)
+		};
 	} catch (e) {
 		return {
 			...base,
+			utn: utn(base.ticketRef, base.issuerId, null),
 			keyRecovered: true,
 			error: e instanceof Error ? e.message : String(e),
 			data: null,
