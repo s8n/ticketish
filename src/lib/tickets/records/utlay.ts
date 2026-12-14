@@ -4,6 +4,7 @@
 import { registerRecordParser, type RecordContext } from '../registry.ts';
 import type { RawRecord } from '../types.ts';
 import { ascii } from '../bytes.ts';
+import { isRct2, readRct2, type Rct2Summary } from './rct2.ts';
 
 export interface LayoutField {
 	line: number;
@@ -19,6 +20,8 @@ export interface LayoutField {
 export interface LayoutData {
 	standard: string; // e.g. RCT2
 	fields: LayoutField[];
+	/** What the grid says, read from the RCT2 areas; null for other standards. */
+	rct2: Rct2Summary | null;
 }
 
 // Issuers that 1-index the column field (from zuegli's observations).
@@ -64,7 +67,7 @@ function parseLayout(record: RawRecord, ctx: RecordContext): LayoutData {
 			text
 		});
 	}
-	return { standard, fields };
+	return { standard, fields, rct2: isRct2(standard) ? readRct2(fields, ctx.issuerRics) : null };
 }
 
 registerRecordParser({

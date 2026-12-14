@@ -48,7 +48,9 @@ so many fields wrong.
 ## What it reads
 
 - **UIC 918.3** - the classic `#UT` Aztec envelope (U_HEAD, U_TLAY/RCT2
-  layout, DB `0080BL` fare data, DB `0080VU` Verbund products)
+  layout, DB `0080BL` fare data, DB `0080VU` Verbund products). The RCT2 grid
+  is also read back into route, times, class and price, which is all there is
+  on SNCB, NS, CFL and Snälltåget tickets that carry only the layout
 - **UIC 918.9 / FCB** - `U_FLEX` records (FCB versions 1.3, 2 and 3), decoded
   with a from-scratch unaligned-PER (ASN.1 UPER) decoder
 - **DOSIPAS** - the `U1`/`U2` dynamic barcode header carrying FCB payloads

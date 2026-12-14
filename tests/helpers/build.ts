@@ -158,22 +158,28 @@ export function uicHead({
 	);
 }
 
-/** U_TLAY body: RCT2 layout with fixed width field descriptors. */
-export function uicLayout(fields: { line: number; column: number; text: string }[]): string {
+/**
+ * U_TLAY body: RCT2 layout with fixed width field descriptors. A field is one
+ * line as wide as its text unless it says otherwise.
+ */
+export function uicLayout(
+	fields: { line: number; column: number; text: string; width?: number; height?: number }[],
+	standard = 'RCT2'
+): string {
 	const p = (n: number) => String(n).padStart(2, '0');
 	const body = fields
 		.map(
 			(f) =>
 				p(f.line) +
 				p(f.column) +
-				p(1) +
-				p(f.text.length) +
+				p(f.height ?? 1) +
+				p(f.width ?? f.text.length) +
 				'0' +
 				String(f.text.length).padStart(4, '0') +
 				f.text
 		)
 		.join('');
-	return 'RCT2' + String(fields.length).padStart(4, '0') + body;
+	return standard + String(fields.length).padStart(4, '0') + body;
 }
 
 // --------------------------------------------------------------- bits -----

@@ -3,8 +3,49 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { LayoutData, LayoutField } from '../../tickets/records/utlay.ts';
+	import type { Rct2Moment } from '../../tickets/records/rct2.ts';
+	import { describeMonthDay } from '../../tickets/dates.ts';
+	import { fmtDate } from '../../tickets/format.ts';
+	import { loadIssuerNames, ricsName } from '../../tickets/uic/rics.ts';
+	import { table } from '../table.svelte.ts';
+	import RouteLine from '../RouteLine.svelte';
 
 	let { data }: { data: LayoutData } = $props();
+
+	const summary = $derived(data.rct2);
+	const issuerNames = table(loadIssuerNames, () => !!summary?.carrierRics);
+
+	/** A printed date and time; a date with no year on the ticket is given without one. */
+	function moment(m: Rct2Moment | null): string | null {
+		if (!m) return null;
+		const day = m.date ? fmtDate(m.date) : m.monthDay ? describeMonthDay(m.monthDay) : null;
+		return [day, m.time].filter(Boolean).join(' ') || null;
+	}
+
+	const validity = $derived.by(() => {
+		if (!summary?.validFrom || !summary.validUntil) return null;
+		const [from, until] = [fmtDate(summary.validFrom), fmtDate(summary.validUntil)];
+		return from === until ? from : `${from} to ${until}`;
+	});
+
+	const summaryRows = $derived<[string, string | null][]>(
+		summary
+			? [
+					['Title', summary.title],
+					['Traveller', summary.traveller],
+					[
+						'Carrier',
+						summary.carrierRics
+							? (ricsName(summary.carrierRics, issuerNames.value) ?? `RICS ${summary.carrierRics}`)
+							: null
+					],
+					['Class', summary.travelClass],
+					['Price', summary.price],
+					['Valid', validity]
+				]
+			: []
+	);
+	const visible = $derived(summaryRows.filter(([, v]) => v));
 
 	/**
 	 * Rightmost column a field actually prints into. Declared widths are often
@@ -23,6 +64,31 @@
 		Math.max(...data.fields.map((f) => f.line + Math.max(f.height, f.text.split('\n').length)), 18)
 	);
 </script>
+
+{#if summary && (visible.length || summary.trips.length || summary.details.length)}
+	<div class="summary">
+		{#each summary.trips as trip, i (i)}
+			<div class="trip">
+				{#if trip.from || trip.to}<RouteLine from={trip.from} to={trip.to} size="sm" />{/if}
+				<dl class="fields">
+					{#if moment(trip.departure)}<dt>Departs</dt><dd>{moment(trip.departure)}</dd>{/if}
+					{#if moment(trip.arrival)}<dt>Arrives</dt><dd>{moment(trip.arrival)}</dd>{/if}
+				</dl>
+			</div>
+		{/each}
+		<dl class="fields">
+			{#each visible as [label, value] (label)}
+				<dt>{label}</dt>
+				<dd>{value}</dd>
+			{/each}
+			{#if summary.details.length}
+				<dt>Details</dt>
+				<dd class="details">{summary.details.join('\n')}</dd>
+			{/if}
+		</dl>
+		<p class="note">Read from where RCT2 places each item on the printed ticket.</p>
+	</div>
+{/if}
 
 <div class="frame">
 	<div class="grid" style:--cols={columns} style:--rows={rows}>
@@ -44,6 +110,25 @@
 <p class="standard">Layout standard: <code>{data.standard}</code></p>
 
 <style>
+	.summary {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		margin-bottom: 0.8rem;
+	}
+	.trip {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.details {
+		white-space: pre-line;
+	}
+	.note {
+		font-size: 0.78rem;
+		color: var(--ink-soft);
+		margin: 0;
+	}
 	.frame {
 		overflow-x: auto;
 		border: 1px solid var(--paper-edge);
