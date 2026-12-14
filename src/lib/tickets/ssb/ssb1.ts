@@ -6,11 +6,11 @@
  * SSB1: the 107-byte bit-packed barcode used by VR (Finland) among others.
  * Layout ported from zuegli's main/ssb1 (EUPL-1.2).
  *
- * Dates are stored as a day of the year with no year, so the year is resolved
- * to whichever candidate lands closest to the reference date.
+ * Dates are stored as a day of the year with no year, and nothing else in the
+ * record says which year, so they are kept as a month and day.
  */
 import { Bits } from '../bits.ts';
-import { dayOfYearOnOrAfter, resolveDayOfYear, timeOfDay } from '../dates.ts';
+import { timeOfDay, yearlessDay, type YearlessDay } from '../dates.ts';
 
 export interface Ssb1Ticket {
 	version: number;
@@ -19,9 +19,9 @@ export interface Ssb1Ticket {
 	numberOfTickets: number;
 	numAdults: number;
 	numChildren: number;
-	/** ISO dates, resolved from a day-of-year (see resolveDayOfYear) */
-	validFrom: string | null;
-	validUntil: string | null;
+	/** Days of the year, with no year to place them in. */
+	validFrom: YearlessDay | null;
+	validUntil: YearlessDay | null;
 	frequentTravelerId: number | null;
 	corporateTravelerId: number | null;
 	departureStation: string;
@@ -45,7 +45,7 @@ export function isSsb1(data: Uint8Array): boolean {
 	return version === 1 || version === 2;
 }
 
-export function parseSsb1(data: Uint8Array, now: Date = new Date()): Ssb1Ticket {
+export function parseSsb1(data: Uint8Array): Ssb1Ticket {
 	if (!isSsb1(data)) throw new Error('not an SSB1 barcode');
 	const d = new Bits(data);
 
@@ -54,13 +54,6 @@ export function parseSsb1(data: Uint8Array, now: Date = new Date()): Ssb1Ticket 
 
 	const slot = d.int(167, 173);
 	const individual = d.bool(57);
-	// Neither day carries a year. The start is placed nearest today, and the
-	// end on or after the start, so the two cannot come out reversed.
-	const validFrom = resolveDayOfYear(d.int(39, 48), now);
-	const untilDay = d.int(48, 57);
-	const validUntil = validFrom
-		? dayOfYearOnOrAfter(untilDay, validFrom)
-		: resolveDayOfYear(untilDay, now);
 
 	return {
 		version: d.int(0, 4),
@@ -69,8 +62,8 @@ export function parseSsb1(data: Uint8Array, now: Date = new Date()): Ssb1Ticket 
 		numberOfTickets: d.int(19, 25),
 		numAdults: d.int(25, 32),
 		numChildren: d.int(32, 39),
-		validFrom,
-		validUntil,
+		validFrom: yearlessDay(d.int(39, 48)),
+		validUntil: yearlessDay(d.int(48, 57)),
 		frequentTravelerId: individual ? d.int(58, 105) : null,
 		corporateTravelerId: individual ? null : d.int(58, 105),
 		departureStation: stationOrName(105, 106, 126, 136),

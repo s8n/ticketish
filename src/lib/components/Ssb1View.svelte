@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { Ssb1Ticket } from '../tickets/ssb/ssb1.ts';
-	import { fmtDate } from '../tickets/format.ts';
+	import { describeYearlessDay } from '../tickets/dates.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 
 	let { ticket }: { ticket: Ssb1Ticket } = $props();
@@ -19,17 +19,16 @@
 			.join(', ')
 	);
 
+	// the record carries a day of the year and no year, so none is shown
+	const from = $derived(describeYearlessDay(ticket.validFrom));
+	const until = $derived(describeYearlessDay(ticket.validUntil));
+
 	const rows = $derived<Row[]>([
 		[
 			'Departure',
-			ticket.validFrom
-				? `${fmtDate(ticket.validFrom)}${ticket.departureTime ? ` ${ticket.departureTime}` : ''}`
-				: ticket.departureTime
+			from ? `${from}${ticket.departureTime ? ` ${ticket.departureTime}` : ''}` : ticket.departureTime
 		],
-		[
-			'Valid until',
-			ticket.validUntil && ticket.validUntil !== ticket.validFrom ? fmtDate(ticket.validUntil) : null
-		],
+		['Valid until', until && until !== from ? until : null],
 		['Train', ticket.trainNumber ? String(ticket.trainNumber) : null],
 		[
 			'Place',

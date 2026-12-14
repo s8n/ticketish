@@ -13,6 +13,7 @@ import { parseTcdd } from '../src/lib/tickets/tcdd/tcdd.ts';
 import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts';
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
 import { parseSsb1 } from '../src/lib/tickets/ssb/ssb1.ts';
+import { describeYearlessDay } from '../src/lib/tickets/dates.ts';
 import {
 	describeTravelDay,
 	parseTrenitalia
@@ -126,10 +127,8 @@ describe('TCDD tickets', () => {
 });
 
 describe('VR tickets (SSB1)', () => {
-	const REFERENCE = new Date('2026-05-01T00:00:00Z');
-
 	it('reads the journey', () => {
-		const t = parseSsb1(ssb1(), REFERENCE);
+		const t = parseSsb1(ssb1());
 		expect(t.version).toBe(2);
 		expect(t.issuerRics).toBe(10);
 		expect(t.departureStation).toBe('AAA');
@@ -143,22 +142,13 @@ describe('VR tickets (SSB1)', () => {
 		expect(t.specimen).toBe(false);
 	});
 
-	it('resolves a day of the year that carries no year at all', () => {
-		// day 106 of 2026 is 16 April; the year comes from the reference date
-		const t = parseSsb1(ssb1({ validFromDay: 106, validUntilDay: 107 }), REFERENCE);
-		expect(t.validFrom).toBe('2026-04-16');
-		expect(t.validUntil).toBe('2026-04-17');
-	});
-
-	it('ends the validity on or after its start, across New Year', () => {
-		// 26 December to 5 January, read in July: the start is nearest in the
-		// coming December, and the end has to follow it
-		const t = parseSsb1(
-			ssb1({ validFromDay: 360, validUntilDay: 5 }),
-			new Date('2026-07-01T00:00:00Z')
-		);
-		expect(t.validFrom).toBe('2026-12-26');
-		expect(t.validUntil).toBe('2027-01-05');
+	it('keeps a day of the year that carries no year without one', () => {
+		// day 106 is 16 April, or 15 April in a leap year, and nothing on the
+		// ticket says which year it is
+		const t = parseSsb1(ssb1({ validFromDay: 106, validUntilDay: 107 }));
+		expect(describeYearlessDay(t.validFrom)).toBe('April 16th (April 15th on leap years)');
+		expect(describeYearlessDay(t.validUntil)).toBe('April 17th (April 16th on leap years)');
+		expect(parseSsb1(ssb1({ validFromDay: 0 })).validFrom).toBeNull();
 	});
 
 	it('is reached through the format dispatcher', () => {

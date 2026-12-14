@@ -5,7 +5,7 @@
 import type { Ssb1Ticket } from '../../tickets/ssb/ssb1.ts';
 import { uicStationName } from '../../tickets/stations.ts';
 import { ricsName } from '../../tickets/uic/rics.ts';
-import { timeOfDay } from '../../tickets/dates.ts';
+import { describeYearlessDay, timeOfDay } from '../../tickets/dates.ts';
 import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 const CLASSES: Record<string, string> = { '1': '1st class', '2': '2nd class' };
@@ -16,9 +16,12 @@ const CLASSES: Record<string, string> = { '1': '1st class', '2': '2nd class' };
  * The departure time is a half hour slot rather than the train's time, so the
  * pass departs on the date and the slot goes on the back as the window it is:
  * a pass saying 10:30 for a train that leaves at 10:42 would be wrong in a
- * way the ticket is not. The days carry no year, and `parseSsb1` places the
- * start nearest today and the end on or after it. A station is a UIC code or
- * a name as written; a code is named from the UIC table where it can be.
+ * way the ticket is not. The days carry no year, so the pass carries no date
+ * at all: the days go on the back in words, and there is no departure or
+ * validity for a relevant date or an expiry to be built from, since a guessed
+ * year puts a ticket from last spring on the lock screen next spring. A
+ * station is a UIC code or a name as written; a code is named from the UIC
+ * table where it can be.
  */
 export function ssb1Trip(ticket: Ssb1Ticket, tables: Tables): TripSummary | null {
 	const station = (value: string) => {
@@ -27,6 +30,10 @@ export function ssb1Trip(ticket: Ssb1Ticket, tables: Tables): TripSummary | null
 	};
 
 	const details: TripField[] = [];
+	const from = describeYearlessDay(ticket.validFrom);
+	const until = describeYearlessDay(ticket.validUntil);
+	if (from) details.push({ label: ticket.trainNumber ? 'Travel day' : 'Valid from', value: from });
+	if (until && until !== from) details.push({ label: 'Valid until', value: until });
 	if (ticket.departureTime) {
 		const [h, m] = ticket.departureTime.split(':').map(Number);
 		const end = timeOfDay(h * 60 + m + 29);
@@ -45,20 +52,16 @@ export function ssb1Trip(ticket: Ssb1Ticket, tables: Tables): TripSummary | null
 		details.push({ label: 'Specimen', value: 'sample ticket, not valid for travel' });
 	}
 
-	const from = station(ticket.departureStation);
-	const to = station(ticket.arrivalStation);
-	if (!from && !to && !ticket.validFrom) return null;
+	const origin = station(ticket.departureStation);
+	const destination = station(ticket.arrivalStation);
+	if (!origin && !destination && !from) return null;
 
 	return {
-		shape: from && to ? 'journey' : 'period',
+		shape: origin && destination ? 'journey' : 'period',
 		issuer: ricsName(ticket.issuerRics, tables.issuerNames) ?? `RICS ${ticket.issuerRics}`,
 		operator: ricsOperator(ticket.issuerRics),
-		from,
-		to,
-		departure: ticket.trainNumber ? (ticket.validFrom ?? undefined) : undefined,
-		validFrom: ticket.trainNumber ? undefined : (ticket.validFrom ?? undefined),
-		validUntil:
-			ticket.validUntil && ticket.validUntil !== ticket.validFrom ? ticket.validUntil : undefined,
+		from: origin,
+		to: destination,
 		train: ticket.trainNumber ? String(ticket.trainNumber) : undefined,
 		coach: ticket.coachNumber ? String(ticket.coachNumber) : undefined,
 		seat: ticket.seat || undefined,
