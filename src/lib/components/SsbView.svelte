@@ -228,10 +228,18 @@
 		{/if}
 	{:else}
 		<p class="note">{envelope.unsupported ?? 'This SSB ticket type is not decoded yet.'}</p>
-		<details class="readout">
-			<summary>Raw body ({envelope.bodyHex.length / 2} bytes)</summary>
-			<code class="hex-block">{envelope.bodyHex}</code>
-		</details>
+		{#if envelope.unidentified}
+			<p class="note">
+				Version 15 is the one B.12 reserves for domestic use: the header is the standard one, the
+				body is ZSSK's own, and only the header is read.
+			</p>
+			<UnidentifiedFields fields={envelope.unidentified} />
+		{:else}
+			<details class="readout">
+				<summary>Raw body ({envelope.bodyHex.length / 2} bytes)</summary>
+				<code class="hex-block">{envelope.bodyHex}</code>
+			</details>
+		{/if}
 	{/if}
 
 	<dl class="fields divider">

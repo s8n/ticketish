@@ -72,7 +72,10 @@ so many fields wrong.
   carries, which is what an inspector's reader checks the age of
 - **SSB and SSB1** - older bit-packed UIC barcodes: reservations, travel and
   group tickets, passes, NS/DB Keycards and ČD's OneTicket (type 24, the Czech
-  integrated tariff), plus the 107-byte SSB1 variant used by VR (Finland)
+  integrated tariff), plus the 107-byte SSB1 variant used by VR (Finland).
+  ZSSK (Slovakia) writes the SSB header with the version reserved for
+  domestic use over a body of its own: the header is read and the body is
+  listed as unidentified
 - **Renfe** - Spanish tickets, in their own fixed-width ASCII format rather
   than a UIC one
 - **ELB (Element List Barcode)** - the fixed-width record of ERA TAP TSI

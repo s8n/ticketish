@@ -175,7 +175,7 @@
 				</li>
 				<li>
 					<span class="format">Partly supported</span>
-					NSB (🇳🇴) and EAV (🇮🇹)
+					NSB (🇳🇴), EAV (🇮🇹) and ZSSK (🇸🇰)
 				</li>
 				<li>
 					<span class="format">Bonus</span>

@@ -502,3 +502,39 @@ describe('information message and sub-types', () => {
 		expect(dated.data.validityStart).toBe('2024-04-10');
 	});
 });
+
+describe('ZSSK domestic record (SSB version 15)', () => {
+	const ZSSK_RICS = 1156;
+
+	/** Version 15 header, then a body and seal slot of invented bits. */
+	function zssk(issuerRics = ZSSK_RICS): Uint8Array {
+		const w = new BitWriter();
+		w.int(15, 4).int(issuerRics, 14).int(14, 4).int(18, 5);
+		w.int(1, 5).int(100, 9); // something in the body to show
+		return w.padTo(58 * 8).bytes(114);
+	}
+
+	it('reads the header and lists the body, through the dispatcher', () => {
+		const c = parsePayload(zssk());
+		expect(c.kind).toBe('ssb');
+		if (c.kind !== 'ssb') return;
+		const e = c.envelope;
+		expect([e.version, e.issuerRics, e.keyId, e.ticketType]).toEqual([15, ZSSK_RICS, 14, 18]);
+		expect(e.data).toBeNull();
+		expect(e.unsupported).toMatch(/ZSSK/);
+		expect(e.unidentified!.find((f) => f.start === 5)!.value).toBe(100);
+	});
+
+	it('lists every body bit exactly once', () => {
+		const e = parseSsb(zssk(), REFERENCE);
+		const seen = new Array(58 * 8 - 27).fill(0);
+		for (const f of e.unidentified!) for (let i = f.start; i < f.end; i++) seen[i]++;
+		expect(seen.every((n) => n === 1)).toBe(true);
+	});
+
+	it('takes version 15 from ZSSK only', () => {
+		expect(isSsb(zssk())).toBe(true);
+		expect(isSsb(zssk(1154))).toBe(false);
+		expect(parsePayload(zssk(1154)).kind).not.toBe('ssb');
+	});
+});

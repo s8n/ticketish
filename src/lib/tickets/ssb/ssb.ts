@@ -24,6 +24,11 @@ export interface SsbEnvelope {
 	data: SsbRecord | null;
 	/** Set when the ticket type has no dedicated parser yet. */
 	unsupported?: string;
+	/**
+	 * The body of a record whose layout is not known, listed in ranges with
+	 * what the tickets seen had there. Only ZSSK's domestic record has one.
+	 */
+	unidentified?: UnidentifiedField[];
 	bodyHex: string;
 }
 
@@ -564,10 +569,41 @@ function parseCdOneTicket(d: Bits, now: Date): SsbCdOneTicket {
 	};
 }
 
+/**
+ * ZSSK (Slovakia), which writes the SSB header with version 15, the value
+ * Appendix B reserves for domestic use, over a body of its own. The seal slot
+ * holds a 40 byte r and s and then zeroes.
+ */
+const ZSSK_RICS = 1156;
+const DOMESTIC_VERSION = 15;
+
+/**
+ * ZSSK's domestic body, counted from the end of the header like the other
+ * records here. Nothing in it is read: the hints say what lines up with the
+ * printed face of the one ticket seen, which is not enough to place a field.
+ */
+export const ZSSK_UNIDENTIFIED: readonly Range[] = [
+	[0, 5, 'Not identified.'],
+	[5, 14, "Possibly the issuing day, as a day of the year: on the ticket seen it gives the face's issuing date."],
+	[14, 262, 'Not identified. Mostly zero on the ticket seen.'],
+	[262, 270, "Possibly the fare in cents: on the ticket seen it gives the face's total."],
+	[270, 326, 'Not identified. Zero on the ticket seen.'],
+	[
+		326,
+		376,
+		'Ends with the long ticket number the face prints, as a binary number; where it starts is not established.'
+	],
+	[376, 398, 'Not identified. Zero on the ticket seen.'],
+	[398, 416, 'Ends with the six digit number the face prints beside the fare.'],
+	[416, 437, 'Not identified.']
+];
+
 export function isSsb(data: Uint8Array): boolean {
 	if (data.length < 114) return false;
 	const version = (data[0] >> 4) & 0x0f;
-	if (version !== 2 && version !== 3) return false;
+	const issuer = ((data[0] & 0x0f) << 10) | (data[1] << 2) | (data[2] >> 6);
+	const domestic = version === DOMESTIC_VERSION && issuer === ZSSK_RICS;
+	if (version !== 2 && version !== 3 && !domestic) return false;
 	// SSB is bit-packed binary with a raw signature; an all-printable payload
 	// is some issuer's own ASCII format (e.g. Renfe) that happens to start
 	// with a byte whose top nibble looks like a version.
@@ -594,6 +630,15 @@ export function parseSsb(data: Uint8Array, now: Date = new Date()): SsbEnvelope 
 		data: null,
 		bodyHex: hex(body.bytes)
 	};
+
+	if (version === DOMESTIC_VERSION) {
+		// isSsb lets this version through for ZSSK alone, and its body is not
+		// one of B.12's, so none of the layouts below apply
+		envelope.ticketTypeName = 'ZSSK domestic ticket';
+		envelope.unsupported = 'ZSSK domestic record, whose layout is not published';
+		envelope.unidentified = unidentifiedBits(body, ZSSK_UNIDENTIFIED);
+		return envelope;
+	}
 
 	// NS (RICS 1184) and DB (1080) use ticket type 21 for Keycards.
 	if (ticketType === 21 && (issuerRics === 1184 || issuerRics === 1080)) {
