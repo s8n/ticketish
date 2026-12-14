@@ -58,6 +58,33 @@ export interface SsbNonReservationTicket extends SsbCommon {
 	validityEnd: string;
 	departureStation: SsbStation;
 	arrivalStation: SsbStation;
+	/** SNCF's binary fields, in place of the open text. */
+	sncf: SsbSncfData | null;
+}
+
+/**
+ * What SNCF (1187) writes where the record has its open text: binary fields
+ * rather than characters, laid out as zuegli reads them and checked against a
+ * printed ticket face.
+ */
+export interface SsbSncfData {
+	/** The Calypso network, whose first three digits are the country. */
+	networkId: number;
+	/** 2 is SNCF. */
+	contractProvider: number;
+	tariffCode: string;
+	/** Zero where there is none. */
+	via: number;
+	/** Zone numbers, from 1. */
+	zones: number[];
+	/** In euro cents. */
+	price: number;
+	paymentMethod: number;
+	/** Two characters; see SNCF_RETAIL_CHANNELS. */
+	retailChannel: string;
+	distanceKm: number;
+	terminalId: string;
+	routeConstraint: boolean;
 }
 
 export interface SsbReservationTicket extends SsbCommon {
@@ -281,17 +308,51 @@ function issuingDateOf(d: Bits, now: Date): Date {
 	return dayOfYearUtc(resolveYear(d.int(105, 109), now), d.int(109, 118));
 }
 
+/** SNCF's retail channel codes, as zuegli names them. */
+export const SNCF_RETAIL_CHANNELS: Record<string, string> = {
+	'00': 'Other',
+	'01': 'Distributeur de Billets Régionaux',
+	'02': 'buraliste Novater',
+	'03': 'BLS+',
+	'04': 'PVM',
+	'05': 'TAPAS'
+};
+
+/** SNCF's binary fields in the open text area, bits 212 to 434. */
+function parseSncf(d: Bits): SsbSncfData {
+	const zones: number[] = [];
+	// a 64 bit map whose lowest bit is zone 1
+	for (let zone = 1; zone <= 64; zone++) if (d.bit(360 - zone)) zones.push(zone);
+	return {
+		networkId: d.int(212, 236),
+		contractProvider: d.int(236, 244),
+		tariffCode: d.str(244, 268),
+		via: d.int(268, 296),
+		zones,
+		price: d.int(360, 376),
+		paymentMethod: d.int(376, 387),
+		retailChannel: d.str(387, 399),
+		distanceKm: d.int(399, 415),
+		terminalId: d.str(415, 433),
+		routeConstraint: d.bool(433)
+	};
+}
+
+const SNCF_RICS = 1187;
+
 function parseNonReservation(d: Bits, issuerRics: number, now: Date): SsbNonReservationTicket {
 	const issuing = issuingDateOf(d, now);
 	const st = stations(d, issuerRics, 137, 138);
+	const sncf = issuerRics === SNCF_RICS ? parseSncf(d) : null;
 	return {
 		kind: 'non-reservation',
-		...common(d, issuing, d.str(212, 434), d.int(198, 212)),
+		...common(d, issuing, sncf ? '' : d.str(212, 434), d.int(198, 212)),
 		returnIncluded: d.bool(118),
 		validityStart: isoDate(plusDays(issuing, d.int(119, 128))),
 		validityEnd: isoDate(plusDays(issuing, d.int(128, 137))),
 		departureStation: st.from,
-		arrivalStation: st.to
+		arrivalStation: st.to,
+		sncf
 	};
 }
 

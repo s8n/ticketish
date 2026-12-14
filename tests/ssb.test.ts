@@ -117,7 +117,8 @@ function nonReservation({
 	from = 0,
 	to = 0,
 	informationMessage = 0,
-	extra = ''
+	extra = '',
+	open = null as ((w: BitWriter) => void) | null
 } = {}) {
 	return (w: BitWriter) => {
 		w.int(adults, 7);
@@ -134,11 +135,37 @@ function nonReservation({
 		w.int(from, 30); // bits 138..168
 		w.int(to, 30); // bits 168..198
 		w.int(informationMessage, 14); // bits 198..212
-		w.str6(extra, 37); // bits 212..434
+		// bits 212..434, open text unless the test writes its own
+		if (open) open(w);
+		else w.str6(extra, 37);
+	};
+}
+
+/** SNCF's binary fields, where the record has its open text. */
+function sncfOpen({
+	network = 250001,
+	provider = 2,
+	tariff = 'AB12',
+	via = 0,
+	zones = [] as number[],
+	price = 1234,
+	payment = 0,
+	channel = '01',
+	km = 42,
+	terminal = '7',
+	constrained = true
+} = {}) {
+	return (w: BitWriter) => {
+		w.int(network, 24).int(provider, 8).str6(tariff, 4).int(via, 28);
+		// a 64 bit map, zone 1 in the lowest bit
+		for (let zone = 64; zone >= 1; zone--) w.bool(zones.includes(zone));
+		w.int(price, 16).int(payment, 11).str6(channel, 2).int(km, 16);
+		w.str6(terminal.padStart(3, ' '), 3).bool(constrained);
 	};
 }
 
 const CD_RICS = 1154;
+const SNCF_RICS = 1187;
 /** Arriva vlaky, which issues the same OneTicket record as ČD does. */
 const ARRIVA_RICS = 3189;
 
@@ -352,5 +379,38 @@ describe('station codes', () => {
 		if (e.data?.kind !== 'non-reservation') return;
 		expect(e.data.departureStation).toEqual({ value: String(a), type: 'uic' });
 		expect(e.data.arrivalStation).toEqual({ value: String(b), type: 'uic' });
+	});
+});
+
+describe('SNCF non-reservation tickets', () => {
+	it('reads the binary fields where other issuers have text', () => {
+		const e = parseSsb(
+			ssb(SNCF_RICS, 2, nonReservation({ open: sncfOpen({ zones: [1, 3, 64] }) })),
+			REFERENCE
+		);
+		const r = e.data;
+		expect(r?.kind).toBe('non-reservation');
+		if (r?.kind !== 'non-reservation') return;
+		expect(r.extraText).toBe('');
+		expect(r.sncf).toEqual({
+			networkId: 250001,
+			contractProvider: 2,
+			tariffCode: 'AB12',
+			via: 0,
+			zones: [1, 3, 64],
+			price: 1234,
+			paymentMethod: 0,
+			retailChannel: '01',
+			distanceKm: 42,
+			terminalId: '7',
+			routeConstraint: true
+		});
+	});
+
+	it('leaves other issuers to their open text', () => {
+		const e = parseSsb(ssb(82, 2, nonReservation({ extra: 'FREE TEXT' })), REFERENCE);
+		if (e.data?.kind !== 'non-reservation') return;
+		expect(e.data.sncf).toBeNull();
+		expect(e.data.extraText).toBe('FREE TEXT');
 	});
 });

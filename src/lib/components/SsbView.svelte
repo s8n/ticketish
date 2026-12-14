@@ -2,8 +2,13 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import type { SsbEnvelope, SsbOneTicketFlags, SsbStation } from '../tickets/ssb/ssb.ts';
-	import { fmtDate } from '../tickets/format.ts';
+	import {
+		SNCF_RETAIL_CHANNELS,
+		type SsbEnvelope,
+		type SsbOneTicketFlags,
+		type SsbStation
+	} from '../tickets/ssb/ssb.ts';
+	import { fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
 	import { uicCountryName } from '../tickets/countries.ts';
 	import { loadUicStations, uicStationName } from '../tickets/stations.ts';
@@ -23,14 +28,18 @@
 
 	const r = $derived(envelope.data);
 	const travelClass = $derived(
-		r && 'travelClass' in r
-			? r.travelClass === 1
-				? '1st class'
-				: r.travelClass === 2
-					? '2nd class'
-					: null
-			: null
+		r && 'travelClass' in r ? classLabel(r.travelClass, envelope.issuerRics) : null
 	);
+
+	/**
+	 * 1 and 2 are first and second class. SNCF writes second class as 5, as
+	 * zuegli reads it; any other code shows as it stands.
+	 */
+	function classLabel(code: number, issuer: number): string | null {
+		if (code === 1) return '1st class';
+		if (code === 2 || (code === 5 && issuer === 1187)) return '2nd class';
+		return code ? `class code ${code}` : null;
+	}
 
 	function stationLabel(s: SsbStation): string {
 		if (s.type === 'uic') return uicStationName(stations.value, s.value) ?? `UIC ${s.value}`;
@@ -123,6 +132,32 @@
 						<dt>Countries</dt>
 						<dd>{r.countries.map((c) => uicCountryName(c)).join(', ')}</dd>
 					{/if}
+				{/if}
+				{#if r.kind === 'non-reservation' && r.sncf}
+					{@const f = r.sncf}
+					<dt>Tariff</dt>
+					<dd><code>{f.tariffCode}</code></dd>
+					<dt>Price</dt>
+					<dd>{fmtPrice(f.price)}</dd>
+					<dt>Distance</dt>
+					<dd>{f.distanceKm} km</dd>
+					{#if f.via}<dt>Via</dt>
+						<dd><code>{f.via}</code></dd>{/if}
+					{#if f.zones.length}<dt>Zones</dt>
+						<dd>{f.zones.join(', ')}</dd>{/if}
+					<dt>Route</dt>
+					<dd>{f.routeConstraint ? 'Constrained' : 'Not constrained'}</dd>
+					<dt>Contract provider</dt>
+					<dd>{f.contractProvider === 2 ? 'SNCF' : f.contractProvider}</dd>
+					<dt>Network</dt>
+					<dd><code>{f.networkId}</code></dd>
+					<dt>Sold through</dt>
+					<dd>
+						{SNCF_RETAIL_CHANNELS[f.retailChannel] ?? f.retailChannel}
+						{#if f.terminalId}<span class="soft">· terminal {f.terminalId}</span>{/if}
+					</dd>
+					<dt>Payment method</dt>
+					<dd><code>{f.paymentMethod}</code></dd>
 				{/if}
 				{#if r.kind === 'group'}
 					{#if r.groupLeader}<dt>Group leader</dt>
