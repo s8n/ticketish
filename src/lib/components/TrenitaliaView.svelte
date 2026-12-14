@@ -30,15 +30,21 @@
 	const rows = $derived<Row[]>([
 		['Departure', fmtDateOrNull(ticket.departureDate)],
 		[
-			'Departs between',
-			ticket.departureWindow ? `${ticket.departureWindow.from} and ${ticket.departureWindow.to}` : null
+			ticket.unreserved ? 'Issued between' : 'Departs between',
+			ticket.timeWindow ? `${ticket.timeWindow.from} and ${ticket.timeWindow.to}` : null
 		],
-		['Place', place || 'No reservation'],
+		['Place', place || (ticket.unreserved ? 'No reservation' : null)],
 		['PNR', ticket.pnr || null],
 		['CP', ticket.cp || null],
 		['Entitlement number', String(ticket.entitlementNumber)],
 		['CartaFRECCIA', ticket.cartaFreccia === null ? null : String(ticket.cartaFreccia)],
-		['Service code', service]
+		['Service code', service],
+		[
+			'Sold at',
+			ticket.salesPoint
+				? `office ${ticket.salesPoint.office}, terminal ${ticket.salesPoint.terminal}`
+				: null
+		]
 	]);
 </script>
 

@@ -38,14 +38,22 @@ interface StationEntry {
 }
 
 /**
- * Both of these are main stations that the source leaves without a UIC code,
+ * The German two are main stations that the source leaves without a UIC code,
  * even though it has their smaller neighbours (8019013 Koblenz-Lützel,
  * 8029307 Reutlingen-Sondelfingen). DB's published Muster tickets print the
  * name against the code, which settles it.
+ *
+ * The Italian two are the codes Trenitalia's barcodes carry for stations the
+ * source files under other numbers (8300035 for Porta Susa, 8308401 for a
+ * Fiumicino that is not the airport). Trenitalia counter tickets print the
+ * name beside a barcode holding the code, on journeys whose other station
+ * the source already names correctly.
  */
 const UIC_OVERRIDES: Record<string, StationEntry> = {
 	'8019023': { name: 'Koblenz Hbf', source: 'DB Muster ticket (Normalpreis)' },
-	'8029309': { name: 'Reutlingen Hbf', source: 'DB Muster ticket (FV-Supersparpreis)' }
+	'8029309': { name: 'Reutlingen Hbf', source: 'DB Muster ticket (FV-Supersparpreis)' },
+	'8300222': { name: 'Torino Porta Susa', source: 'Trenitalia counter ticket' },
+	'8308412': { name: 'Fiumicino Aeroporto', source: 'Trenitalia counter ticket' }
 };
 
 /**

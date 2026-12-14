@@ -6,47 +6,50 @@
  *
  * A 67-byte bit-packed payload that opens with an SSB-style header (version,
  * RICS 83, key id, ticket type 16) but whose body follows no published
- * specification. The offsets below were established by diffing four real
- * barcodes against their printed tickets, covering both reserved and
- * unreserved fares, so every field is confirmed by tickets that disagree on
- * its value.
+ * specification. The offsets below were established by diffing real
+ * barcodes against their printed tickets, covering high-speed, regional and
+ * open regional fares bought at counters and in the app, so every field is
+ * confirmed by tickets that disagree on its value.
  *
  * Note the seat: the number is a 6-bit integer and the coach letter a 6-bit
  * character from the same alphabet, so seat 21D stores 21 rather than the
- * digits "2" and "1".
+ * digits "2" and "1". Coach and seat are only a place where the service code
+ * is one that has seats: on the others the same bits hold values that do not
+ * name one, the same value wherever the code is the same, so the parser reads
+ * no place there.
  *
  * The origin and destination are UIC location codes, 24 bits each, with
- * seven bits between them that are not identified. They were read against a
- * printed ticket, whose stations they name. Its codes both had a zero top
- * bit, so whether the fields start there or one bit later is settled by
- * width rather than by data: 23 bits stops short of 8388608, and the codes
- * for the Netherlands, Belgium, Luxembourg, France and Switzerland are all
- * above it, which a carrier that sells through to Paris and Zürich needs.
+ * seven bits between them that are not identified. Every code seen so far
+ * had a zero top bit, so whether the fields start there or one bit later is
+ * settled by width rather than by data: 23 bits stops short of 8388608, and
+ * the codes for the Netherlands, Belgium, Luxembourg, France and Switzerland
+ * are all above it, which a carrier that sells through to Paris and Zürich
+ * needs.
  *
  * The code printed as CP is six 6-bit alphanumerics, the alphabet the PNR
- * uses, at bits 367 to 403. That position and width come from one ticket:
- * the six characters printed are the six found there, and the bits before
- * them are not identified, so a longer code on another ticket may start
- * earlier.
- *
- * Bit 250, just after the coach, is set on regional tickets that carry a
- * reservation but no seat. The coach and seat bits around it are filled on
- * those too and do not name a place, so the parser reads no place there.
+ * uses, at bits 367 to 403. Bit 408 is set exactly where a ticket has no PNR
+ * and no CP, which is what the parser calls unreserved.
  *
  * The CartaFRECCIA loyalty number sits in the 32 bits before bit 109,
  * filled on the ticket of the passenger whose card the booking was made with
  * and zero on everyone else's. Bit 109 itself is set on every ticket seen.
  *
- * The six bits at 240 are filled on every reserved ticket and look like a
- * service code: 25 on every Frecciarossa ticket, first class and standard
- * alike, 34 on a reserved regional and 0 on an unreserved one. Those two
- * names are a reading of three values and are labelled as unconfirmed.
+ * The six bits at 240 look like a service code: 25 on every Frecciarossa
+ * ticket, first class and standard alike, 34 on reserved regional and
+ * Leonardo Express tickets, and 0 wherever there is no reservation. The names
+ * for those are a reading of the tickets seen and are labelled as
+ * unconfirmed.
  *
- * The departure time is only a half hour slot, in the six bits between the
- * destination and the train number: 1 is 00:00 to 00:29, 2 is 00:30 to
- * 00:59, and so on, with 0 left for none. The minute the ticket prints is
- * not stored anywhere, so the slot is all there is to show. Confirmed on
- * tickets across seven different slots, morning to evening.
+ * The time is only a half hour slot, in the six bits between the destination
+ * and the train number: 1 is 00:00 to 00:29, 2 is 00:30 to 00:59, and so on,
+ * with 0 left for none. On reserved tickets it is the departure. On
+ * unreserved ones it is the time of issue: an open regional ticket, which
+ * has no departure to give, carries the slot it was sold in. The minute
+ * printed is not stored anywhere, so the slot is all there is to show.
+ *
+ * Tickets sold at a counter or machine carry the sales point printed beneath
+ * the price: a 16-bit office code at bit 501 and a 10-bit terminal number
+ * after it, both zero on tickets from the app.
  */
 import { Bits } from '../bits.ts';
 import { resolveDayOfYear } from '../dates.ts';
@@ -69,8 +72,13 @@ export interface TrenitaliaTicket {
 	/** Departure date (ISO). The payload holds only a day of the year. */
 	departureDate: string | null;
 	dayOfYear: number;
-	/** The half hour the train departs in, as HH:MM, or null where unset. */
-	departureWindow: { from: string; to: string } | null;
+	/**
+	 * A half hour as HH:MM, or null where unset: the departure on a reserved
+	 * ticket and the time of issue on an unreserved one.
+	 */
+	timeWindow: { from: string; to: string } | null;
+	/** No PNR and no CP: an open or unreserved fare. */
+	unreserved: boolean;
 	trainNumber: number;
 	/** UIC location code, or null where the field holds none. */
 	originStation: number | null;
@@ -86,6 +94,8 @@ export interface TrenitaliaTicket {
 	/** The code printed as CP, empty where the field is zero. */
 	cp: string;
 	entitlementNumber: number;
+	/** The office and terminal a counter ticket was sold at, or null for the app. */
+	salesPoint: { office: number; terminal: number } | null;
 	/** Every bit no field above reads, in ranges, with what is known of each. */
 	unidentified: UnidentifiedField[];
 }
@@ -107,46 +117,65 @@ export interface UnidentifiedField {
  * payload exactly once, which a test checks, so a bit cannot fall out of
  * both. The hints describe what the tickets read so far had there.
  */
-export const UNIDENTIFIED: readonly (readonly [start: number, end: number, hint: string])[] = [
+export const UNIDENTIFIED: readonly Range[] = [
 	[18, 22, 'Where SSB puts the signature key id. Zero on every ticket seen.'],
 	[27, 43, 'The same on every ticket seen.'],
 	[
 		52,
 		61,
-		'A day of the year: the travel day plus 3 on Frecciarossa tickets, the travel day itself on regional ones.'
+		'A day of the year: the travel day plus 3 on Frecciarossa tickets, the travel day itself on regional and Leonardo Express ones.'
 	],
 	[61, 77, 'Zero on every ticket seen.'],
 	[109, 110, 'Set on every ticket seen.'],
 	[110, 116, 'Zero on every ticket seen.'],
 	[140, 147, 'The same on every ticket seen.'],
 	[194, 240, 'Zero on every ticket seen.'],
+	[250, 251, 'Set where the service code is 34, clear elsewhere.'],
 	[263, 270, 'Zero on every ticket seen.'],
 	[306, 343, 'Zero on every ticket seen.'],
 	[343, 355, 'Filled where the ticket has a CP, with the same value on every one seen.'],
 	[355, 367, 'Zero on every ticket seen.'],
-	[403, 412, 'Bit 408 is set on an unreserved regional ticket and clear on the rest.'],
+	[403, 408, 'Zero on every ticket seen.'],
+	[409, 412, 'Zero on every ticket seen.'],
 	[412, 468, 'The same on every ticket seen.'],
-	[500, 527, 'Filled only on a ticket printed at a counter.'],
+	[500, 501, 'Zero on every ticket seen.'],
 	[
 		527,
 		536,
-		'A day of the year. Equal to the travel day on every ticket seen, all of which were bought on the day they were used, so it may be either.'
+		'A day of the year, equal to the travel day on every ticket seen. Not the day of purchase: a ticket bought days ahead carries its travel day here too.'
 	]
 ];
 
+/** Where coach and seat are not a place, their bits join the list. */
+const PLACE_BITS: readonly Range[] = [
+	[246, 250, 'The coach where the service code has seats. The same value wherever the code is the same.'],
+	[251, 263, 'The seat where the service code has seats. The same value wherever the code is the same.']
+];
+
+type Range = readonly [start: number, end: number, hint: string];
+
 function unidentified(d: Bits): UnidentifiedField[] {
-	return UNIDENTIFIED.map(([start, end, hint]) => {
-		let bits = '';
-		for (let i = start; i < end; i++) bits += d.bit(i);
-		return { start, end, bits, value: end - start <= 32 ? d.int(start, end) : null, hint };
-	});
+	const ranges = hasPlace(d) ? UNIDENTIFIED : [...UNIDENTIFIED, ...PLACE_BITS];
+	return [...ranges]
+		.sort((x, y) => x[0] - y[0])
+		.map(([start, end, hint]) => {
+			let bits = '';
+			for (let i = start; i < end; i++) bits += d.bit(i);
+			return { start, end, bits, value: end - start <= 32 ? d.int(start, end) : null, hint };
+		});
 }
 
-/** Set on regional reservations, where the coach and seat bits are not a place. */
-const noPlace = (d: Bits): boolean => d.int(250, 251) === 1;
+/**
+ * The service codes whose tickets name a seat. Every other code seen fills
+ * the coach and seat bits with something else, so a code not listed here
+ * shows no place rather than a wrong one.
+ */
+export const SEATED_SERVICES: ReadonlySet<number> = new Set([25]);
+
+const hasPlace = (d: Bits): boolean => SEATED_SERVICES.has(d.int(240, 246));
 
 function seatOf(d: Bits): string {
-	if (noPlace(d)) return '';
+	if (!hasPlace(d)) return '';
 	const number = d.int(251, 257);
 	if (!number) return '';
 	return `${number}${d.strAlpha(257, 263).trim().replace(/^0$/, '')}`;
@@ -165,7 +194,7 @@ const hhmm = (minutes: number): string =>
 	`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** Slot n covers the half hour starting (n - 1) * 30 minutes after midnight. */
-function departureWindow(d: Bits): { from: string; to: string } | null {
+function timeWindow(d: Bits): { from: string; to: string } | null {
 	const slot = d.int(171, 177);
 	if (slot < 1 || slot > 48) return null;
 	const start = (slot - 1) * 30;
@@ -173,8 +202,8 @@ function departureWindow(d: Bits): { from: string; to: string } | null {
 }
 
 /**
- * What the service codes seen so far were on. A guess from three values, so
- * the view says so rather than presenting it as the issuer's own name.
+ * What the service codes seen so far were on. A reading of the tickets seen,
+ * so the view says so rather than presenting it as the issuer's own name.
  */
 export const LIKELY_SERVICES: Record<number, string> = {
 	25: 'Frecciarossa',
@@ -200,17 +229,19 @@ export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): Treni
 		ticketType: d.int(22, 27),
 		departureDate: resolveDayOfYear(dayOfYear, now),
 		dayOfYear,
-		departureWindow: departureWindow(d),
+		timeWindow: timeWindow(d),
+		unreserved: d.bool(408),
 		trainNumber: d.int(177, 194),
 		originStation: station(d, 116),
 		destinationStation: station(d, 147),
 		cartaFreccia: d.int(77, 109) || null,
 		serviceCode: d.int(240, 246) || null,
-		coach: noPlace(d) ? 0 : d.int(246, 250),
+		coach: hasPlace(d) ? d.int(246, 250) : 0,
 		seat: seatOf(d),
 		pnr: pnr(d, 270),
 		cp: pnr(d, 367),
 		entitlementNumber: d.int(468, 500),
+		salesPoint: d.int(501, 527) ? { office: d.int(501, 517), terminal: d.int(517, 527) } : null,
 		unidentified: unidentified(d)
 	};
 }

@@ -13,7 +13,7 @@ import { parseTcdd } from '../src/lib/tickets/tcdd/tcdd.ts';
 import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts';
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
 import { parseSsb1 } from '../src/lib/tickets/ssb/ssb1.ts';
-import { parseTrenitalia, UNIDENTIFIED } from '../src/lib/tickets/trenitalia/trenitalia.ts';
+import { parseTrenitalia } from '../src/lib/tickets/trenitalia/trenitalia.ts';
 import { BitWriter, ascii } from './helpers/build.ts';
 
 describe('TCDD tickets', () => {
@@ -173,13 +173,16 @@ describe('Trenitalia tickets', () => {
 		slot = 29,
 		carta = 0,
 		service = 25,
-		noPlace = 0,
+		flag250 = 0,
 		coach = 8,
 		seatNumber = 4,
 		seatLetter = 'D',
 		pnr = 'ABCDEF',
 		cp = '314159',
-		entitlement = 1234567890
+		unreserved = 0,
+		entitlement = 1234567890,
+		office = 0,
+		terminal = 0
 	} = {}) {
 		const w = new BitWriter();
 		w.int(2, 4).int(83, 14).int(0, 4).int(16, 5); // version, RICS, key id, type 16
@@ -192,14 +195,16 @@ describe('Trenitalia tickets', () => {
 		w.padTo(177).int(train, 17); // bits 177..194
 		w.padTo(240).int(service, 6); // bits 240..246
 		w.int(coach, 4); // bits 246..250
-		w.int(noPlace, 1); // bit 250
+		w.int(flag250, 1); // bit 250
 		w.padTo(251).int(seatNumber, 6); // bits 251..257, one spare bit before it
 		w.strAlpha(seatLetter, 1); // bits 257..263
 		w.padTo(270).strAlpha(pnr, 6); // bits 270..306
 		w.padTo(367).strAlpha(cp, 6); // bits 367..403
+		w.padTo(408).int(unreserved, 1); // bit 408
 		w.padTo(468);
 		// the entitlement number is 32 bits, so write it in two halves
 		w.int(Math.floor(entitlement / 0x10000), 16).int(entitlement % 0x10000, 16);
+		w.int(0, 1).int(office, 16).int(terminal, 10); // bits 500..527
 		return w.padTo(67 * 8).bytes(67);
 	}
 
@@ -235,21 +240,21 @@ describe('Trenitalia tickets', () => {
 		expect(t.destinationStation).toBeNull();
 	});
 
-	it('reads the departure as a half hour slot', () => {
+	it('reads the time as a half hour slot', () => {
 		// slot 29 is the 29th half hour of the day
-		expect(parseTrenitalia(trenitalia(), REFERENCE).departureWindow).toEqual({
+		expect(parseTrenitalia(trenitalia(), REFERENCE).timeWindow).toEqual({
 			from: '14:00',
 			to: '14:29'
 		});
-		expect(parseTrenitalia(trenitalia({ slot: 1 }), REFERENCE).departureWindow).toEqual({
+		expect(parseTrenitalia(trenitalia({ slot: 1 }), REFERENCE).timeWindow).toEqual({
 			from: '00:00',
 			to: '00:29'
 		});
-		expect(parseTrenitalia(trenitalia({ slot: 48 }), REFERENCE).departureWindow).toEqual({
+		expect(parseTrenitalia(trenitalia({ slot: 48 }), REFERENCE).timeWindow).toEqual({
 			from: '23:30',
 			to: '23:59'
 		});
-		expect(parseTrenitalia(trenitalia({ slot: 0 }), REFERENCE).departureWindow).toBeNull();
+		expect(parseTrenitalia(trenitalia({ slot: 0 }), REFERENCE).timeWindow).toBeNull();
 	});
 
 	it('reads the CartaFRECCIA number where the booking carries one', () => {
@@ -264,27 +269,62 @@ describe('Trenitalia tickets', () => {
 		expect(parseTrenitalia(trenitalia({ service: 0 }), REFERENCE).serviceCode).toBeNull();
 	});
 
-	it('reads no place on a regional reservation', () => {
+	it('reads a place only where the service code has seats', () => {
+		for (const [service, flag250] of [
+			[34, 1],
+			[27, 0]
+		]) {
+			const t = parseTrenitalia(
+				trenitalia({ service, flag250, coach: 7, seatNumber: 40, seatLetter: '3' }),
+				REFERENCE
+			);
+			expect(t.coach).toBe(0);
+			expect(t.seat).toBe('');
+			expect(t.pnr).toBe('ABCDEF');
+		}
+	});
+
+	it('marks a ticket with no reservation as unreserved', () => {
+		expect(parseTrenitalia(trenitalia(), REFERENCE).unreserved).toBe(false);
 		const t = parseTrenitalia(
-			trenitalia({ service: 34, noPlace: 1, coach: 7, seatNumber: 40, seatLetter: '3' }),
+			trenitalia({ service: 0, pnr: '000000', cp: '000000', unreserved: 1 }),
 			REFERENCE
 		);
-		expect(t.coach).toBe(0);
-		expect(t.seat).toBe('');
-		expect(t.pnr).toBe('ABCDEF');
+		expect(t.unreserved).toBe(true);
+		expect(t.pnr).toBe('');
+		expect(t.cp).toBe('');
+	});
+
+	it('reads the sales point of a counter ticket', () => {
+		expect(parseTrenitalia(trenitalia(), REFERENCE).salesPoint).toBeNull();
+		expect(
+			parseTrenitalia(trenitalia({ office: 12345, terminal: 678 }), REFERENCE).salesPoint
+		).toEqual({ office: 12345, terminal: 678 });
+		// the largest values the widths hold, so neither spills into the other
+		expect(
+			parseTrenitalia(trenitalia({ office: 0xffff, terminal: 0x3ff }), REFERENCE).salesPoint
+		).toEqual({ office: 0xffff, terminal: 0x3ff });
 	});
 
 	it('lists every bit no field reads, exactly once', () => {
-		// the ranges the parser reads, by field
-		const read: [number, number][] = [
+		// the ranges the parser reads, by field, and the coach and seat it
+		// reads only where the service code has seats
+		const always: [number, number][] = [
 			[0, 4], [4, 18], [22, 27], [43, 52], [77, 109], [116, 140], [147, 171],
-			[171, 177], [177, 194], [240, 246], [246, 250], [250, 251], [251, 257],
-			[257, 263], [270, 306], [367, 403], [468, 500]
+			[171, 177], [177, 194], [240, 246], [270, 306], [367, 403], [408, 409],
+			[468, 500], [501, 517], [517, 527]
 		];
-		const seen = new Array(67 * 8).fill(0);
-		for (const [s, e] of [...read, ...UNIDENTIFIED.map(([s, e]) => [s, e] as [number, number])])
-			for (let i = s; i < e; i++) seen[i]++;
-		expect(seen.every((n) => n === 1)).toBe(true);
+		const place: [number, number][] = [[246, 250], [251, 263]];
+		for (const [service, read] of [
+			[25, [...always, ...place]],
+			[34, always]
+		] as const) {
+			const t = parseTrenitalia(trenitalia({ service }), REFERENCE);
+			const seen = new Array(67 * 8).fill(0);
+			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end])])
+				for (let i = s; i < e; i++) seen[i]++;
+			expect(seen.every((n) => n === 1)).toBe(true);
+		}
 	});
 
 	it('shows the unidentified bits as they are', () => {
