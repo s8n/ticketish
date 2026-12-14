@@ -7,11 +7,11 @@
  * show as numbers.
  */
 import { describe, expect, it } from 'vitest';
-import { render } from 'svelte/server';
 import VdvView from '../src/lib/components/VdvView.svelte';
 import { parseVdv } from '../src/lib/tickets/vdv/vdv.ts';
 import { tlv, concat } from './helpers/build.ts';
 import { buildVdv, vdvHeader, vdvDateTime } from './helpers/vdv.ts';
+import { renderedText } from './helpers/render.ts';
 
 const header = vdvHeader({
 	ticketId: 4242,
@@ -47,7 +47,7 @@ function view(locationType: number): string {
 	});
 	const barcode = parseVdv(built.barcode, built.caKeys);
 	expect(barcode.error).toBeUndefined();
-	return render(VdvView, { props: { barcode } }).body;
+	return renderedText(VdvView, { barcode });
 }
 
 describe('VdvView', () => {
@@ -58,16 +58,16 @@ describe('VdvView', () => {
 		expect(body).toContain('Erwachsener');
 		expect(body).toContain('S-Bahn');
 		expect(body).toContain('2. Klasse');
-		expect(body).toMatch(/12,34\sEUR/);
+		expect(body).toContain('12,34 EUR');
 		expect(body).toContain('12,5 %');
-		expect(body).toMatch(/Travellers<\/dt>[\s\S]*?2 ×\s*Erwachsener/);
+		expect(body).toContain('Travellers 2 × Erwachsener');
 		expect(body).not.toContain('paymentType');
 	});
 
 	it('shows the terminal, the SAM sequence numbers and the payload', () => {
 		expect(body).toContain('eOnline Ticketserver');
 		expect(body).toContain('no. 3');
-		expect(body).toMatch(/<code>5<\/code> · <code>6<\/code>/);
+		expect(body).toContain('5 · 6');
 		expect(body).toContain('Recovered ticket');
 	});
 

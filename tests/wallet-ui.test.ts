@@ -9,27 +9,23 @@
  * guesses.
  */
 import { describe, expect, it } from 'vitest';
-import { render } from 'svelte/server';
 import TicketCard from '../src/lib/components/TicketCard.svelte';
 import WalletExport from '../src/lib/components/WalletExport.svelte';
 import { makeTicket } from '../src/lib/tickets/parse.ts';
 import { publicFixture } from './helpers/fixtures.ts';
-
+import { renderedText } from './helpers/render.ts';
 
 describe('the wallet section', () => {
 	it('offers itself for a UIC ticket', () => {
 		const ticket = makeTicket(publicFixture('muster-918-9-fv-supersparpreis.bin'), { kind: 'raw' });
-		const { body } = render(WalletExport, { props: { ticket } });
-		expect(body).toContain('Add to a phone wallet');
+		expect(renderedText(WalletExport, { ticket })).toContain('Add to a phone wallet');
 	});
 
 	it('is absent for a payload nobody mapped', () => {
 		const ticket = makeTicket(new TextEncoder().encode('JUST SOME TEXT'), { kind: 'raw' });
 		expect(ticket.container.kind).toBe('text');
-		const { body } = render(WalletExport, { props: { ticket } });
-		expect(body).not.toContain('Add to a phone wallet');
-		// nothing but Svelte's own anchor comments
-		expect(body.replace(/<!--.*?-->/g, '').trim()).toBe('');
+		// nothing at all, once Svelte's own anchor comments are gone
+		expect(renderedText(WalletExport, { ticket })).toBe('');
 	});
 
 	it('lives under the barcode tab, not at the foot of the card', () => {
@@ -38,7 +34,7 @@ describe('the wallet section', () => {
 			{ kind: 'raw', fileName: 'muster.bin' },
 			{ format: 'Aztec', size: { width: 47, height: 47 } }
 		);
-		const { body } = render(TicketCard, { props: { ticket } });
+		const body = renderedText(TicketCard, { ticket });
 		// the card opens on its richest record, so the barcode is a tab away
 		// and so is the pass
 		expect(body).toContain('Barcode');

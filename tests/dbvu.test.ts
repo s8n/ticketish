@@ -16,8 +16,8 @@ import { vdvDateTime } from './helpers/vdv.ts';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { publicFixture } from './helpers/fixtures.ts';
 import { spatialRows } from '../src/lib/tickets/vdv/spatial.ts';
-import { render } from 'svelte/server';
 import DbVuView from '../src/lib/components/records/DbVuView.svelte';
+import { renderedText } from './helpers/render.ts';
 
 const be = (value: number, bytes: number) =>
 	Array.from({ length: bytes }, (_, i) => (value >> (8 * (bytes - 1 - i))) & 0xff);
@@ -106,7 +106,7 @@ describe('0080VU product data', () => {
 
 	it('shows the product, its organisations, sequence number and area', async () => {
 		const data = await musterVu('muster-918-3-city-ticket.bin');
-		const { body } = render(DbVuView, { props: { data } });
+		const body = renderedText(DbVuView, { data });
 		expect(body).toContain('Sequence number');
 		expect(body).toContain(String(data.products[0].sequenceNumber));
 		expect(body).toContain('Spatial validity');

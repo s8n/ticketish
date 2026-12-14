@@ -13,9 +13,9 @@ import { zlibSync } from 'fflate';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { describeDuration, isBob, parseBob } from '../src/lib/tickets/bob/bob.ts';
 import { decodeCbor } from '../src/lib/tickets/bob/cbor.ts';
-import { render } from 'svelte/server';
 import BobView from '../src/lib/components/BobView.svelte';
 import { buildBob, bobClaim, CborFloat, encodeCbor, type Encodable } from './helpers/bob.ts';
+import { renderedText } from './helpers/render.ts';
 
 describe('CBOR', () => {
 	it('round trips the types BoB uses', () => {
@@ -352,7 +352,7 @@ describe('BoB parsing', () => {
 			expect(isBob(payload), width).toBe(true);
 			const [read] = parseBob(payload).claims;
 			expect(read.fare, width).toEqual({ amount: '39.9', vat: '12.5', currency: 'SEK' });
-			const body = render(BobView, { props: { ticket: parseBob(payload) } }).body;
+			const body = renderedText(BobView, { ticket: parseBob(payload) });
 			expect(body, width).toContain('39.90 SEK, VAT 12.5');
 		}
 	});

@@ -8,23 +8,18 @@
  * see that a field reached the page.
  */
 import { describe, expect, it } from 'vitest';
-import { render } from 'svelte/server';
 import FlexView from '../src/lib/components/records/FlexView.svelte';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import type { FlexData } from '../src/lib/tickets/records/uflex.ts';
 import { publicFixture } from './helpers/fixtures.ts';
+import { renderedText } from './helpers/render.ts';
 
 function text(name: string): string {
 	const c = parsePayload(publicFixture(name));
 	if (c.kind !== 'uic9183') throw new Error('not a 918.3 envelope');
 	const flex = c.envelope.records.find((r) => r.kind === 'flex');
-	const { body } = render(FlexView, { props: { data: flex!.data as FlexData } });
 	// the decoded data tree at the foot repeats every field, so leave it out
-	return body
-		.replace(/<details[\s\S]*<\/details>/, '')
-		.replace(/<!--[^>]*-->/g, '')
-		.replace(/<[^>]+>/g, ' ')
-		.replace(/\s+/g, ' ');
+	return renderedText(FlexView, { data: flex!.data as FlexData }, { dropDetails: true });
 }
 
 describe('the FCB view', () => {
