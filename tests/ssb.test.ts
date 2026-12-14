@@ -237,6 +237,22 @@ describe('NS Keycard record', () => {
 		expect(specimen.data?.kind === 'ns-keycard' && specimen.data.specimen).toBe(true);
 	});
 
+	it('lists every body bit no field reads, exactly once', () => {
+		const e = parseSsb(ssb(NS_RICS, 21, keycard()), REFERENCE);
+		if (e.data?.kind !== 'ns-keycard') throw new Error('not a keycard');
+		// adults .. card id .. issuing day, product, version, validity, travel
+		// days, the text and the station
+		const read: [number, number][] = [
+			[0, 7], [7, 14], [14, 15], [15, 21], [21, 105], [105, 109], [109, 118],
+			[118, 125], [125, 129], [129, 138], [138, 150], [150, 157], [157, 367], [367, 384]
+		];
+		// 58 bytes before the signature, less the 27 bit header
+		const seen = new Array(58 * 8 - 27).fill(0);
+		for (const [s, end] of [...read, ...e.data.unidentified.map((f) => [f.start, f.end])])
+			for (let i = s; i < end; i++) seen[i]++;
+		expect(seen.every((n) => n === 1)).toBe(true);
+	});
+
 	it('is reached through the format dispatcher', () => {
 		const container = parsePayload(ssb(NS_RICS, 21, keycard()));
 		expect(container.kind).toBe('ssb');

@@ -223,6 +223,8 @@
 
 		{#if r.kind === 'non-reservation' && r.cd}
 			<UnidentifiedFields fields={r.cd.unidentified} />
+		{:else if r.kind === 'ns-keycard'}
+			<UnidentifiedFields fields={r.unidentified} />
 		{/if}
 	{:else}
 		<p class="note">{envelope.unsupported ?? 'This SSB ticket type is not decoded yet.'}</p>

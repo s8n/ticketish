@@ -13,7 +13,7 @@ import { Bits } from '../bits.ts';
 import { hex } from '../bytes.ts';
 import { uicCountryName } from '../countries.ts';
 import { dayOfYearUtc, isoDate, lastDigitYear, plusDays, timeOfDay } from '../dates.ts';
-import { unidentifiedFields, type UnidentifiedField } from '../unidentified.ts';
+import { unidentifiedBits, unidentifiedFields, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 export interface SsbEnvelope {
 	version: number;
@@ -193,6 +193,7 @@ export interface SsbKeycard {
 	numTravelDays: number;
 	productCode: number;
 	productName: string;
+	unidentified: UnidentifiedField[];
 }
 
 const NS_PRODUCTS: Record<number, string> = {
@@ -242,6 +243,11 @@ function resolveYear(digit: number, now: Date): number {
 	return lastDigitYear(digit, now) ?? now.getUTCFullYear();
 }
 
+/** The Keycard body past the station, up to the signature. */
+export const KEYCARD_UNIDENTIFIED: readonly Range[] = [
+	[384, 437, 'Past the station and up to the signature, counted from the end of the header; all zero on the card seen.']
+];
+
 function parseKeycard(d: Bits, now: Date): SsbKeycard {
 	const issuing = dayOfYearUtc(resolveYear(d.int(105, 109), now), d.int(109, 118));
 	const validityStart = plusDays(issuing, d.int(129, 138));
@@ -266,7 +272,8 @@ function parseKeycard(d: Bits, now: Date): SsbKeycard {
 		validityEnd: isoDate(validityEnd),
 		numTravelDays: d.int(150, 157),
 		productCode,
-		productName: NS_PRODUCTS[productCode] ?? `Product ${productCode}`
+		productName: NS_PRODUCTS[productCode] ?? `Product ${productCode}`,
+		unidentified: unidentifiedBits(d, KEYCARD_UNIDENTIFIED)
 	};
 }
 
