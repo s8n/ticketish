@@ -499,6 +499,14 @@ const UTN_MAX_DRIFT_DAYS = 366;
  * details. Without either, because the payload could not be recovered, or
  * when no cycle lands within a year of it, the date is left out and only the
  * count is kept.
+ *
+ * The issuers in `UTN_2048_ISSUERS` keep an ambiguity this cannot settle.
+ * Their second 2048 day cycle starts 221 days after the 2020 five year one,
+ * so on those tickets the same count gives two dates 221 days apart, and
+ * further apart in later cycles. A purchase date is the day of issue, so it
+ * picks the right one. A start date only bounds the day of issue from above:
+ * a ticket bought more than about 110 days before it starts lands nearer the
+ * later candidate, and the date shown can be the wrong one of the two.
  */
 export function utn(ref: string, issuerId: string, anchor: string | null): Rsp6Utn | null {
 	let n = 0n;
