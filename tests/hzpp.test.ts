@@ -96,12 +96,12 @@ describe('HŽPP plaintext tickets', () => {
 		const t = parseHzpp(
 			build({
 				ticketType: 10003,
-				out: [75002, 75460, 1520, 2, 37],
-				ret: [75460, 75002, 1520, 2, 37],
+				out: [72480, 71960, 2046, 2, 37],
+				ret: [71960, 72480, 2046, 2, 37],
 				pax1: [1, 12],
-				price: 1318,
-				validFrom: '2024-01-06T10:00:00Z',
-				validUntil: '2024-01-08T22:59:00Z'
+				price: 2250,
+				validFrom: '2024-02-10T07:00:00Z',
+				validUntil: '2024-02-12T22:59:00Z'
 			})
 		);
 		if (t.encrypted) return;
@@ -111,16 +111,16 @@ describe('HŽPP plaintext tickets', () => {
 			{ passengerType: 12, passengerTypeName: 'Adult return', count: 1 }
 		]);
 		expect(t.currency).toBe('EUR');
-		expect(t.price).toBe(1318);
-		expect(t.validFrom).toBe('2024-01-06T10:00:00Z');
-		expect(t.validUntil).toBe('2024-01-08T22:59:00Z');
+		expect(t.price).toBe(2250);
+		expect(t.validFrom).toBe('2024-02-10T07:00:00Z');
+		expect(t.validUntil).toBe('2024-02-12T22:59:00Z');
 
 		expect(t.segments).toHaveLength(2);
 		// the return leg is the outward one backwards, over the same route
 		expect(t.segments[0].originStation).toBe(t.segments[1].destinationStation);
 		expect(t.segments[0].destinationStation).toBe(t.segments[1].originStation);
-		expect(t.segments[0].routeNumber).toBe(1520);
-		expect(t.segments[1].routeNumber).toBe(1520);
+		expect(t.segments[0].routeNumber).toBe(2046);
+		expect(t.segments[1].routeNumber).toBe(2046);
 		expect(t.segments[0].trainTypeName).toBe('Regular train');
 	});
 
