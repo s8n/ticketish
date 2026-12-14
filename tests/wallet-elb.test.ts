@@ -62,8 +62,9 @@ describe('an ELB ticket', () => {
 		expect(back.value).toContain('train 9000');
 	});
 
-	it('says so when the record is a specimen', async () => {
+	it('does not call a ticket a specimen on the flag alone', async () => {
+		// genuine tickets write the specimen value as well
 		const trip = (await tripFor(ticket({ specimen: '0' })))!;
-		expect(previewFields(trip).map((f) => f.label)).toContain('Specimen');
+		expect(previewFields(trip).map((f) => f.label)).not.toContain('Specimen');
 	});
 });

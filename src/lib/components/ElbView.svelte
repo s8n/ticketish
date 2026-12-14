@@ -77,6 +77,12 @@
 		['Return', returnLeg],
 		['Issued', fmtDateOrNull(ticket.issuedDate)],
 		[
+			'Specimen flag',
+			ticket.specimen
+				? 'Set, but genuine tickets set it too, so this is probably not a specimen'
+				: null
+		],
+		[
 			'Valid',
 			ticket.validFrom || ticket.validUntil
 				? `${fmtDate(ticket.validFrom)} – ${fmtDate(ticket.validUntil)}`

@@ -53,9 +53,9 @@
 	);
 
 	const specimen = $derived.by(() => {
-		// ELB says so outright: B.12 reads 1 as a real ticket and 0 as a specimen.
-		if (container.kind === 'elb') return container.ticket.specimen;
-		// MÁV flags it the same way round, inside the trip block.
+		// MÁV flags it inside the trip block, 0 for a specimen. ELB has a flag
+		// for it too, but genuine tickets set it, so that one is not asked
+		// here: ElbView says what it reads.
 		if (container.kind === 'mav') return container.ticket.specimen;
 		if (container.kind === 'swisspass') {
 			return container.ticket.ticketData.extra?.specimen === true;

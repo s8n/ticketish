@@ -31,6 +31,10 @@
  * which agreed and named the fields the earlier work could not place: the
  * specimen flag, the barcode version and ticket sequence, the passenger
  * counts, and the dates.
+ *
+ * The specimen flag is read but not believed. B.12 calls 1 a real ticket and
+ * 0 a specimen, and genuine Eurostar and SNCF card tickets that were
+ * travelled on write 0, so a 0 says nothing about whether the ticket is real.
  */
 import { ascii, isPrintableAscii } from '../bytes.ts';
 import { dayOfYearDate, dayOfYearOnOrAfter, isDayOfYear, lastDigitYear } from '../dates.ts';
@@ -67,7 +71,11 @@ export interface ElbTicket {
 	pnr: string;
 	/** The TCN, printed as the ticket number. */
 	ticketNumber: string;
-	/** B.12 calls 1 a real ticket and 0 a specimen. */
+	/**
+	 * Whether the specimen flag reads as one: B.12 calls 1 a real ticket and 0
+	 * a specimen. Genuine tickets write 0 as well, so this is what the record
+	 * says rather than what the ticket is, and nothing treats it as a specimen.
+	 */
 	specimen: boolean;
 	/** Which element layout the record uses, for readers that care. */
 	barcodeVersion: string;

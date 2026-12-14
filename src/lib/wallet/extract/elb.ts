@@ -51,9 +51,6 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 	}
 	if (outward.tariffCode) details.push({ label: 'Tariff', value: outward.tariffCode });
 	if (outward.classOfService) details.push({ label: 'Service', value: outward.classOfService });
-	if (ticket.specimen) {
-		details.push({ label: 'Specimen', value: 'sample ticket, not valid for travel' });
-	}
 
 	return {
 		shape: 'journey',
