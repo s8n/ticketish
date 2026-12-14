@@ -148,6 +148,17 @@ export function elbClassLabel(code: string): string | null {
 	return ({ '1': '1st class', '2': '2nd class' } as Record<string, string>)[trimmed] ?? trimmed;
 }
 
+/**
+ * Whether the validity period cannot be taken at its word, because it starts
+ * after the outward departure. Some tickets carry validity days that fit no
+ * reading of the journey they are for, and a period that opens after the
+ * train has left is one of them.
+ */
+export function elbValidityDoubtful(ticket: ElbTicket): boolean {
+	const departure = ticket.segments[0]?.departureDate ?? null;
+	return ticket.validFrom !== null && departure !== null && ticket.validFrom > departure;
+}
+
 export function isElb(data: Uint8Array): boolean {
 	if (data.length < MIN_LENGTH) return false;
 	if (!isPrintableAscii(data)) return false;

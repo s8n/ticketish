@@ -57,6 +57,17 @@ describe('an ELB ticket', () => {
 		expect((await tripFor(ticket()))!.operator).toBeUndefined();
 	});
 
+	it('leaves off a validity period that starts after the departure', async () => {
+		const fine = (await tripFor(ticket()))!;
+		expect(fine.validFrom).toBe('2024-09-22');
+		const late = (await tripFor(
+			ticket({ beginDay: '300', endDay: '310', segment1: { departureDay: '266' } })
+		))!;
+		expect(late.validFrom).toBeUndefined();
+		expect(late.validUntil).toBeUndefined();
+		expect(late.departure).toBe('2024-09-22');
+	});
+
 	it('names the issuer from the ticket code', async () => {
 		expect((await tripFor(ticket({ ticketCode: 'DV' })))!.issuer).toBe('SNCF');
 	});

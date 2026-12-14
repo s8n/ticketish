@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
-import { isElb, parseElb } from '../src/lib/tickets/elb/elb.ts';
+import { elbValidityDoubtful, isElb, parseElb } from '../src/lib/tickets/elb/elb.ts';
 import { dayOfYearDate, lastDigitYear } from '../src/lib/tickets/dates.ts';
 import { buildElb, elbSegment } from './helpers/elb.ts';
 import { ascii } from './helpers/build.ts';
@@ -162,6 +162,17 @@ describe('ELB records', () => {
 			const t = parseElb(buildElb({ year: '4', segment1: { departureDay: '266' } }), NOW);
 			expect(t.segments[0].departureDay).toBe(266);
 			expect(t.segments[0].departureDate).toBe('2024-09-22');
+		});
+
+		it('doubts a validity period that starts after the departure', () => {
+			const fine = parseElb(buildElb({ beginDay: '266', segment1: { departureDay: '266' } }), NOW);
+			expect(elbValidityDoubtful(fine)).toBe(false);
+			const late = parseElb(
+				buildElb({ beginDay: '300', endDay: '310', segment1: { departureDay: '266' } }),
+				NOW
+			);
+			expect(late.validFrom).toBe('2024-10-26');
+			expect(elbValidityDoubtful(late)).toBe(true);
 		});
 
 		it('leaves the dates null when the record does not carry them', () => {

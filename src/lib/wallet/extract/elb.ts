@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: MIT OR EUPL-1.2
 
 /** The wallet mapping for ELB tickets (SNCF card stock and Eurostar). */
-import { elbClassLabel, elbIssuer, type ElbSegment, type ElbTicket } from '../../tickets/elb/elb.ts';
+import {
+	elbClassLabel,
+	elbIssuer,
+	elbValidityDoubtful,
+	type ElbSegment,
+	type ElbTicket
+} from '../../tickets/elb/elb.ts';
 import { benerailStationName } from '../../tickets/stations.ts';
 import { fmtDateOrNull } from '../../tickets/format.ts';
 import { fullName, type TripField, type TripSummary, type Tables } from '../summary.ts';
@@ -22,6 +28,9 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 	const outward = ticket.segments[0];
 	if (!outward) return null;
 	const inward = ticket.segments[1];
+	// a period that opens after the train has left is left off rather than
+	// put in front of an inspector
+	const validity = !elbValidityDoubtful(ticket);
 
 	// the mnemonic is what the barcode carries, so it stands in for a name the
 	// table does not have rather than a guess at one
@@ -63,8 +72,8 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 		coach: outward.coach || undefined,
 		seat: outward.seat || undefined,
 		travelClass: elbClassLabel(outward.travelClass) ?? undefined,
-		validFrom: ticket.validFrom ?? undefined,
-		validUntil: ticket.validUntil ?? undefined,
+		validFrom: (validity && ticket.validFrom) || undefined,
+		validUntil: (validity && ticket.validUntil) || undefined,
 		ticketId: `${ticket.ticketCode}${ticket.ticketNumber}`,
 		reference: ticket.pnr.trim() || undefined,
 		details

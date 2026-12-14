@@ -2,7 +2,12 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import { elbClassLabel, type ElbSegment, type ElbTicket } from '../tickets/elb/elb.ts';
+	import {
+		elbClassLabel,
+		elbValidityDoubtful,
+		type ElbSegment,
+		type ElbTicket
+	} from '../tickets/elb/elb.ts';
 	import { fmtDate, fmtDateOrNull } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
@@ -118,7 +123,10 @@
 		[
 			'Valid',
 			ticket.validFrom || ticket.validUntil
-				? `${fmtDate(ticket.validFrom)} – ${fmtDate(ticket.validUntil)}`
+				? `${fmtDate(ticket.validFrom)} – ${fmtDate(ticket.validUntil)}` +
+					(elbValidityDoubtful(ticket)
+						? ' (starts after the departure, so not to be relied on)'
+						: '')
 				: null
 		]
 	]);
