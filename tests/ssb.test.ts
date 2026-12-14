@@ -292,14 +292,14 @@ describe('ČD OneTicket record (SSB type 24)', () => {
 	it('reads the inspection flags, which say what has to be checked', () => {
 		const discount = parseSsb(ssb(CD_RICS, 24, oneTicket({ flags: 0x0080 })), REFERENCE);
 		if (discount.data?.kind !== 'cd-oneticket') return;
-		expect(discount.data.flags.checkFareDiscounts).toBe(true);
-		expect(discount.data.flags.checkPassengerId).toBe(false);
+		expect(discount.data.informationFlags.checkFareDiscounts).toBe(true);
+		expect(discount.data.informationFlags.checkPassengerId).toBe(false);
 
 		const id = parseSsb(ssb(CD_RICS, 24, oneTicket({ flags: 0x0001 | 0x2000 })), REFERENCE);
 		if (id.data?.kind !== 'cd-oneticket') return;
-		expect(id.data.flags.checkPassengerId).toBe(true);
-		expect(id.data.flags.reservationOnlyTicket).toBe(true);
-		expect(id.data.flags.checkFareDiscounts).toBe(false);
+		expect(id.data.informationFlags.checkPassengerId).toBe(true);
+		expect(id.data.informationFlags.reservationOnlyTicket).toBe(true);
+		expect(id.data.informationFlags.checkFareDiscounts).toBe(false);
 	});
 
 	it('reads the record whoever issued it, not just for ČD', () => {
@@ -448,5 +448,41 @@ describe('pass countries', () => {
 		expect(passCountryName(108)).toMatch(/Minoan/);
 		expect(passCountryName(150)).toBe('zone 150');
 		expect(passCountryName(80)).not.toMatch(/zone/);
+	});
+});
+
+/** Pass body, ticket type 4, up to the countries; the rest stays zero. */
+function pass({ subType = 1, startOffset = 0, endOffset = 30, countries = [100] } = {}) {
+	return (w: BitWriter) => {
+		w.int(1, 7).int(0, 7).bool(false).int(2, 6);
+		w.str6('PASS0001', 14); // bits 21..105
+		w.int(4, 4).int(100, 9); // year digit, issuing day
+		w.int(subType, 2); // bits 118..120
+		w.int(startOffset, 9).int(endOffset, 9); // bits 120..138
+		w.int(15, 7); // travel days
+		for (let i = 0; i < 5; i++) w.int(countries[i] ?? 0, 7); // bits 145..180
+	};
+}
+
+describe('information message and sub-types', () => {
+	it('reads the information message as flags on every record', () => {
+		const e = parseSsb(ssb(82, 2, nonReservation({ informationMessage: 3 })), REFERENCE);
+		if (e.data?.kind !== 'non-reservation') throw new Error('not a non-reservation ticket');
+		expect(e.data.informationMessage).toBe(3);
+		expect(e.data.informationFlags.checkPassengerId).toBe(true);
+		expect(e.data.informationFlags.checkPassengerRailPass).toBe(true);
+		expect(e.data.informationFlags.checkFareDiscounts).toBe(false);
+	});
+
+	it('reads the pass sub-type, and an open date as no date', () => {
+		const open = parseSsb(ssb(1080, 4, pass({ subType: 2, startOffset: 0 })), REFERENCE);
+		if (open.data?.kind !== 'pass') throw new Error('not a pass');
+		expect(open.data.subType).toBe(2);
+		expect(open.data.validityStart).toBeNull();
+		expect(open.data.countries).toEqual([100]);
+
+		const dated = parseSsb(ssb(1080, 4, pass({ startOffset: 1 })), REFERENCE);
+		if (dated.data?.kind !== 'pass') throw new Error('not a pass');
+		expect(dated.data.validityStart).toBe('2024-04-10');
 	});
 });

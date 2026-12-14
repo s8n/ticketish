@@ -50,7 +50,13 @@ interface SsbCommon {
 	pnr: string;
 	issuingDate: string;
 	extraText: string;
+	/**
+	 * What the issuer asks an inspector to check. B.12 defines 1, check the
+	 * passport, and 2, check the railway card; the rest are ČD's, as its
+	 * OneTicket uses them.
+	 */
 	informationMessage: number;
+	informationFlags: SsbOneTicketFlags;
 }
 
 export interface SsbNonReservationTicket extends SsbCommon {
@@ -108,6 +114,7 @@ export interface SsbCdData {
 
 export interface SsbReservationTicket extends SsbCommon {
 	kind: 'reservation';
+	/** 0 reservation, 1 integrated reservation ticket, 2 boarding pass; see RESERVATION_SUBTYPES. */
 	subType: number;
 	departure: string;
 	departureStation: SsbStation;
@@ -131,8 +138,10 @@ export interface SsbGroupTicket extends SsbCommon {
 
 export interface SsbPass extends SsbCommon {
 	kind: 'pass';
+	/** See PASS_SUBTYPES. */
 	subType: number;
-	validityStart: string;
+	/** Null for an open dated pass that is still to be activated. */
+	validityStart: string | null;
 	validityEnd: string;
 	travelDays: number;
 	countries: number[];
@@ -140,8 +149,9 @@ export interface SsbPass extends SsbCommon {
 }
 
 /**
- * Flags on a ČD OneTicket, saying what an inspector has to check. The one
- * seen set on the samples is the fare discount bit, on tickets whose face
+ * The information message as flags, saying what an inspector has to check.
+ * The first two are B.12's and the rest ČD's, from its OneTicket. The one
+ * seen set on the samples is the fare discount bit, on OneTickets whose face
  * prints a discount.
  */
 export interface SsbOneTicketFlags {
@@ -163,7 +173,6 @@ export interface SsbCdOneTicket extends SsbCommon {
 	validityEnd: string;
 	departureStation: SsbStation | null;
 	arrivalStation: SsbStation | null;
-	flags: SsbOneTicketFlags;
 	/** Twelve bits after the free text, zero on every sample seen. */
 	sjtTimestamp: number;
 }
@@ -319,7 +328,8 @@ function common(d: Bits, issuingDate: Date, extraText: string, informationMessag
 		pnr: d.str(21, 105),
 		issuingDate: isoDate(issuingDate),
 		extraText,
-		informationMessage
+		informationMessage,
+		informationFlags: oneTicketFlags(informationMessage)
 	};
 }
 
@@ -442,6 +452,20 @@ function parseGroup(d: Bits, issuerRics: number, now: Date): SsbGroupTicket {
 	};
 }
 
+/** The reservation record's sub-types, B.12 7.2.2.1. */
+export const RESERVATION_SUBTYPES: Record<number, string> = {
+	0: 'Reservation',
+	1: 'Integrated reservation ticket',
+	2: 'Boarding pass'
+};
+
+/** The pass record's sub-types, B.12 7.2.2.4. */
+export const PASS_SUBTYPES: Record<number, string> = {
+	1: 'Interrail',
+	2: 'Eurail Europe',
+	3: 'Eurail Overseas'
+};
+
 /**
  * The zone codes a pass can carry in place of a country, B.12 7.2.2. Codes
  * below 100 are UIC country codes.
@@ -474,7 +498,8 @@ function parsePass(d: Bits, now: Date): SsbPass {
 		kind: 'pass',
 		...common(d, issuing, d.str(195, 435), d.int(181, 195)),
 		subType: d.int(118, 120),
-		validityStart: isoDate(plusDays(issuing, d.int(120, 129))),
+		// B.12: 0 is an open date, for a pass still to be activated
+		validityStart: d.int(120, 129) ? isoDate(plusDays(issuing, d.int(120, 129))) : null,
 		validityEnd: isoDate(plusDays(issuing, d.int(129, 138))),
 		travelDays: d.int(138, 145),
 		countries,
@@ -528,7 +553,6 @@ function parseCdOneTicket(d: Bits, now: Date): SsbCdOneTicket {
 		validityEnd: isoDate(plusDays(issuing, d.int(128, 137))),
 		departureStation: cdStation(d.int(138, 168)),
 		arrivalStation: cdStation(d.int(168, 198)),
-		flags: oneTicketFlags(d.int(198, 212)),
 		sjtTimestamp: d.int(422, 434)
 	};
 }

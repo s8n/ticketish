@@ -5,6 +5,8 @@
 	import {
 		SNCF_RETAIL_CHANNELS,
 		passCountryName,
+		PASS_SUBTYPES,
+		RESERVATION_SUBTYPES,
 		type SsbEnvelope,
 		type SsbOneTicketFlags,
 		type SsbStation
@@ -49,18 +51,26 @@
 		return s.value;
 	}
 
-	/** The checks a OneTicket asks an inspector to make. */
-	function oneTicketChecks(f: SsbOneTicketFlags): string[] {
+	/** The bits of an information message that have a name. */
+	const NAMED_CHECKS = 0x0001 | 0x0002 | 0x0080 | 0x0100 | 0x0200 | 0x0400 | 0x0800 | 0x1000 | 0x2000;
+
+	/**
+	 * The checks an information message asks an inspector to make, and the
+	 * value as it stands where it has bits nothing names.
+	 */
+	function inspectionChecks(value: number, f: SsbOneTicketFlags): string[] {
+		const other = value & ~NAMED_CHECKS;
 		return [
-			f.checkPassengerId ? 'passenger ID' : null,
-			f.checkPassengerRailPass ? 'rail pass' : null,
+			f.checkPassengerId ? 'passport' : null,
+			f.checkPassengerRailPass ? 'railway card' : null,
 			f.checkFareDiscounts ? 'fare discount' : null,
 			f.checkInCard ? 'check-in card' : null,
 			f.securePaper ? 'secure paper' : null,
 			f.zoneTravelDocument ? 'zone travel document' : null,
 			f.containsZoneComponent ? 'zone component' : null,
 			f.additionalPaymentTicket ? 'additional payment' : null,
-			f.reservationOnlyTicket ? 'reservation only' : null
+			f.reservationOnlyTicket ? 'reservation only' : null,
+			other ? `other bits ${other}` : null
 		].filter((x): x is string => x !== null);
 	}
 
@@ -79,11 +89,11 @@
 		<header>
 			<span class="product">
 				{#if r.kind === 'ns-keycard'}{r.productName}
-				{:else if r.kind === 'reservation'}Reservation
+				{:else if r.kind === 'reservation'}{RESERVATION_SUBTYPES[r.subType] ?? 'Reservation'}
 				{:else if r.kind === 'non-reservation'}Travel ticket
 				{:else if r.kind === 'group'}Group ticket
 				{:else if r.kind === 'cd-oneticket'}OneTicket
-				{:else}Pass{/if}
+				{:else}{PASS_SUBTYPES[r.subType] ? `${PASS_SUBTYPES[r.subType]} pass` : 'Pass'}{/if}
 			</span>
 			{#if travelClass}<span class="chip">{travelClass}</span>{/if}
 			{#if r.specimen}<span class="chip specimen">Specimen</span>{/if}
@@ -111,6 +121,10 @@
 					<dd>{r.numTravelDays}</dd>{/if}
 				{#if r.stationUic}<dt>Station</dt>
 					<dd>{uicStationName(stations.value, r.stationUic) ?? `UIC ${r.stationUic}`}</dd>{/if}
+				<dt>Product code</dt>
+				<dd><code>{r.productCode}</code></dd>
+				<dt>Card version</dt>
+				<dd><code>{r.version}</code></dd>
 			{:else}
 				{#if r.kind === 'reservation'}
 					<dt>Departure</dt>
@@ -122,9 +136,19 @@
 						{#if r.seatNumber}· seat {r.seatNumber}{/if}
 						{#if r.overbooked}<span class="warn">· overbooked</span>{/if}
 					</dd>
-				{:else}
+				{:else if r.validityStart}
 					<dt>Valid</dt>
 					<dd>{fmtDate(r.validityStart)} – {fmtDate(r.validityEnd)}</dd>
+				{:else}
+					<dt>Valid</dt>
+					<dd>Open date, to be activated · until {fmtDate(r.validityEnd)}</dd>
+				{/if}
+				{#if r.kind === 'reservation' || r.kind === 'pass'}
+					<dt>Sub-type</dt>
+					<dd>
+						{(r.kind === 'pass' ? PASS_SUBTYPES : RESERVATION_SUBTYPES)[r.subType] ?? 'Unknown'}
+						<span class="soft">({r.subType})</span>
+					</dd>
 				{/if}
 				{#if r.kind === 'pass'}
 					{#if r.travelDays}<dt>Travel days</dt>
@@ -175,12 +199,10 @@
 					{#if r.countermark}<dt>Countermark</dt>
 						<dd>{r.countermark}</dd>{/if}
 				{/if}
-				{#if r.kind === 'cd-oneticket'}
-					{@const checks = oneTicketChecks(r.flags)}
-					{#if checks.length}
-						<dt>Inspection</dt>
-						<dd>{checks.join(', ')}</dd>
-					{/if}
+				{@const checks = inspectionChecks(r.informationMessage, r.informationFlags)}
+				{#if checks.length}
+					<dt>Inspection</dt>
+					<dd>{checks.join(', ')}</dd>
 				{/if}
 				{#if (r.kind === 'non-reservation' || r.kind === 'group' || r.kind === 'cd-oneticket') && r.returnIncluded}
 					<dt>Return</dt>
@@ -215,6 +237,8 @@
 		<dd>{envelope.ticketTypeName} <span class="soft">({envelope.ticketType})</span></dd>
 		<dt>Issuer</dt>
 		<dd>{ricsName(envelope.issuerRics, issuerNames.value) ?? `RICS ${envelope.issuerRics}`}</dd>
+		<dt>Version</dt>
+		<dd>{envelope.version} <span class="soft">· key {envelope.keyId}</span></dd>
 	</dl>
 </div>
 
