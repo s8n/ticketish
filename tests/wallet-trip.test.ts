@@ -129,6 +129,62 @@ describe('an FCB reservation that leaves out the departure time', () => {
 	});
 });
 
+describe('an FCB ticket with more than one document', () => {
+	const back = (trainNum: number) => ({
+		toStationNameUTF8: 'Alpha',
+		fromStationNameUTF8: 'Beta',
+		validReturnRegion: [
+			{ __choice__: 'trainLink', value: { trainNum, travelDate: 2, departureTime: 600 } }
+		]
+	});
+	const open = (trainNum: number) => ({
+		ticket: {
+			__choice__: 'openTicket',
+			value: {
+				fromStationNameUTF8: 'Alpha',
+				toStationNameUTF8: 'Beta',
+				validFromDay: 0,
+				returnDescription: back(trainNum)
+			}
+		}
+	});
+	const ticket = {
+		id: 'test',
+		source: { kind: 'raw' },
+		raw: new Uint8Array(),
+		scannedAt: 0,
+		container: {
+			kind: 'uic9183',
+			envelope: {
+				envelopeVersion: 2,
+				issuerRics: 1080,
+				records: [
+					{
+						id: 'U_FLEX',
+						version: 3,
+						raw: new Uint8Array(),
+						kind: 'flex',
+						data: {
+							fcbVersion: 3,
+							ticket: {
+								issuingDetail: { issuingYear: 2026, issuingDay: 100 },
+								transportDocument: [open(111), open(222)]
+							}
+						}
+					}
+				]
+			}
+		} as ParsedTicket['container']
+	} as ParsedTicket;
+
+	it('lists the return trains of the document the pass is about, not the others', async () => {
+		const trip = (await tripFor(ticket))!;
+		expect(trip.details.filter((d) => d.label === 'Return train')).toEqual([
+			{ label: 'Return train', value: '111 2026-04-12 10:00' }
+		]);
+	});
+});
+
 describe('a flexible ticket with a route but no train', () => {
 	it('is still a journey, because the route is the point of it', async () => {
 		const ticket = muster('muster-918-9-normalpreis.bin');
