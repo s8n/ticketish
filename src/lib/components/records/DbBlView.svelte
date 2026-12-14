@@ -2,7 +2,7 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import type { DbBlData } from '../../tickets/records/dbbl.ts';
+	import type { DbBlData, DbProductClass } from '../../tickets/records/dbbl.ts';
 	import { fmtDate } from '../../tickets/format.ts';
 	import RouteLine from '../RouteLine.svelte';
 
@@ -14,6 +14,21 @@
 	const ibnr = (n: number | null) => (n !== null ? `IBNR ${n}` : null);
 	const from = $derived(data.fromStationName ?? ibnr(data.fromStationIbnr));
 	const to = $derived(data.toStationName ?? ibnr(data.toStationIbnr));
+
+	// DB's tariff product classes: which trains a fare is good for
+	const PRODUCT_CLASSES: Record<DbProductClass, string> = {
+		A: 'A, ICE',
+		B: 'B, IC/EC',
+		C: 'C, local trains'
+	};
+
+	// What kitinerary knows of the S-fields this view does not lay out itself;
+	// the ones it marks as a guess are marked here too.
+	const BLOCK_LABELS: Record<string, string> = {
+		S019: 'Rail&Fly',
+		S020: 'Rail&Fly',
+		S041: 'Number of tickets (probably)'
+	};
 
 	const passengers = $derived(
 		[
@@ -39,6 +54,12 @@
 		{/if}
 		{#if data.serviceClass}<dt>Class</dt>
 			<dd>{data.serviceClass === 'first' ? '1st class' : '2nd class'}</dd>{/if}
+		{#if data.productClass}<dt>Product class</dt>
+			<dd>{PRODUCT_CLASSES[data.productClass]}</dd>{/if}
+		{#if data.outboundProductClass}<dt>Outbound class</dt>
+			<dd>{PRODUCT_CLASSES[data.outboundProductClass]}</dd>{/if}
+		{#if data.returnProductClass}<dt>Return class</dt>
+			<dd>{PRODUCT_CLASSES[data.returnProductClass]}</dd>{/if}
 		{#if data.validityStart || data.validityEnd}
 			<dt>Valid</dt>
 			<dd>{fmtDate(data.validityStart)} – {fmtDate(data.validityEnd)}</dd>
@@ -51,8 +72,19 @@
 		{/if}
 		{#if passengers}<dt>Passengers</dt>
 			<dd>{passengers}</dd>{/if}
+		{#if data.numTravellers}<dt>Persons</dt>
+			<dd>{data.numTravellers} <span class="soft">probably, S040</span></dd>{/if}
 		{#if data.priceLevel}<dt>Fare</dt>
 			<dd>{data.priceLevel}</dd>{/if}
+		{#if data.paymentCard}<dt>ID number</dt>
+			<dd><code>{data.paymentCard}</code> <span class="soft">S027, no longer used</span></dd>{/if}
+		{#each data.certs as cert, i (i)}
+			<dt>{data.certs.length > 1 ? `Ride ${i + 1}` : 'Ride'}</dt>
+			<dd>
+				{fmtDate(cert.validFrom)}{cert.validTo !== cert.validFrom ? ` – ${fmtDate(cert.validTo)}` : ''}
+				{#if cert.serial}<span class="soft">serial</span> <code>{cert.serial}</code>{/if}
+			</dd>
+		{/each}
 		{#if data.returnFromStationName}
 			<dt>Return</dt>
 			<dd>{data.returnFromStationName} → {data.returnToStationName ?? '–'}</dd>
@@ -63,7 +95,7 @@
 			<summary>Other S-blocks ({Object.keys(data.blocks).length})</summary>
 			<dl class="fields mono">
 				{#each Object.entries(data.blocks) as [k, v] (k)}
-					<dt>{k}</dt>
+					<dt>{k}{#if BLOCK_LABELS[k]}<span class="soft"> {BLOCK_LABELS[k]}</span>{/if}</dt>
 					<dd>{v}</dd>
 				{/each}
 			</dl>
@@ -76,6 +108,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.6rem;
+	}
+	.soft {
+		color: var(--ink-soft);
+		font-size: 0.8rem;
 	}
 	dd.small {
 		font-size: 0.8rem;

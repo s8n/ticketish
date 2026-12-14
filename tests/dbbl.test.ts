@@ -13,11 +13,11 @@ import { parseRecord } from '../src/lib/tickets/registry.ts';
 /** One S-field: four character id, four digit length, value. */
 const field = (id: string, value: string) => `${id}${String(value.length).padStart(4, '0')}${value}`;
 
-function bl(fields: [string, string][], version = 3): DbBlData {
+function bl(fields: [string, string][], version = 3, serial?: string): DbBlData {
 	const cert =
 		version === 3
-			? '01032026' + '31032026' + 'CERT000001'
-			: ' '.repeat(22) + '01032026' + '31032026' + ' '.repeat(8);
+			? '01032026' + '31032026' + (serial ?? 'CERT000001')
+			: ' '.repeat(22) + '01032026' + '31032026' + (serial ?? ' '.repeat(8));
 	const body =
 		'02' + // ticket type
 		'1' + // one certificate
@@ -39,7 +39,28 @@ describe('0080BL', () => {
 			expect(cert.validFrom, `v${version}`).toBe('2026-03-01');
 			expect(cert.validTo, `v${version}`).toBe('2026-03-31');
 		}
-		expect(bl([]).certs[0].id).toBe('CERT000001');
+		expect(bl([]).certs[0].serial).toBe('CERT000001');
+	});
+
+	it('reads the serial number in both layouts, without its padding', () => {
+		expect(bl([], 3, '123456789\0').certs[0].serial).toBe('123456789');
+		expect(bl([], 2, 'SER00042').certs[0].serial).toBe('SER00042');
+		expect(bl([], 2).certs[0].serial).toBeNull();
+	});
+
+	it('reads the product class of the ticket and of each direction', () => {
+		const t = bl([
+			['S002', '1'],
+			['S003', 'A'],
+			['S004', 'C']
+		]);
+		expect(t.productClass).toBe('B');
+		expect(t.outboundProductClass).toBe('A');
+		expect(t.returnProductClass).toBe('C');
+		// anything else is kept rather than dropped
+		const odd = bl([['S003', 'Z']]);
+		expect(odd.outboundProductClass).toBeNull();
+		expect(odd.blocks).toEqual({ S003: 'Z' });
 	});
 
 	it('reads the journey out of its S-fields', () => {

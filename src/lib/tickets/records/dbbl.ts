@@ -6,17 +6,23 @@
 import { registerRecordParser } from '../registry.ts';
 import type { RawRecord } from '../types.ts';
 
+/** One ride's validity, with the serial number kitinerary reads beside it. */
 export interface DbBlCert {
 	validFrom: string;
 	validTo: string;
-	id?: string;
+	serial: string | null;
 }
+
+export type DbProductClass = 'A' | 'B' | 'C';
 
 export interface DbBlData {
 	ticketType: string;
 	certs: DbBlCert[];
 	product: string | null;
-	productClass: 'A' | 'B' | 'C' | null;
+	/** S002 for the whole ticket, S003 and S004 for each direction. */
+	productClass: DbProductClass | null;
+	outboundProductClass: DbProductClass | null;
+	returnProductClass: DbProductClass | null;
 	fromStationName: string | null;
 	toStationName: string | null;
 	/**
@@ -47,6 +53,12 @@ export interface DbBlData {
 
 const utf8 = new TextDecoder('utf-8');
 
+/** Padding is NUL on some tickets and spaces on others. */
+const serialOf = (bytes: Uint8Array) => utf8.decode(bytes).replace(/\0/g, '').trim() || null;
+
+const productClassOf = (value: string): DbProductClass | null =>
+	value === 'A' || value === 'B' || value === 'C' ? value : null;
+
 function dmyToIso(s: string): string | null {
 	const m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
 	return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
@@ -68,7 +80,7 @@ function parseDbBl(record: RawRecord): DbBlData {
 			certs.push({
 				validFrom: dmyCompact(d.subarray(off, off + 8)),
 				validTo: dmyCompact(d.subarray(off + 8, off + 16)),
-				id: utf8.decode(d.subarray(off + 16, off + 26)).trim()
+				serial: serialOf(d.subarray(off + 16, off + 26))
 			});
 			off += 26;
 		}
@@ -76,7 +88,8 @@ function parseDbBl(record: RawRecord): DbBlData {
 		for (let i = 0; i < numBlocks; i++) {
 			certs.push({
 				validFrom: dmyCompact(d.subarray(off + 22, off + 30)),
-				validTo: dmyCompact(d.subarray(off + 30, off + 38))
+				validTo: dmyCompact(d.subarray(off + 30, off + 38)),
+				serial: serialOf(d.subarray(off + 38, off + 46))
 			});
 			off += 46;
 		}
@@ -89,6 +102,8 @@ function parseDbBl(record: RawRecord): DbBlData {
 		certs,
 		product: null,
 		productClass: null,
+		outboundProductClass: null,
+		returnProductClass: null,
 		fromStationName: null,
 		toStationName: null,
 		fromStationIbnr: null,
@@ -126,6 +141,15 @@ function parseDbBl(record: RawRecord): DbBlData {
 				break;
 			case 'S002':
 				out.productClass = ({ '0': 'C', '1': 'B', '2': 'A' } as const)[value] ?? null;
+				break;
+			// a letter that is not a product class is kept with the unnamed fields
+			case 'S003':
+				out.outboundProductClass = productClassOf(value);
+				if (!out.outboundProductClass) out.blocks[blockId] = value;
+				break;
+			case 'S004':
+				out.returnProductClass = productClassOf(value);
+				if (!out.returnProductClass) out.blocks[blockId] = value;
 				break;
 			case 'S009': {
 				const [adults, bahncards, bcType] = value.split('-');
