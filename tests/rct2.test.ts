@@ -153,6 +153,41 @@ describe('RCT2 grid', () => {
 		);
 	});
 
+	it('swaps the Benerail brackets in row 8 alone', () => {
+		const s = layoutOf(
+			1088,
+			oneIndexed([
+				{ line: 2, column: 5, text: '1088' },
+				{ line: 9, column: 1, text: 'SEAT [12]' },
+				{ line: 10, column: 1, text: '100% TEST' }
+			])
+		).rct2!;
+		expect(s.details).toEqual(['SEAT [12]', '100% TEST']);
+	});
+
+	it('reads the trips of an RTC2 layout in an envelope that names no issuer', () => {
+		// the columns count from one there, so each field is written one right
+		const s = layoutOf(
+			0,
+			oneIndexed([
+				{ line: 0, column: 18, text: 'Testbiljett' },
+				{ line: 6, column: 1, text: '05.06' },
+				{ line: 6, column: 7, text: '08:10' },
+				{ line: 6, column: 13, text: 'Provstad C' },
+				{ line: 6, column: 34, text: 'Testby' },
+				{ line: 6, column: 52, text: '05.06' },
+				{ line: 6, column: 58, text: '11:45' }
+			]),
+			'RTC2'
+		).rct2!;
+		expect(s.trips[0]).toEqual({
+			from: 'Provstad C',
+			to: 'Testby',
+			departure: { date: null, monthDay: { month: 6, day: 5 }, time: '08:10' },
+			arrival: { date: null, monthDay: { month: 6, day: 5 }, time: '11:45' }
+		});
+	});
+
 	it('reads a field only in the area it starts in', () => {
 		// a title written from column 1 runs into the RCT2 title area, which
 		// would otherwise read as the tail of it

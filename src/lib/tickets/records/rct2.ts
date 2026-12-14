@@ -295,7 +295,14 @@ export function readRct2(fields: readonly LayoutField[], issuerRics?: number): R
 		.split('\n')
 		.map(oneLine)
 		.filter(Boolean);
-	if (carrierRics !== null && BENERAIL.has(carrierRics) && details.length) {
+	// zuegli swaps the brackets in row 8 alone. The first detail line is row
+	// 8's only when row 8 prints something; otherwise it is a later row's.
+	if (
+		carrierRics !== null &&
+		BENERAIL.has(carrierRics) &&
+		details.length &&
+		clean(grid.read(8, 0, 72, 1))
+	) {
 		details[0] = details[0].replace(/\[/g, '<').replace(/\]/g, '>').replace(/%/g, '*');
 	}
 
@@ -322,5 +329,5 @@ export function readRct2(fields: readonly LayoutField[], issuerRics?: number): R
 	};
 }
 
-/** RCT2 is the standard; Snälltåget writes it RTC2. */
+/** RCT2 is the standard; Snälltåget and DSB write it RTC2. */
 export const isRct2 = (standard: string) => standard === 'RCT2' || standard === 'RTC2';
