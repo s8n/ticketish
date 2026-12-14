@@ -27,7 +27,26 @@ describe('Renfe tickets', () => {
 		expect(c.ticket.coach).toBe('5');
 		expect(c.ticket.seat).toBe('12A');
 		expect(c.ticket.bookingReference).toBe('TESTAB');
+		expect(c.ticket.combinadoCercanias).toBe('QX7TZ');
+		expect(c.ticket.combinedTicket).toBe('00');
+		// all zeros is no intermediate station
+		expect(c.ticket.viaCode).toBeUndefined();
 		expect(c.ticket.signature).toMatch(/^bm90/);
+	});
+
+	it('reads the intermediate station', () => {
+		const t = parseRenfe(aztec({ via: '0037200' }));
+		expect(t.viaCode).toBe('37200');
+	});
+
+	it('reads the operator block as Renfe\'s only under Renfe\'s code', () => {
+		const t = parseRenfe(aztec({ company: '09999' }));
+		expect(t.companyCode).toBe('9999');
+		// the head is common to every operator, the block after it is not
+		expect(t.trainNumber).toBe('4321');
+		expect(t.originCode).toBe('4040');
+		expect(t.bookingReference).toBe('');
+		expect(t.combinadoCercanias).toBe('');
 	});
 
 	it('does not take a payload whose date is not one for a Renfe ticket', () => {
@@ -77,13 +96,12 @@ describe('Renfe tickets', () => {
 		expect(parsePayload(ascii(payload)).kind).not.toBe('renfe');
 	});
 
-	it('finds the signature after the zero padding, not inside it', () => {
-		const c = parsePayload(aztec());
-		expect(c.kind).toBe('renfe');
-		if (c.kind !== 'renfe') return;
-		// a naive search would start matching in the run of "0" padding
-		expect(c.ticket.signature?.startsWith('bm90IG')).toBe(true);
-		expect(c.ticket.signature).toHaveLength(64);
+	it('reads the signature at its offset, without the "~" padding', () => {
+		const payload = aztec();
+		expect(payload).toHaveLength(516);
+		const t = parseRenfe(payload);
+		expect(t.signature?.startsWith('bm90IG')).toBe(true);
+		expect(t.signature).toHaveLength(64);
 	});
 
 	it('is not mistaken for an SSB barcode', () => {

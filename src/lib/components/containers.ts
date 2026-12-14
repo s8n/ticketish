@@ -182,7 +182,9 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 	},
 	renfe: {
 		label: () => 'Renfe',
-		issuer: () => 'Renfe',
+		// the short form is Renfe's own block and names no issuer
+		issuer: (c, ctx) => rics(c.ticket.companyCode, 'Renfe', ctx),
+		needsIssuerNames: true,
 		render: (c) => draw(RenfeView, { ticket: c.ticket })
 	},
 	tcdd: {

@@ -9,28 +9,16 @@ import type { OperatorCode } from '../colors.ts';
 import type { TripField, TripSummary, Tables } from '../summary.ts';
 
 /**
- * The RICS codes Renfe issues under, which are the only values of the
- * barcode's company code this app will treat as RICS codes.
- *
- * The field was read off a ticket rather than out of a specification, so what
- * numbering space it belongs to is an assumption: 01071 on a Renfe ticket
- * matching Renfe Operadora's company code is good evidence and not proof.
- * Matching it against the whole register would turn a bad assumption into a
- * pass in another operator's colour, which is the one failure `colors.ts`
- * exists to avoid, so the check runs the other way round and only recognises
- * Renfe. `ricsName` falls back to ERA's register, so an unguarded lookup
- * would name thousands of codes confidently and wrongly.
- *
- * Do not add 71: it is ADIF, the infrastructure manager, which issues no
- * passenger tickets. Renfe Viajeros is 1171 and Renfe Mercancías 2171; neither
- * has turned up in the field, and a code goes in here when a ticket carries
- * it, not because the register lists it.
+ * The issuer, by the UIC company code ADIF's Network Statement 2026 puts in
+ * the long form (section 7.3.2.5), so it is read against the register like
+ * any other company code: 1071 is Renfe Operadora, and a code another
+ * operator issues under names that operator, in its colours where
+ * `colors.ts` has them. The short form is Renfe's own block and carries no
+ * code, so it has no operator and its issuer is Renfe.
  */
-const RENFE_RICS = new Set([1071]);
-
-function renfeOperator(companyCode: string | undefined): OperatorCode | undefined {
+function issuerCode(companyCode: string | undefined): OperatorCode | undefined {
 	const code = Number(companyCode);
-	return RENFE_RICS.has(code) ? { scheme: 'rics', code } : undefined;
+	return Number.isInteger(code) && code > 0 ? { scheme: 'rics', code } : undefined;
 }
 
 /**
@@ -52,16 +40,11 @@ export function renfeTrip(ticket: RenfeTicket, tables: Tables): TripSummary | nu
 
 	const from = renfeStationName(tables.renfeStations, ticket.originCode);
 	const to = renfeStationName(tables.renfeStations, ticket.destinationCode);
-	const operator = renfeOperator(ticket.companyCode);
+	const operator = issuerCode(ticket.companyCode);
 
 	const details: TripField[] = [];
 	if (ticket.combinadoCercanias) {
 		details.push({ label: 'Combinado Cercanías', value: ticket.combinadoCercanias });
-	}
-	// the company code is the pass's operator when it is one this app can name;
-	// when it is not, the number goes on the back rather than nowhere
-	if (ticket.companyCode && !operator) {
-		details.push({ label: 'Company code', value: ticket.companyCode });
 	}
 	if (ticket.variant === 'qr') {
 		details.push({
@@ -72,9 +55,9 @@ export function renfeTrip(ticket: RenfeTicket, tables: Tables): TripSummary | nu
 
 	return {
 		shape: 'journey',
-		// only a code this app is willing to call Renfe's gets read as a name,
-		// on the same reasoning as the operator below
-		issuer: (operator && ricsName(operator.code, tables.issuerNames)) || 'Renfe',
+		issuer: operator
+			? (ricsName(operator.code, tables.issuerNames) ?? `UIC ${operator.code}`)
+			: 'Renfe',
 		operator,
 		// a code with no name is shown as a code, the way the ticket view shows
 		// it: a pass an inspector reads should not guess at a station

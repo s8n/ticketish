@@ -412,22 +412,25 @@ describe('a Renfe ticket', () => {
 		expect(tripTitle(trip)).toBe('ZARAGOZA DELICIAS to SEVILLA-SANTA JUSTA');
 	});
 
-	it('reads the company code as Renfe, since Renfe is what it may be', async () => {
-		// 1071 is Renfe Operadora in ERA's register, which is where the name
-		// comes from now that rics.json no longer guesses at this one
+	it('reads the issuer off its UIC company code', async () => {
+		// 1071 is Renfe Operadora in ERA's register
 		const trip = (await tripFor(renfe(renfeAztec())))!;
 		expect(trip.issuer).toBe('Renfe Operadora');
 		expect(trip.operator).toEqual({ scheme: 'rics', code: 1071 });
 	});
 
-	it('refuses to read the code as anybody else, whatever number it holds', async () => {
-		// 01080 is DB Fernverkehr in the RICS register, and a Renfe ticket
-		// carrying it is not evidence that the field is a RICS code at all: a
-		// pass in DB's name and DB's red would be the wrong claim to make
-		const trip = (await tripFor(renfe(renfeAztec({ company: '01080' }))))!;
+	it('names another issuer by its code, which the specification makes a UIC one', async () => {
+		const trip = (await tripFor(renfe(renfeAztec({ company: '09999' }))))!;
+		expect(trip.issuer).toBe('UIC 9999');
+		expect(trip.operator).toEqual({ scheme: 'rics', code: 9999 });
+		// no Renfe block is read under another issuer
+		expect(trip.reference).toBeUndefined();
+	});
+
+	it('leaves the short form, which carries no issuer, to Renfe', async () => {
+		const trip = (await tripFor(renfe(ascii(renfeBlockB()))))!;
 		expect(trip.issuer).toBe('Renfe');
 		expect(trip.operator).toBeUndefined();
-		expect(trip.details).toContainEqual({ label: 'Company code', value: '1080' });
 	});
 
 	it('shows a station it cannot name as the code the barcode carried', async () => {

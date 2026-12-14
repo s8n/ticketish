@@ -28,6 +28,10 @@ export interface RenfeParts {
 	destination?: string;
 	coach?: string;
 	seat?: string;
+	/** Two characters, "00" on every ticket seen. */
+	combined?: string;
+	/** Seven digits, all zero where there is no intermediate station. */
+	via?: string;
 	booking?: string;
 	/** The Combinado Cercanías code; empty leaves the ".." and the code off. */
 	code?: string;
@@ -43,6 +47,8 @@ const DEFAULTS: Required<RenfeParts> = {
 	destination: '0051003',
 	coach: '005',
 	seat: '12A',
+	combined: '00',
+	via: '0000000',
 	booking: 'TESTAB',
 	code: 'QX7TZ'
 };
@@ -60,12 +66,16 @@ export function renfeBlockB(parts: RenfeParts = {}): string {
 	return p.code ? `${head}..${p.code}` : head;
 }
 
-/** The long Aztec form: block A, the short block, padding, signature, "~". */
+/**
+ * The long Aztec form, laid out as ADIF's Network Statement gives it: the
+ * common head, ADIF's reserved zeros, the operator's block (Renfe's short
+ * block, "0" filled), then the signature padded with "~" to 516.
+ */
 export function renfeAztec(parts: RenfeParts = {}): Uint8Array {
 	const p = { ...DEFAULTS, ...parts };
 	const blockA =
 		p.ticketNumber + p.company + p.train + p.date + p.time +
-		p.origin + p.destination + p.coach + p.seat;
+		p.origin + p.destination + p.coach + p.seat + p.combined + p.via;
 	const signature = 'bm90IGEgc2lnbmF0dXJlIG92ZXIgYW55dGhpbmcsIG1hZGUgdXAgZm9yIHRlc3Rz';
 	const body = blockA.padEnd(100, '0') + renfeBlockB(parts);
 	return ascii(body.padEnd(416, '0') + signature + '~'.repeat(36));

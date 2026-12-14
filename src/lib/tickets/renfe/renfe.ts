@@ -2,15 +2,27 @@
 // SPDX-License-Identifier: MIT OR EUPL-1.2
 
 /**
- * Renfe ticket barcodes.
+ * Spanish rail ticket barcodes, and Renfe's own block inside them.
  *
- * Not a UIC format: the Aztec payload is fixed-width printable ASCII, padded
- * with "~", ending in a base64 DER signature. It carries two blocks, the
- * second of which is also printed separately as a QR code.
+ * Not a UIC format. The long form, an Aztec, is the common Spanish ticket
+ * barcode that ADIF specifies in section 7.3.2.5 of its Network Statement
+ * 2026: 516 characters of fixed width printable ASCII.
  *
- * The field layout below was derived by mapping a real ticket against its
- * printed contents, so treat unlabelled regions as unknown rather than
- * assuming they are empty.
+ *     0  ticket number (13)        58  combined ticket (2)
+ *    13  issuer's UIC code (5)     60  intermediate station (7)
+ *    18  train (5)                 67  reserved for ADIF, all "0" (33)
+ *    23  date, dd/mm/yyyy (10)    100  operator's own block, "0" filled (316)
+ *    33  time, HH:MM (5)          416  base64 DSA signature, "~" padded (100)
+ *    38  departure station (7)
+ *    45  arrival station (7)
+ *    52  coach (3)
+ *    55  seat (3)
+ *
+ * Stations are UIC codes with "00" where the country code would be. The
+ * operator's block is Renfe's or Ouigo's; Renfe's is the short block below,
+ * which Renfe also prints on its own as a QR code, and which is only read as
+ * one where the issuer is Renfe. Its layout is train-barcode-kaitai-spec's
+ * `spain/renfe.ksy` (CC0), as the long form's is its `spain/spain.ksy`.
  */
 import { ascii, isPrintableAscii } from '../bytes.ts';
 import { calendarDate } from '../dates.ts';
@@ -19,6 +31,7 @@ export interface RenfeTicket {
 	/** "aztec" carries both blocks; "qr" is the short second block only. */
 	variant: 'aztec' | 'qr';
 	ticketNumber: string;
+	/** The issuer's UIC company code, long form only: 1071 is Renfe. */
 	companyCode?: string;
 	trainNumber: string;
 	/** ISO date of departure */
@@ -27,6 +40,13 @@ export interface RenfeTicket {
 	departureTime?: string;
 	originCode?: string;
 	destinationCode?: string;
+	/** The intermediate station, long form only, where there is one. */
+	viaCode?: string;
+	/**
+	 * The long form's two character combined ticket field, "00" on the
+	 * tickets seen. The specification names it and says no more.
+	 */
+	combinedTicket?: string;
 	coach: string;
 	seat: string;
 	/** Renfe "localizador" booking reference */
@@ -37,8 +57,16 @@ export interface RenfeTicket {
 	 * when the barcode carries none.
 	 */
 	combinadoCercanias: string;
+	/** The long form's signature, base64, its "~" padding taken off. */
 	signature?: string;
 }
+
+/** Renfe's UIC company code, the issuer whose block this parser reads. */
+export const RENFE = '1071';
+
+/** Where the operator's block and the signature sit in the long form. */
+const OPERATOR_BLOCK = 100;
+const SIGNATURE = 416;
 
 const DIGITS = /^\d+$/;
 
@@ -108,47 +136,28 @@ export function parseRenfe(data: Uint8Array): RenfeTicket {
 
 	if (isShortForm(s)) return { variant: 'qr', ...parseBlockB(s)! };
 
-	const core = s.replace(/~+$/, '');
 	const date = isLongForm(s) ? toIsoDate(s.slice(23, 33)) : null;
 	if (!date) throw new Error('not a Renfe barcode');
-	const block = parseBlockB(s.slice(100, 156));
-
-	const signature = trailingSignature(core);
+	const companyCode = stripZeros(s.slice(13, 18));
+	// another operator's block, Ouigo's, is laid out differently
+	const block =
+		companyCode === RENFE ? parseBlockB(s.slice(OPERATOR_BLOCK, OPERATOR_BLOCK + SHORT_WITH_CODE)) : null;
 
 	return {
 		variant: 'aztec',
 		ticketNumber: s.slice(0, 13),
-		companyCode: stripZeros(s.slice(13, 18)),
+		companyCode,
 		trainNumber: stripZeros(s.slice(18, 23)),
 		departureDate: date,
 		departureTime: s.slice(33, 38),
 		originCode: station(s.slice(38, 45)),
 		destinationCode: station(s.slice(45, 52)),
+		viaCode: station(s.slice(60, 67)),
+		combinedTicket: s.slice(58, 60),
 		coach: stripZeros(s.slice(52, 55)),
 		seat: s.slice(55, 58).trim(),
 		bookingReference: block?.bookingReference ?? '',
 		combinadoCercanias: block?.combinadoCercanias ?? '',
-		signature
+		signature: s.slice(SIGNATURE).replace(/~+$/, '') || undefined
 	};
-}
-
-/**
- * The base64 signature sits at the end, separated from the payload by a long
- * run of "0" padding. Scan back for that run rather than pattern matching,
- * since base64 and the padding share an alphabet.
- */
-function trailingSignature(core: string): string | undefined {
-	let zeros = 0;
-	for (let i = core.length - 1; i >= 0; i--) {
-		if (core[i] === '0') {
-			zeros++;
-			if (zeros >= 16) {
-				const signature = core.slice(i + zeros);
-				return signature.length >= 16 ? signature : undefined;
-			}
-		} else {
-			zeros = 0;
-		}
-	}
-	return undefined;
 }
