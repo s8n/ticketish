@@ -118,6 +118,86 @@ describe('RSP6 tickets', () => {
 		});
 	});
 
+	describe('header fields', () => {
+		const read = (fields: Partial<Rsp6Fields>) => {
+			const { barcode, keys } = buildRsp6(rsp6TicketBody({ ...FIELDS, ...fields }));
+			return parseRsp6(barcode, keys).data as Rsp6TicketData;
+		};
+
+		it('reads the fields both references agree on', () => {
+			const d = read({
+				checksum: 'Q',
+				barcodeVersion: 5,
+				parentReference: 'PARENTREF',
+				gender: 2,
+				limitedDuration: 5,
+				printFreeUse: true,
+				freeText: 'NOTE'
+			});
+			expect(d.checksum).toBe('Q');
+			expect(d.barcodeVersion).toBe(5);
+			expect(d.parentTicketReference).toBe('PARENTREF');
+			expect(d.passengerGender).toBe(2);
+			expect(d.limitedDurationCode).toBe(5);
+			expect(d.limitedDurationMinutes).toBe(90);
+			expect(d.printFreeUse).toBe(true);
+		});
+
+		it('leaves a limited duration outside the table as the code', () => {
+			const d = read({ limitedDuration: 15 });
+			expect(d.limitedDurationCode).toBe(15);
+			expect(d.limitedDurationMinutes).toBeNull();
+		});
+
+		it('lists the bits the references disagree on rather than reading them', () => {
+			const d = read({ bits1: 0b1010, bits347: 1 << 24, bit383: true, purchase: PURCHASE });
+			const at = (start: number) => d.unidentified.find((f) => f.start === start);
+			expect(at(1)?.raw).toBe('1010');
+			expect(at(347)?.raw).toBe('1' + '0'.repeat(24));
+			expect(at(383)?.raw).toBe('1');
+			expect(at(436)?.end).toBe(449);
+			expect(at(506)?.end).toBe(512);
+			for (const start of [1, 347, 383, 436, 506]) {
+				expect(at(start)?.hint).toMatch(/zuegli/);
+			}
+		});
+
+		it('lists every bit no field reads, exactly once', () => {
+			// the ranges the parser reads, by field
+			const header: [number, number][] = [
+				[0, 1], [5, 6], [6, 8], [8, 62], [62, 68], [68, 72], [72, 73], [73, 91],
+				[91, 109], [109, 133], [133, 157], [157, 181], [181, 182], [182, 184],
+				[184, 194], [194, 211], [211, 225], [225, 236], [236, 238], [238, 255],
+				[255, 327], [327, 329], [329, 347], [372, 373], [373, 379], [379, 383],
+				[384, 385], [385, 386], [386, 390]
+			];
+			const purchase: [number, number][] = [[390, 415], [415, 436], [449, 497], [497, 506]];
+			const reservations = [
+				{ letters: 'XX', number: 1, coach: 'A' },
+				{ letters: 'YY', number: 2, coach: 'B' }
+			];
+			const cases: [Partial<Rsp6Fields>, [number, number][]][] = [
+				[{}, header],
+				[{ purchase: PURCHASE }, [...header, ...purchase]],
+				[{ reservations }, [...header, [390, 480]]],
+				[
+					{ purchase: PURCHASE, reservations, printFreeUse: true, freeText: 'TEXT' },
+					// the free text runs in whole characters to 863, from 602
+					[...header, ...purchase, [512, 602], [602, 602 + 43 * 6]]
+				],
+				[{ printFreeUse: true, bit383: false }, [...header, [390, 390 + 65 * 6]]]
+			];
+			for (const [fields, fieldRanges] of cases) {
+				const d = read(fields);
+				const seen = new Array(108 * 8).fill(0);
+				for (const [s, e] of [...fieldRanges, ...d.unidentified.map((f) => [f.start, f.end])]) {
+					for (let i = s; i < e; i++) seen[i]++;
+				}
+				expect(seen.every((n) => n === 1)).toBe(true);
+			}
+		});
+	});
+
 	describe('UTN', () => {
 		// 1997-01-01 plus 9990 days is 2024-05-09, day 1225 of the cycle
 		// that starts on 2020-12-31

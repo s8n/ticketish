@@ -20,6 +20,7 @@ import { Bits } from '../bits.ts';
 import { bigIntToBytes, bytesToBigInt, modPow } from '../bigint.ts';
 import { hex, isPrintableAscii } from '../bytes.ts';
 import { isoDate, plusDays, timeOfDay } from '../dates.ts';
+import { unidentifiedBits, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 export interface RspKey {
 	issuer_id: string;
@@ -42,8 +43,6 @@ export interface Rsp6Reservation {
 export interface Rsp6PurchaseData {
 	purchaseDate: string;
 	pricePence: number;
-	discounted: boolean;
-	restriction: string;
 	purchaseReference: string;
 	/**
 	 * The field as it stands. The two references disagree on what it means:
@@ -53,8 +52,6 @@ export interface Rsp6PurchaseData {
 	 * the number says, and nothing here settles which.
 	 */
 	daysOfValidity: number;
-	additionalAdults: number;
-	additionalChildren: number;
 }
 
 export interface Rsp6TicketData {
@@ -63,6 +60,9 @@ export interface Rsp6TicketData {
 	nonRevenue: boolean;
 	specVersion: number;
 	ticketReference: string;
+	/** A check character over the ticket. */
+	checksum: string;
+	barcodeVersion: number;
 	standardClass: boolean;
 	lennonTicketType: string;
 	fareLabel: string;
@@ -76,14 +76,27 @@ export interface Rsp6TicketData {
 	startDate: string; // YYYY-MM-DDTHH:MM local (Europe/London)
 	departTimeFlag: 'notSet' | 'validAfter' | 'specificDeparture' | 'suggestedDeparture';
 	passengerId: number;
+	/**
+	 * Bits 255 to 327, which zuegli reads as the reference of a parent ticket
+	 * and rsp6-decoder as the passenger's name.
+	 */
+	parentTicketReference: string;
+	/** Bits 327 to 329, whose values neither reference maps. */
+	passengerGender: number;
 	restrictionCode: string;
-	viaLondon: boolean;
 	bidirectional: boolean;
 	carnetCount: number;
+	limitedDurationCode: number;
+	/** How long the ticket lasts from its start, where the code is one of the table's. */
+	limitedDurationMinutes: number | null;
+	/** Bit 385, which says free text follows the reservations. */
+	printFreeUse: boolean;
 	purchase: Rsp6PurchaseData | null;
 	reservations: Rsp6Reservation[];
 	/** Free text, empty unless bit 385 says there is some. */
 	freeUse: string;
+	/** The ranges no field reads, among them those the references disagree on. */
+	unidentified: UnidentifiedField[];
 }
 
 export interface Rsp6RailcardData {
@@ -196,6 +209,71 @@ class RspBits extends Bits {
 const COUPON_TYPES = ['single', 'season', 'outbound', 'inbound'] as const;
 const DEPART_FLAGS = ['notSet', 'validAfter', 'specificDeparture', 'suggestedDeparture'] as const;
 
+/**
+ * Limited duration codes, the same in zuegli and rsp6-decoder, as minutes
+ * from the start of validity. Code 0 and 15 are no limit.
+ */
+const LIMITED_DURATION_MINUTES: Record<number, number> = {
+	1: 15,
+	2: 30,
+	3: 45,
+	4: 60,
+	5: 90,
+	6: 120,
+	7: 180,
+	8: 240,
+	9: 300,
+	10: 360,
+	11: 480,
+	12: 600,
+	13: 720,
+	14: 1080
+};
+
+/**
+ * Where zuegli and rsp6-decoder read the same bits two different ways, and
+ * the tickets seen do not settle it, the bits are listed rather than read.
+ */
+export const UNIDENTIFIED: readonly Range[] = [
+	[
+		1,
+		5,
+		'zuegli reads bit 1 as multiple supplements apply, bit 2 as on paper and bits 3 to 4 as ' +
+			'a static or dynamic indicator; rsp6-decoder has bits 1 to 7 as one unknown field with ' +
+			'many different values. Clear on the tickets seen.'
+	],
+	[
+		347,
+		372,
+		'zuegli reads bit 347 as via London and bits 348 to 371 as an OSI NLC; rsp6-decoder ' +
+			'reads bits 347 to 370 as four characters LNER tickets carry and bit 371 as an ' +
+			'unknown flag, usually clear. Clear on the tickets seen.'
+	],
+	[
+		383,
+		384,
+		'zuegli reads it as there being no sub UTN; rsp6-decoder as the free text being ' +
+			'extended to bit 863, which is how the free text is read here. Set on the tickets seen.'
+	]
+];
+
+/** The disputed ranges inside the purchase details, present only with them. */
+export const PURCHASE_UNIDENTIFIED: readonly Range[] = [
+	[
+		436,
+		449,
+		'zuegli reads bit 436 as discounted and bits 437 to 448 as a two character ' +
+			'restriction; rsp6-decoder skips them. The tickets seen have bit 436 clear and two ' +
+			'digits after it, which do not read as a restriction code.'
+	],
+	[
+		506,
+		512,
+		'zuegli reads bits 506 to 508 as additional adults and 509 to 511 as additional ' +
+			'children; rsp6-decoder has them as always zero. Clear on the tickets seen.'
+	]
+];
+
 const RAILCARD_NAMES: Record<string, string> = {
 	TSU: '16-17 Saver',
 	YNG: '16-25 Railcard',
@@ -224,12 +302,10 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		purchase = {
 			purchaseDate: `${d.date(offset, offset + 14)}T${d.time(offset + 14, offset + 25)}`,
 			pricePence: d.int(offset + 25, offset + 46),
-			discounted: d.bool(offset + 46),
-			restriction: d.str(offset + 47, offset + 59),
+			// 436 to 449 are in PURCHASE_UNIDENTIFIED
 			purchaseReference: d.str(offset + 59, offset + 107),
-			daysOfValidity: d.int(offset + 107, offset + 116),
-			additionalAdults: d.int(offset + 116, offset + 119),
-			additionalChildren: d.int(offset + 119, offset + 122)
+			daysOfValidity: d.int(offset + 107, offset + 116)
+			// and so are 506 to 512
 		};
 		offset += 122;
 	}
@@ -250,6 +326,16 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 	}
 
 	const free = freeText(d, payload.length * 8, offset);
+	const ranges: Range[] = [...UNIDENTIFIED, ...(purchase ? PURCHASE_UNIDENTIFIED : [])];
+	if (free.end < payload.length * 8) {
+		ranges.push([
+			free.end,
+			payload.length * 8,
+			'After the free text, or the reservations where there is none, to the end of the ' +
+				'payload. rsp6-decoder has the bits from 863 as unknown. Clear on the tickets seen.'
+		]);
+	}
+	const limitedDurationCode = d.int(379, 383);
 
 	return {
 		kind: 'ticket',
@@ -257,6 +343,8 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		nonRevenue: d.bool(5),
 		specVersion: d.int(6, 8),
 		ticketReference: d.str(8, 62),
+		checksum: d.str(62, 68),
+		barcodeVersion: d.int(68, 72),
 		standardClass: d.bool(72),
 		lennonTicketType: d.str(73, 91),
 		fareLabel: d.str(91, 109),
@@ -270,13 +358,18 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		startDate: `${d.date(211, 225)}T${d.time(225, 236)}`,
 		departTimeFlag: DEPART_FLAGS[d.int(236, 238)],
 		passengerId: d.int(238, 255),
+		parentTicketReference: d.str(255, 327),
+		passengerGender: d.int(327, 329),
 		restrictionCode: d.str(329, 347),
-		viaLondon: d.bool(347),
 		bidirectional: d.bool(372),
 		carnetCount: d.int(373, 379),
+		limitedDurationCode,
+		limitedDurationMinutes: LIMITED_DURATION_MINUTES[limitedDurationCode] ?? null,
+		printFreeUse: d.bool(385),
 		purchase,
 		reservations,
-		freeUse: free.text
+		freeUse: free.text,
+		unidentified: unidentifiedBits(d, ranges)
 	};
 }
 

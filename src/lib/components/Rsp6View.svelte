@@ -6,6 +6,7 @@
 	import { fmtDate } from '../tickets/format.ts';
 	import { loadNlcNames, nlcEntry, nlcLabel } from '../tickets/rsp/nlc.ts';
 	import RouteLine from './RouteLine.svelte';
+	import UnidentifiedFields from './UnidentifiedFields.svelte';
 	import { table } from './table.svelte.ts';
 
 	let { ticket }: { ticket: Rsp6Ticket } = $props();
@@ -23,6 +24,13 @@
 	const price = $derived(
 		t?.purchase ? `£${(t.purchase.pricePence / 100).toFixed(2)}` : null
 	);
+
+	/** Minutes as hours and minutes, "1 h 30 min". */
+	const duration = (minutes: number) => {
+		const h = Math.floor(minutes / 60);
+		const m = minutes % 60;
+		return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
+	};
 
 	const COUPON_LABELS: Record<string, string> = {
 		single: 'Single',
@@ -83,6 +91,14 @@
 					</dd>
 				{/if}
 			{/if}
+			{#if t.limitedDurationCode}
+				<dt>Lasts</dt>
+				<dd>
+					{t.limitedDurationMinutes !== null
+						? `${duration(t.limitedDurationMinutes)} from the start`
+						: `code ${t.limitedDurationCode}`}
+				</dd>
+			{/if}
 			{#if t.routeCode}<dt>Route code</dt>
 				<dd>{t.routeCode}</dd>{/if}
 			{#if t.restrictionCode}<dt>Restriction</dt>
@@ -101,8 +117,20 @@
 			{/if}
 			{#if t.sellingNlc}<dt>Sold by</dt>
 				<dd>{station(t.sellingNlc)}</dd>{/if}
-			{#if t.freeUse}<dt>Notes</dt>
-				<dd class="small">{t.freeUse}</dd>{/if}
+			{#if t.printFreeUse}<dt>Notes</dt>
+				<dd class="small">{t.freeUse || '(flagged, but empty)'}</dd>{/if}
+			{#if t.parentTicketReference}
+				<!-- zuegli reads these bits as a parent ticket's reference, rsp6-decoder
+				     as the passenger's name -->
+				<dt>Parent ref or name</dt>
+				<dd><code>{t.parentTicketReference}</code></dd>
+			{/if}
+			{#if t.passengerGender}<dt>Gender code</dt>
+				<dd>{t.passengerGender}</dd>{/if}
+			<dt>Barcode</dt>
+			<dd>
+				version {t.barcodeVersion}{#if t.checksum}, check character <code>{t.checksum}</code>{/if}
+			</dd>
 		</dl>
 		{#if t.reservations.length}
 			<dl class="fields">
@@ -127,6 +155,8 @@
 				<dd class="small">{rc.freeUse}</dd>{/if}
 		</dl>
 	{/if}
+
+	{#if t}<UnidentifiedFields fields={t.unidentified} />{/if}
 
 	<dl class="fields divider">
 		<dt>Ticket ref</dt>
