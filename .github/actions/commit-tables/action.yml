@@ -20,9 +20,11 @@ runs:
       env:
         TABLES: ${{ inputs.paths }}
         MESSAGE: ${{ inputs.message }}
-      # status rather than diff, so a table written for the first time counts,
-      # and only the paths that exist are added, so one a generator left out
-      # does not stop the rest
+      # status rather than diff, so a table written for the first time counts.
+      # Each path is added with -A, so one a generator deleted is staged as a
+      # deletion; a path that neither exists nor is tracked is skipped, since
+      # git add refuses it and one a generator never wrote should not stop
+      # the rest
       run: |
         if [ -z "$(git status --porcelain -- $TABLES)" ]; then
           echo "No changes to $TABLES."
@@ -31,7 +33,9 @@ runs:
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         for table in $TABLES; do
-          if [ -e "$table" ]; then git add -- "$table"; fi
+          if [ -e "$table" ] || git ls-files --error-unmatch -- "$table" >/dev/null 2>&1; then
+            git add -A -- "$table"
+          fi
         done
         git commit -m "$MESSAGE"
         git push
