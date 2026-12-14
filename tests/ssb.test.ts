@@ -308,14 +308,14 @@ describe('ČD OneTicket record (SSB type 24)', () => {
 	it('reads the inspection flags, which say what has to be checked', () => {
 		const discount = parseSsb(ssb(CD_RICS, 24, oneTicket({ flags: 0x0080 })), REFERENCE);
 		if (discount.data?.kind !== 'cd-oneticket') return;
-		expect(discount.data.informationFlags.checkFareDiscounts).toBe(true);
+		expect(discount.data.informationFlags.cd?.checkFareDiscounts).toBe(true);
 		expect(discount.data.informationFlags.checkPassengerId).toBe(false);
 
 		const id = parseSsb(ssb(CD_RICS, 24, oneTicket({ flags: 0x0001 | 0x2000 })), REFERENCE);
 		if (id.data?.kind !== 'cd-oneticket') return;
 		expect(id.data.informationFlags.checkPassengerId).toBe(true);
-		expect(id.data.informationFlags.reservationOnlyTicket).toBe(true);
-		expect(id.data.informationFlags.checkFareDiscounts).toBe(false);
+		expect(id.data.informationFlags.cd?.reservationOnlyTicket).toBe(true);
+		expect(id.data.informationFlags.cd?.checkFareDiscounts).toBe(false);
 	});
 
 	it('reads the record whoever issued it, not just for ČD', () => {
@@ -544,7 +544,20 @@ describe('information message and sub-types', () => {
 		expect(e.data.informationMessage).toBe(3);
 		expect(e.data.informationFlags.checkPassengerId).toBe(true);
 		expect(e.data.informationFlags.checkPassengerRailPass).toBe(true);
-		expect(e.data.informationFlags.checkFareDiscounts).toBe(false);
+		expect(e.data.informationFlags.otherBits).toBe(0);
+	});
+
+	it("names ČD's bits only on ČD's tickets, and leaves the rest as bits", () => {
+		const other = parseSsb(ssb(82, 2, nonReservation({ informationMessage: 0x0081 })), REFERENCE);
+		if (other.data?.kind !== 'non-reservation') throw new Error('not a non-reservation ticket');
+		expect(other.data.informationFlags.checkPassengerId).toBe(true);
+		expect(other.data.informationFlags.cd).toBeNull();
+		expect(other.data.informationFlags.otherBits).toBe(0x0080);
+
+		const cd = parseSsb(ssb(CD_RICS, 2, nonReservation({ informationMessage: 0x0085 })), REFERENCE);
+		if (cd.data?.kind !== 'non-reservation') throw new Error('not a non-reservation ticket');
+		expect(cd.data.informationFlags.cd?.checkFareDiscounts).toBe(true);
+		expect(cd.data.informationFlags.otherBits).toBe(0x0004);
 	});
 
 	it('reads the pass sub-type, and an open date as no date', () => {

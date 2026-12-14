@@ -55,13 +55,9 @@ interface SsbCommon {
 	pnr: string;
 	issuingDate: string;
 	extraText: string;
-	/**
-	 * What the issuer asks an inspector to check. B.12 defines 1, check the
-	 * passport, and 2, check the railway card; the rest are ČD's, as its
-	 * OneTicket uses them.
-	 */
+	/** What the issuer asks an inspector to check; see SsbInformationFlags. */
 	informationMessage: number;
-	informationFlags: SsbOneTicketFlags;
+	informationFlags: SsbInformationFlags;
 }
 
 export interface SsbNonReservationTicket extends SsbCommon {
@@ -155,13 +151,24 @@ export interface SsbPass extends SsbCommon {
 
 /**
  * The information message as flags, saying what an inspector has to check.
- * The first two are B.12's and the rest ČD's, from its OneTicket. The one
- * seen set on the samples is the fare discount bit, on OneTickets whose face
- * prints a discount.
+ * B.12 defines 1, check the passport, and 2, check the railway card, and
+ * leaves the rest to the issuer.
  */
-export interface SsbOneTicketFlags {
+export interface SsbInformationFlags {
 	checkPassengerId: boolean;
 	checkPassengerRailPass: boolean;
+	/**
+	 * ČD's bits, as its OneTicket uses them, on ČD's tickets and on OneTickets
+	 * whoever issued them; null for anyone else, whose bits mean what that
+	 * issuer says. The one seen set on the samples is the fare discount bit,
+	 * on OneTickets whose face prints a discount.
+	 */
+	cd: SsbCdInformationFlags | null;
+	/** The bits set that nothing above names, zero where there are none. */
+	otherBits: number;
+}
+
+export interface SsbCdInformationFlags {
 	checkFareDiscounts: boolean;
 	securePaper: boolean;
 	checkInCard: boolean;
@@ -374,7 +381,13 @@ function stations(
 }
 
 /** Fields shared by all standard SSB ticket records. */
-function common(d: Bits, issuingDate: Date, extraText: string, informationMessage: number): SsbCommon {
+function common(
+	d: Bits,
+	issuingDate: Date,
+	extraText: string,
+	informationMessage: number,
+	cdBits: boolean
+): SsbCommon {
 	return {
 		specimen: d.bool(14),
 		numAdults: d.int(0, 7),
@@ -384,7 +397,7 @@ function common(d: Bits, issuingDate: Date, extraText: string, informationMessag
 		issuingDate: isoDate(issuingDate),
 		extraText,
 		informationMessage,
-		informationFlags: oneTicketFlags(informationMessage)
+		informationFlags: informationFlags(informationMessage, cdBits)
 	};
 }
 
@@ -460,7 +473,7 @@ function parseNonReservation(d: Bits, issuerRics: number, now: Date): SsbNonRese
 	const cd = issuerRics === CD_RICS ? parseCd(text) : null;
 	return {
 		kind: 'non-reservation',
-		...common(d, issuing, cd ? '' : text, d.int(198, 212)),
+		...common(d, issuing, cd ? '' : text, d.int(198, 212), issuerRics === CD_RICS),
 		returnIncluded: d.bool(118),
 		validityStart: isoDate(plusDays(issuing, d.int(119, 128))),
 		validityEnd: isoDate(plusDays(issuing, d.int(128, 137))),
@@ -477,7 +490,7 @@ function parseReservation(d: Bits, issuerRics: number, now: Date): SsbReservatio
 	const departureDate = plusDays(issuing, d.int(181, 190));
 	return {
 		kind: 'reservation',
-		...common(d, issuing, d.str(274, 436), d.int(260, 274)),
+		...common(d, issuing, d.str(274, 436), d.int(260, 274), issuerRics === CD_RICS),
 		subType: d.int(118, 120),
 		departure: `${isoDate(departureDate)}T${timeOfDay(d.int(190, 201))}`,
 		departureStation: st.from,
@@ -494,7 +507,7 @@ function parseGroup(d: Bits, issuerRics: number, now: Date): SsbGroupTicket {
 	const st = stations(d, issuerRics, 137, 138);
 	return {
 		kind: 'group',
-		...common(d, issuing, d.str(292, 436), d.int(278, 292)),
+		...common(d, issuing, d.str(292, 436), d.int(278, 292), issuerRics === CD_RICS),
 		returnIncluded: d.bool(118),
 		validityStart: isoDate(plusDays(issuing, d.int(119, 128))),
 		validityEnd: isoDate(plusDays(issuing, d.int(128, 137))),
@@ -540,7 +553,7 @@ export function passCountryName(code: number): string {
 	return code > 99 ? (PASS_ZONES[code] ?? `zone ${code}`) : uicCountryName(code);
 }
 
-function parsePass(d: Bits, now: Date): SsbPass {
+function parsePass(d: Bits, issuerRics: number, now: Date): SsbPass {
 	const issuing = issuingDateOf(d, now);
 	const countries: number[] = [d.int(145, 152)];
 	for (const start of [152, 159, 166, 173]) {
@@ -549,7 +562,7 @@ function parsePass(d: Bits, now: Date): SsbPass {
 	}
 	return {
 		kind: 'pass',
-		...common(d, issuing, d.str(195, 435), d.int(181, 195)),
+		...common(d, issuing, d.str(195, 435), d.int(181, 195), issuerRics === CD_RICS),
 		subType: d.int(118, 120),
 		// B.12: 0 is an open date, for a pass still to be activated
 		validityStart: d.int(120, 129) ? isoDate(plusDays(issuing, d.int(120, 129))) : null,
@@ -560,17 +573,28 @@ function parsePass(d: Bits, now: Date): SsbPass {
 	};
 }
 
-function oneTicketFlags(value: number): SsbOneTicketFlags {
+/** B.12's two checks. */
+const B12_CHECKS = 0x0001 | 0x0002;
+/** ČD's further checks, as its OneTicket uses them. */
+const CD_CHECKS = 0x0080 | 0x0100 | 0x0200 | 0x0400 | 0x0800 | 0x1000 | 0x2000;
+
+/** The information message as flags, naming ČD's bits only where they are ČD's. */
+function informationFlags(value: number, cdBits: boolean): SsbInformationFlags {
 	return {
 		checkPassengerId: !!(value & 0x0001),
 		checkPassengerRailPass: !!(value & 0x0002),
-		checkFareDiscounts: !!(value & 0x0080),
-		securePaper: !!(value & 0x0100),
-		checkInCard: !!(value & 0x0200),
-		zoneTravelDocument: !!(value & 0x0400),
-		containsZoneComponent: !!(value & 0x0800),
-		additionalPaymentTicket: !!(value & 0x1000),
-		reservationOnlyTicket: !!(value & 0x2000)
+		cd: cdBits
+			? {
+					checkFareDiscounts: !!(value & 0x0080),
+					securePaper: !!(value & 0x0100),
+					checkInCard: !!(value & 0x0200),
+					zoneTravelDocument: !!(value & 0x0400),
+					containsZoneComponent: !!(value & 0x0800),
+					additionalPaymentTicket: !!(value & 0x1000),
+					reservationOnlyTicket: !!(value & 0x2000)
+				}
+			: null,
+		otherBits: value & ~(B12_CHECKS | (cdBits ? CD_CHECKS : 0))
 	};
 }
 
@@ -600,7 +624,7 @@ function parseCdOneTicket(d: Bits, now: Date): SsbCdOneTicket {
 	const issuing = issuingDateOf(d, now);
 	return {
 		kind: 'cd-oneticket',
-		...common(d, issuing, d.str(212, 422), d.int(198, 212)),
+		...common(d, issuing, d.str(212, 422), d.int(198, 212), true),
 		returnIncluded: d.bool(118),
 		validityStart: isoDate(plusDays(issuing, d.int(119, 128))),
 		validityEnd: isoDate(plusDays(issuing, d.int(128, 137))),
@@ -691,7 +715,7 @@ export function parseSsb(data: Uint8Array, now: Date = new Date()): SsbEnvelope 
 	} else if (ticketType === 3) {
 		envelope.data = parseGroup(body, issuerRics, now);
 	} else if (ticketType === 4) {
-		envelope.data = parsePass(body, now);
+		envelope.data = parsePass(body, issuerRics, now);
 	} else if (ticketType === 24) {
 		envelope.data = parseCdOneTicket(body, now);
 	} else {

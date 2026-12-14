@@ -8,7 +8,7 @@
 		PASS_SUBTYPES,
 		RESERVATION_SUBTYPES,
 		type SsbEnvelope,
-		type SsbOneTicketFlags,
+		type SsbInformationFlags,
 		type SsbStation
 	} from '../tickets/ssb/ssb.ts';
 	import { fmtDate, fmtPrice } from '../tickets/format.ts';
@@ -51,26 +51,19 @@
 		return s.value;
 	}
 
-	/** The bits of an information message that have a name. */
-	const NAMED_CHECKS = 0x0001 | 0x0002 | 0x0080 | 0x0100 | 0x0200 | 0x0400 | 0x0800 | 0x1000 | 0x2000;
-
-	/**
-	 * The checks an information message asks an inspector to make, and the
-	 * value as it stands where it has bits nothing names.
-	 */
-	function inspectionChecks(value: number, f: SsbOneTicketFlags): string[] {
-		const other = value & ~NAMED_CHECKS;
+	/** The checks an information message asks an inspector to make. */
+	function inspectionChecks(f: SsbInformationFlags): string[] {
 		return [
 			f.checkPassengerId ? 'passport' : null,
 			f.checkPassengerRailPass ? 'railway card' : null,
-			f.checkFareDiscounts ? 'fare discount' : null,
-			f.checkInCard ? 'check-in card' : null,
-			f.securePaper ? 'secure paper' : null,
-			f.zoneTravelDocument ? 'zone travel document' : null,
-			f.containsZoneComponent ? 'zone component' : null,
-			f.additionalPaymentTicket ? 'additional payment' : null,
-			f.reservationOnlyTicket ? 'reservation only' : null,
-			other ? `other bits ${other}` : null
+			f.cd?.checkFareDiscounts ? 'fare discount' : null,
+			f.cd?.checkInCard ? 'check-in card' : null,
+			f.cd?.securePaper ? 'secure paper' : null,
+			f.cd?.zoneTravelDocument ? 'zone travel document' : null,
+			f.cd?.containsZoneComponent ? 'zone component' : null,
+			f.cd?.additionalPaymentTicket ? 'additional payment' : null,
+			f.cd?.reservationOnlyTicket ? 'reservation only' : null,
+			f.otherBits ? `other bits ${f.otherBits}` : null
 		].filter((x): x is string => x !== null);
 	}
 
@@ -199,7 +192,7 @@
 					{#if r.countermark}<dt>Countermark</dt>
 						<dd>{r.countermark}</dd>{/if}
 				{/if}
-				{@const checks = inspectionChecks(r.informationMessage, r.informationFlags)}
+				{@const checks = inspectionChecks(r.informationFlags)}
 				{#if checks.length}
 					<dt>Inspection</dt>
 					<dd>{checks.join(', ')}</dd>
