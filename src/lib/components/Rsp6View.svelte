@@ -8,7 +8,7 @@
 		type Rsp6TicketData,
 		type Rsp6RailcardData
 	} from '../tickets/rsp/rsp6.ts';
-	import { fmtDate } from '../tickets/format.ts';
+	import { fmtDate, fmtDuration } from '../tickets/format.ts';
 	import { loadNlcNames, nlcEntry, nlcLabel } from '../tickets/rsp/nlc.ts';
 	import {
 		discountName,
@@ -41,12 +41,6 @@
 		t?.purchase ? `£${(t.purchase.pricePence / 100).toFixed(2)}` : null
 	);
 
-	/** Minutes as hours and minutes, "1 h 30 min". */
-	const duration = (minutes: number) => {
-		const h = Math.floor(minutes / 60);
-		const m = minutes % 60;
-		return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
-	};
 
 	/** zuegli's names for the spec version field, which counts round from 2. */
 	const SPEC_VERSIONS: Record<number, string> = { 2: '2.0', 3: '2.1', 0: '2.2', 1: '2.3' };
@@ -144,7 +138,7 @@
 				<dt>Lasts</dt>
 				<dd>
 					{t.limitedDurationMinutes !== null
-						? `${duration(t.limitedDurationMinutes)} from the start`
+						? `${fmtDuration(t.limitedDurationMinutes)} from the start`
 						: `code ${t.limitedDurationCode}`}
 				</dd>
 			{/if}

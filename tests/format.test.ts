@@ -3,7 +3,7 @@
 
 /** Display formatting shared by the views. */
 import { describe, expect, it } from 'vitest';
-import { fmtStamp, withCode } from '../src/lib/tickets/format.ts';
+import { fmtDuration, fmtStamp, withCode } from '../src/lib/tickets/format.ts';
 
 describe('fmtStamp', () => {
 	it('shows an instant as the wall clock in the zone given', () => {
@@ -31,5 +31,19 @@ describe('withCode', () => {
 	it('shows the code alone, or the caller\'s wording, without a name', () => {
 		expect(withCode(null, 12)).toBe('12');
 		expect(withCode(undefined, 12, 'type 12')).toBe('type 12');
+	});
+});
+
+describe('fmtDuration', () => {
+	it('splits minutes into days, hours and minutes, leaving out the empty ones', () => {
+		expect(fmtDuration(90)).toBe('1 hour 30 minutes');
+		expect(fmtDuration(1440 + 120)).toBe('1 day 2 hours');
+		expect(fmtDuration(1)).toBe('1 minute');
+		expect(fmtDuration(0)).toBe('0 minutes');
+	});
+
+	it('shows parts as given', () => {
+		expect(fmtDuration({ minutes: 90 })).toBe('90 minutes');
+		expect(fmtDuration({ months: 1, days: 2 })).toBe('1 month 2 days');
 	});
 });

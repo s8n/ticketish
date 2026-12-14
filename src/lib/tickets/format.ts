@@ -128,6 +128,40 @@ export const withCode = (
 	unnamed: string = String(code)
 ): string => (name ? `${name} (${code})` : unnamed);
 
+/** A length of time in units, each part optional. */
+export interface DurationParts {
+	years?: number;
+	months?: number;
+	weeks?: number;
+	days?: number;
+	hours?: number;
+	minutes?: number;
+	seconds?: number;
+}
+
+const DURATION_UNITS = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second'] as const;
+
+/**
+ * A duration in words, "1 day 2 hours 30 minutes". A number is minutes, and
+ * is split into days, hours and minutes with the empty ones left out; parts
+ * are shown as given, which keeps a duration that was written as 90 minutes
+ * reading as 90 minutes.
+ */
+export function fmtDuration(duration: number | DurationParts): string {
+	const parts: DurationParts =
+		typeof duration === 'number'
+			? {
+					days: Math.floor(duration / 1440) || undefined,
+					hours: Math.floor((duration % 1440) / 60) || undefined,
+					minutes: duration % 60 || (duration ? undefined : 0)
+				}
+			: duration;
+	return DURATION_UNITS.flatMap((unit) => {
+		const n = parts[`${unit}s`];
+		return n === undefined ? [] : [`${n} ${unit}${n === 1 ? '' : 's'}`];
+	}).join(' ');
+}
+
 /** Drop leading zeros but keep a single one, so "000" reads as "0". */
 export const unpad = (value: string) => value.replace(/^0+(?=\d)/, '');
 

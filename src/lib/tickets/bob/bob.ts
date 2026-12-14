@@ -49,6 +49,7 @@
 import { unzlibSync } from 'fflate';
 import { decodeCbor, isCborMap, cborBytes, cborText, type CborValue } from './cbor.ts';
 import { hex } from '../bytes.ts';
+import { fmtDuration } from '../format.ts';
 
 /**
  * The container version, MTS1's major version. "v" is the version as CBOR
@@ -341,13 +342,16 @@ const DURATION =
 export function describeDuration(value: string): string {
 	const m = DURATION.exec(value);
 	if (!m || value === 'P' || value.endsWith('T')) return value;
-	const units = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second'];
-	const parts = units.flatMap((unit, i) => {
-		const n = m[i + 1];
-		if (n === undefined) return [];
-		return [`${Number(n)} ${unit}${Number(n) === 1 ? '' : 's'}`];
+	const n = (i: number) => (m[i] === undefined ? undefined : Number(m[i]));
+	return fmtDuration({
+		years: n(1),
+		months: n(2),
+		weeks: n(3),
+		days: n(4),
+		hours: n(5),
+		minutes: n(6),
+		seconds: n(7)
 	});
-	return parts.join(' ');
 }
 
 /** The keys of `c_md` that are read into fields. */

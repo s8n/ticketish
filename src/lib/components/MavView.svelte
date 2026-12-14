@@ -4,7 +4,7 @@
 
 	import type { MavTicket } from '../tickets/mav/mav.ts';
 	import { mavStationLabel, validUntil } from '../tickets/mav/mav.ts';
-	import { fmtDateOrNull, fmtPrice, fmtZoned } from '../tickets/format.ts';
+	import { fmtDateOrNull, fmtDuration, fmtPrice, fmtZoned } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel } from '../tickets/uic/rics.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadUicStations } from '../tickets/stations.ts';
@@ -32,21 +32,7 @@
 	const fmtTime = (iso: string | null) => fmtZoned(iso, 'Europe/Budapest');
 
 	/** Validity periods run to days, so minutes alone read badly. */
-	function fmtMinutes(total: number): string | null {
-		if (!total) return null;
-		const days = Math.floor(total / 1440);
-		const hours = Math.floor((total % 1440) / 60);
-		const mins = total % 60;
-		return (
-			[
-				days ? `${days}d` : null,
-				hours ? `${hours}h` : null,
-				mins ? `${mins}min` : null
-			]
-				.filter(Boolean)
-				.join(' ') || '0min'
-		);
-	}
+	const fmtMinutes = (total: number) => (total ? fmtDuration(total) : null);
 
 	/** The class in words, the raw character where it is neither. */
 	const classOf = (c: string) => ({ '1': '1st class', '2': '2nd class' })[c] ?? c;
