@@ -31,6 +31,34 @@
 		FAK: 'Invoice'
 	};
 
+	const JOURNEY_TYPES: Record<string, string> = {
+		oneWay: 'One way',
+		return: 'Return',
+		twoWay: 'Two way'
+	};
+
+	const VALIDITY_TYPES: Record<string, string> = {
+		spaceAndTime: 'For the route and time shown',
+		validation: 'Must be stamped before travel'
+	};
+
+	const ROUTE_TYPES: Record<string, string> = {
+		undefined: 'Not set',
+		routeTicket: 'Route ticket',
+		zoneTicket: 'Zone ticket'
+	};
+
+	const LANGUAGES: Record<string, string> = {
+		DE: 'German',
+		FR: 'French',
+		IT: 'Italian',
+		EN: 'English'
+	};
+
+	/** An enum in words, the name where it has none, nothing for unknown. */
+	const words = (names: Record<string, string>, value: string | undefined) =>
+		value && value !== 'unknown' ? (names[value] ?? value) : null;
+
 	const classLabel = $derived(
 		tariff.travelClass === 'first'
 			? '1st class'
@@ -48,8 +76,12 @@
 	<header>
 		<span class="product-sm">{tariff.product?.name ?? 'SwissPass ticket'}</span>
 		{#if classLabel}<span class="chip">{classLabel}</span>{/if}
-		{#if tariff.tariff}<span class="chip">{tariff.tariff}</span>{/if}
+		{#if words(LANGUAGES, tariff.product?.language)}
+			<span class="soft">{words(LANGUAGES, tariff.product?.language)}</span>
+		{/if}
 	</header>
+
+	{#if data.extra?.specimen}<p class="flag">Specimen</p>{/if}
 
 	{#if tariff.departureStation || tariff.arrivalStation}
 		<RouteLine from={tariff.departureStation} to={tariff.arrivalStation} size="sm" />
@@ -73,8 +105,30 @@
 			<dd>{fmtZurich(tariff.validFrom)}</dd>{/if}
 		{#if tariff.validUntil}<dt>Valid until</dt>
 			<dd>{fmtZurich(tariff.validUntil)}</dd>{/if}
-		{#if tariff.journeyType && tariff.journeyType !== 'unknown'}<dt>Journey</dt>
-			<dd>{tariff.journeyType}</dd>{/if}
+		{#if tariff.returnValidFrom}<dt>Return from</dt>
+			<dd>{fmtZurich(tariff.returnValidFrom)}</dd>{/if}
+		{#if tariff.returnValidUntil}<dt>Return until</dt>
+			<dd>{fmtZurich(tariff.returnValidUntil)}</dd>{/if}
+		{#if words(JOURNEY_TYPES, tariff.journeyType)}<dt>Journey</dt>
+			<dd>{words(JOURNEY_TYPES, tariff.journeyType)}</dd>{/if}
+		{#if words(VALIDITY_TYPES, tariff.validityType)}<dt>Validity</dt>
+			<dd>{words(VALIDITY_TYPES, tariff.validityType)}</dd>{/if}
+		{#if words(ROUTE_TYPES, tariff.routeType)}<dt>Route type</dt>
+			<dd>{words(ROUTE_TYPES, tariff.routeType)}</dd>{/if}
+		{#if tariff.tariff}<dt>FQ code</dt>
+			<dd><code>{tariff.tariff}</code></dd>{/if}
+		{#if tariff.reducedTariff || tariff.nightSurcharge}<dt>Fare</dt>
+			<dd>
+				{[tariff.reducedTariff && 'Reduced', tariff.nightSurcharge && 'night supplement']
+					.filter(Boolean)
+					.join(', ')}
+			</dd>{/if}
+		{#each data.tariffs ?? [] as t, i (i)}
+			<dt>Tariff</dt>
+			<dd>{t.name ?? '–'}{t.passengerCount ? ` × ${t.passengerCount}` : ''}</dd>
+		{/each}
+		{#if tariff.productNumber}<dt>Product no.</dt>
+			<dd><code>{tariff.productNumber}</code></dd>{/if}
 		{#if payment?.price}<dt>Price</dt>
 			<dd>
 				{payment.price}
@@ -85,6 +139,10 @@
 			</dd>{/if}
 		{#if data.ticketId}<dt>Ticket ID</dt>
 			<dd><code>{data.ticketId}</code></dd>{/if}
+		{#if data.extra?.extra}<dt>Note</dt>
+			<dd class="small">{data.extra.extra}</dd>{/if}
+		{#if data.extra?.fallback}<dt>Fallback</dt>
+			<dd>Set</dd>{/if}
 	</dl>
 
 	{#if data.transport?.length}
@@ -118,6 +176,8 @@
 					<dd><code>{traveler.customerNumber}</code></dd>{/if}
 				{#if traveler.swisspassId}<dt>SwissPass ID</dt>
 					<dd><code>{traveler.swisspassId}</code></dd>{/if}
+				{#if traveler.mobileNumber}<dt>Mobile</dt>
+					<dd>{traveler.mobileNumber}</dd>{/if}
 			</dl>
 		</section>
 	{/if}
@@ -132,6 +192,18 @@
 		{/if}
 		{#if sale.sellingTime}<dt>Sold</dt>
 			<dd>{fmtZurich(sale.sellingTime)}</dd>{/if}
+		{#if sale.salePoint}<dt>Sale point</dt>
+			<dd><code>{sale.salePoint}</code></dd>{/if}
+		{#if words(LANGUAGES, sale.language)}<dt>Sale language</dt>
+			<dd>{words(LANGUAGES, sale.language)}</dd>{/if}
+		{#if ticket.keyMeta?.rics || ticket.keyMeta?.keyId}<dt>Signing key</dt>
+			<dd>
+				{[ticket.keyMeta.rics && `RICS ${ticket.keyMeta.rics}`, ticket.keyMeta.keyId && `key ${ticket.keyMeta.keyId}`]
+					.filter(Boolean)
+					.join(', ')}
+			</dd>{/if}
+		{#if ticket.metadata?.version !== undefined}<dt>Format version</dt>
+			<dd>{ticket.metadata.version}</dd>{/if}
 	</dl>
 </div>
 
@@ -169,6 +241,15 @@
 		color: var(--ink-soft);
 		margin-left: 0.3rem;
 		font-size: 0.72rem;
+	}
+	.flag {
+		margin: 0;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--signal-red);
+	}
+	.small {
+		font-size: 0.8rem;
 	}
 	/* The only block heading here that wants air under it. */
 	h4 {
