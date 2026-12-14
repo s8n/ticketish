@@ -475,9 +475,9 @@ describe('a Renfe ticket', () => {
 		expect(trip.operator).toEqual({ scheme: 'rics', code: 1071 });
 	});
 
-	it('names another issuer by its code, which the specification makes a UIC one', async () => {
+	it('names another issuer by its code, as the card header does', async () => {
 		const trip = (await tripFor(renfe(renfeAztec({ company: '09999' }))))!;
-		expect(trip.issuer).toBe('UIC 9999');
+		expect(trip.issuer).toBe('RICS 9999');
 		expect(trip.operator).toEqual({ scheme: 'rics', code: 9999 });
 		// no Renfe block is read under another issuer
 		expect(trip.reference).toBeUndefined();

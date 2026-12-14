@@ -4,7 +4,7 @@
 /** The wallet mapping for SSB1 tickets, as VR issues them. */
 import type { Ssb1Ticket } from '../../tickets/ssb/ssb1.ts';
 import { uicStationName } from '../../tickets/stations.ts';
-import { ricsName } from '../../tickets/uic/rics.ts';
+import { ricsLabel } from '../../tickets/uic/rics.ts';
 import { describeYearlessDay, timeOfDay } from '../../tickets/dates.ts';
 import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
@@ -57,7 +57,7 @@ export function ssb1Trip(ticket: Ssb1Ticket, tables: Tables): TripSummary | null
 
 	return {
 		shape: origin && destination ? 'journey' : 'period',
-		issuer: ricsName(ticket.issuerRics, tables.issuerNames) ?? `RICS ${ticket.issuerRics}`,
+		issuer: ricsLabel(ticket.issuerRics, tables.issuerNames),
 		operator: ricsOperator(ticket.issuerRics),
 		from: origin,
 		to: destination,

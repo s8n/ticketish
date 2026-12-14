@@ -5,7 +5,7 @@
 	import type { MavTicket } from '../tickets/mav/mav.ts';
 	import { mavStationLabel, validUntil } from '../tickets/mav/mav.ts';
 	import { fmtDateOrNull, fmtPrice, fmtZoned } from '../tickets/format.ts';
-	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
+	import { loadIssuerNames, ricsLabel } from '../tickets/uic/rics.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadUicStations } from '../tickets/stations.ts';
 	import { loadMavStations } from '../tickets/mav/stations.ts';
@@ -104,7 +104,7 @@
 			{#if r.seats.length}<dt>Seat{r.seats.length > 1 ? 's' : ''}</dt>
 				<dd>{r.seats.join(', ')}</dd>{/if}
 			{#if r.operatorRics}<dt>Operator</dt>
-				<dd>{ricsName(r.operatorRics, issuerNames.value) ?? `RICS ${r.operatorRics}`}</dd>{/if}
+				<dd>{ricsLabel(r.operatorRics, issuerNames.value)}</dd>{/if}
 			<dt>Ticket type</dt>
 			<dd><code>{hex(r.ticketName)}</code></dd>
 		</dl>

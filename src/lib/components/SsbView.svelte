@@ -12,7 +12,7 @@
 		type SsbStation
 	} from '../tickets/ssb/ssb.ts';
 	import { fmtDate, fmtPrice } from '../tickets/format.ts';
-	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
+	import { loadIssuerNames, ricsLabel } from '../tickets/uic/rics.ts';
 	import { loadUicStations, uicStationName } from '../tickets/stations.ts';
 	import RouteLine from './RouteLine.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
@@ -238,7 +238,7 @@
 		<dt>Ticket type</dt>
 		<dd>{envelope.ticketTypeName} <span class="soft">({envelope.ticketType})</span></dd>
 		<dt>Issuer</dt>
-		<dd>{ricsName(envelope.issuerRics, issuerNames.value) ?? `RICS ${envelope.issuerRics}`}</dd>
+		<dd>{ricsLabel(envelope.issuerRics, issuerNames.value)}</dd>
 		<dt>Version</dt>
 		<dd>{envelope.version} <span class="soft">· key {envelope.keyId}</span></dd>
 	</dl>

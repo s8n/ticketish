@@ -14,7 +14,7 @@
  */
 import type { Component } from 'svelte';
 import type { PkpassInfo, TicketContainer } from '../tickets/types.ts';
-import { ricsName, type IssuerTables } from '../tickets/uic/rics.ts';
+import { ricsLabel, ricsName, type IssuerTables } from '../tickets/uic/rics.ts';
 import { novaOrgLabel, type NovaOrgTable } from '../tickets/swisspass/orgs.ts';
 import { vdvOrgName } from '../tickets/vdv/orgs.ts';
 import { airlineName, type AirlineTable } from '../tickets/bcbp/codes.ts';
@@ -104,17 +104,10 @@ function draw<P extends Record<string, any>>(view: Component<P>, props: NoInfer<
 	return { view, props };
 }
 
-const rics = (
-	code: number | string | null | undefined,
-	fallback: string,
-	{ issuerNames }: IssuerContext
-) =>
-	ricsName(code, issuerNames) ?? (code !== null && code !== undefined ? `RICS ${code}` : fallback);
-
 const containers: { [K in Kind]: ContainerEntry<K> } = {
 	uic9183: {
 		label: (c) => `UIC 918.3 v${c.envelope.envelopeVersion}`,
-		issuer: (c, ctx) => rics(c.envelope.issuerRics || null, 'Unknown issuer', ctx),
+		issuer: (c, { issuerNames }) => ricsLabel(c.envelope.issuerRics || null, issuerNames) ?? 'Unknown issuer',
 		needsIssuerNames: true,
 		chips: (c) => (c.envelope.keyId ? [`key ${c.envelope.keyId}`] : [])
 	},
@@ -149,8 +142,8 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 			// it is the order the pass colour already picks its operator in.
 			return (
 				novaOrgLabel(novaOrgs ?? null, org) ??
-				ricsName(keyRics, issuerNames) ??
-				(keyRics ? `RICS ${keyRics}` : 'SwissPass')
+				ricsLabel(keyRics, issuerNames) ??
+				'SwissPass'
 			);
 		},
 		needsIssuerNames: true,
@@ -170,20 +163,20 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 	},
 	ssb: {
 		label: (c) => `SSB v${c.envelope.version}`,
-		issuer: (c, ctx) => rics(c.envelope.issuerRics, 'SSB', ctx),
+		issuer: (c, { issuerNames }) => ricsLabel(c.envelope.issuerRics, issuerNames) ?? 'SSB',
 		needsIssuerNames: true,
 		render: (c) => draw(SsbView, { envelope: c.envelope })
 	},
 	ssb1: {
 		label: (c) => `SSB1 v${c.ticket.version}`,
-		issuer: (c, ctx) => rics(c.ticket.issuerRics, 'SSB1', ctx),
+		issuer: (c, { issuerNames }) => ricsLabel(c.ticket.issuerRics, issuerNames) ?? 'SSB1',
 		needsIssuerNames: true,
 		render: (c) => draw(Ssb1View, { ticket: c.ticket })
 	},
 	renfe: {
 		label: () => 'Renfe',
 		// the short form is Renfe's own block and names no issuer
-		issuer: (c, ctx) => rics(c.ticket.companyCode, 'Renfe', ctx),
+		issuer: (c, { issuerNames }) => ricsLabel(c.ticket.companyCode, issuerNames) ?? 'Renfe',
 		needsIssuerNames: true,
 		render: (c) => draw(RenfeView, { ticket: c.ticket })
 	},
@@ -204,7 +197,7 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 	},
 	mav: {
 		label: (c) => `MÁV v${c.ticket.version}`,
-		issuer: (c, { issuerNames }) => ricsName(c.ticket.issuerRics, issuerNames) ?? 'MÁV',
+		issuer: (c, { issuerNames }) => ricsLabel(c.ticket.issuerRics, issuerNames) ?? 'MÁV',
 		needsIssuerNames: true,
 		render: (c) => draw(MavView, { ticket: c.ticket })
 	},

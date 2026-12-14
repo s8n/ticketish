@@ -67,3 +67,21 @@ export function ricsName(
 	const own = key ? names?.rics?.[key] : undefined;
 	return eraOrgLabel(names?.era ?? null, n) ?? (own && key ? codeLabel(own, key, 'RICS') : null);
 }
+
+/**
+ * A company code as a reader sees it: the holder's name where the tables
+ * know it, "RICS 1080" where they do not or have not loaded yet, and null
+ * where there is no code at all, so a caller can put its own word there.
+ */
+export function ricsLabel(code: number, names?: IssuerTables | null): string;
+export function ricsLabel(
+	code: number | string | null | undefined,
+	names?: IssuerTables | null
+): string | null;
+export function ricsLabel(
+	code: number | string | null | undefined,
+	names: IssuerTables | null = null
+): string | null {
+	if (code === null || code === undefined || code === '') return null;
+	return ricsName(code, names) ?? `RICS ${code}`;
+}

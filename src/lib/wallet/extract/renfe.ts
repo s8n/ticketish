@@ -4,7 +4,7 @@
 /** The wallet mapping for Renfe tickets. */
 import type { RenfeTicket } from '../../tickets/renfe/renfe.ts';
 import { renfeStationName } from '../../tickets/renfe/stations.ts';
-import { ricsName } from '../../tickets/uic/rics.ts';
+import { ricsLabel } from '../../tickets/uic/rics.ts';
 import { ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 /**
@@ -46,9 +46,7 @@ export function renfeTrip(ticket: RenfeTicket, tables: Tables): TripSummary | nu
 
 	return {
 		shape: 'journey',
-		issuer: operator
-			? (ricsName(operator.code, tables.issuerNames) ?? `UIC ${operator.code}`)
-			: 'Renfe',
+		issuer: (operator && ricsLabel(operator.code, tables.issuerNames)) ?? 'Renfe',
 		operator,
 		// a code with no name is shown as a code, the way the ticket view shows
 		// it: a pass an inspector reads should not guess at a station

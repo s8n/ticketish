@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	loadIssuerNames,
 	loadRicsNames,
+	ricsLabel,
 	ricsName,
 	type RicsTable
 } from '../src/lib/tickets/uic/rics.ts';
@@ -104,12 +105,29 @@ describe('ricsName', () => {
 	});
 
 	it('returns null rather than a placeholder for anything it does not know', async () => {
-		// callers render their own "RICS <n>" fallback
+		// ricsLabel is the fallback every caller shares
 		const names = await loadIssuerNames();
 		expect(ricsName(99999, names)).toBeNull();
 		expect(ricsName(null, names)).toBeNull();
 		expect(ricsName(undefined, names)).toBeNull();
 		expect(ricsName('', names)).toBeNull();
 		expect(ricsName('not a code', names)).toBeNull();
+	});
+});
+
+describe('ricsLabel', () => {
+	it('names a code it knows and writes out one it does not', async () => {
+		const names = await loadIssuerNames();
+		expect(ricsLabel(1071, names)).toBe('Renfe Operadora');
+		expect(ricsLabel(99999, names)).toBe('RICS 99999');
+		// the same wording while the tables are still loading
+		expect(ricsLabel(1071)).toBe('RICS 1071');
+		expect(ricsLabel('0019')).toBe('RICS 0019');
+	});
+
+	it('leaves the word for a missing code to the caller', () => {
+		expect(ricsLabel(null)).toBeNull();
+		expect(ricsLabel(undefined)).toBeNull();
+		expect(ricsLabel('')).toBeNull();
 	});
 });

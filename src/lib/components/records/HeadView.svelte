@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import { headIssuedLocal, type HeadData } from '../../tickets/records/uhead.ts';
-	import { loadIssuerNames, ricsName } from '../../tickets/uic/rics.ts';
+	import { loadIssuerNames, ricsLabel } from '../../tickets/uic/rics.ts';
 	import { fmtDate } from '../../tickets/format.ts';
 	import { table } from '../table.svelte.ts';
 
@@ -20,7 +20,7 @@
 	<dt>Ticket ID</dt>
 	<dd><code>{data.ticketId}</code></dd>
 	<dt>Distributor</dt>
-	<dd>{ricsName(data.distributingRics, issuerNames.value) ?? `RICS ${data.distributingRics}`}</dd>
+	<dd>{ricsLabel(data.distributingRics, issuerNames.value)}</dd>
 	<dt>Issued</dt>
 	<dd>
 		{fmtDate(issued?.local)}

@@ -14,7 +14,7 @@
 	import { timeOfDay } from '../../tickets/dates.ts';
 	import { hex, utf8OrNull } from '../../tickets/bytes.ts';
 	import { docTypeLabel, fmtClass, fmtDate, fmtPrice } from '../../tickets/format.ts';
-	import { loadIssuerNames, ricsName } from '../../tickets/uic/rics.ts';
+	import { loadIssuerNames, ricsLabel, ricsName } from '../../tickets/uic/rics.ts';
 	import { parseDbVia, type ViaCarrier } from '../../tickets/via.ts';
 	import { uicCountryName, isoNumericCountryName } from '../../tickets/countries.ts';
 	import {
@@ -154,7 +154,7 @@
 	/** A company code, named where the tables know it. */
 	const carrierName = (num: unknown, ia5: unknown): string | null =>
 		typeof num === 'number'
-			? (ricsName(num, issuerNames.value) ?? `RICS ${num}`)
+			? ricsLabel(num, issuerNames.value)
 			: typeof ia5 === 'string'
 				? ia5
 				: null;
@@ -509,7 +509,7 @@
 		<dd>
 			{issuing.issuerName ??
 				ricsName(issuing.issuerNum ?? issuing.securityProviderNum, issuerNames.value) ??
-				issuing.issuerNum ??
+				ricsLabel(issuing.issuerNum) ??
 				'unknown'}
 		</dd>
 		{#if issuing.issuerPNR}<dt>Booking ref</dt>

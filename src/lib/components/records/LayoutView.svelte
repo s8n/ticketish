@@ -6,7 +6,7 @@
 	import { fieldLines, type Rct2Moment } from '../../tickets/records/rct2.ts';
 	import { describeMonthDay } from '../../tickets/dates.ts';
 	import { fmtDate } from '../../tickets/format.ts';
-	import { loadIssuerNames, ricsName } from '../../tickets/uic/rics.ts';
+	import { loadIssuerNames, ricsLabel } from '../../tickets/uic/rics.ts';
 	import { table } from '../table.svelte.ts';
 	import RouteLine from '../RouteLine.svelte';
 
@@ -35,9 +35,7 @@
 					['Traveller', summary.traveller],
 					[
 						'Carrier',
-						summary.carrierRics
-							? (ricsName(summary.carrierRics, issuerNames.value) ?? `RICS ${summary.carrierRics}`)
-							: null
+						summary.carrierRics ? ricsLabel(summary.carrierRics, issuerNames.value) : null
 					],
 					['Class', summary.travelClass],
 					['Price', summary.price],
