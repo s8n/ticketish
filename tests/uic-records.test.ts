@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { parseUic9183 } from '../src/lib/tickets/uic/envelope9183.ts';
-import type { HeadData } from '../src/lib/tickets/records/uhead.ts';
+import { headIssuedLocal, type HeadData } from '../src/lib/tickets/records/uhead.ts';
 import type { LayoutData } from '../src/lib/tickets/records/utlay.ts';
 import { uicEnvelope, uicHead, uicLayout, uicRecord } from './helpers/build.ts';
 
@@ -50,6 +50,33 @@ describe('U_HEAD flags', () => {
 			expect(data.flags.editedByAgent).toBe(true);
 			expect(data.specimenSuspect).toBe(true);
 		}
+	});
+});
+
+describe('U_HEAD issuing time', () => {
+	const issued = (rics: number) => {
+		const body = uicHead({ rics, issued: '15012024' + '0930' });
+		const c = parsePayload(uicEnvelope(rics, uicRecord('U_HEAD', 1, body)));
+		if (c.kind !== 'uic9183') throw new Error('not a 918.3 envelope');
+		return c.envelope.records[0].data as HeadData;
+	};
+
+	it('reads a UTC issuer as an instant and shows it in its own zone', () => {
+		const h = issued(1181);
+		expect(h.issuedAt).toBe('2024-01-15T09:30:00Z');
+		expect(headIssuedLocal(h)).toEqual({ local: '2024-01-15T10:30', zone: 'Europe/Vienna' });
+	});
+
+	it('keeps a local issuer as the wall clock it wrote', () => {
+		const h = issued(1080);
+		expect(h.issuedAt).toBe('2024-01-15T09:30');
+		expect(headIssuedLocal(h)).toEqual({ local: '2024-01-15T09:30', zone: 'Europe/Berlin' });
+	});
+
+	it('does not name a zone for an issuer it does not know', () => {
+		const h = issued(9999);
+		expect(h.issuedZone).toBeNull();
+		expect(headIssuedLocal(h)).toEqual({ local: '2024-01-15T09:30', zone: null });
 	});
 });
 

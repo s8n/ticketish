@@ -4,7 +4,7 @@
 /** The wallet mapping for UIC 918.3 and DOSIPAS: FCB first, DB's 0080BL where it is silent. */
 import type { ParsedRecord } from '../../tickets/types.ts';
 import type { DbBlData } from '../../tickets/records/dbbl.ts';
-import type { HeadData } from '../../tickets/records/uhead.ts';
+import { headIssuedLocal, type HeadData } from '../../tickets/records/uhead.ts';
 import type { FlexData } from '../../tickets/records/uflex.ts';
 import {
 	type DocumentSummary,
@@ -192,7 +192,8 @@ export function uicTrip(
 	if (head) {
 		const h = head.data as HeadData;
 		if (h.ticketId) parts.ticketId ??= h.ticketId;
-		if (h.issuedAt) details.push({ label: 'Issued', value: h.issuedAt.replace('T', ' ') });
+		const issued = headIssuedLocal(h);
+		if (issued) details.push({ label: 'Issued', value: issued.local.replace('T', ' ') });
 	}
 
 	// Nothing to put on a pass but a barcode: better to offer no pass at all.
