@@ -19,6 +19,29 @@
 	/** BoB stamps are UTC where they say so, and read in Swedish time. */
 	const stamp = (value: string | null) => fmtStamp(value, 'Europe/Stockholm');
 
+	/** A participant id with its name, where the register has one. */
+	const participant = (id: string | null) => (id ? bobParticipantLabel(id) : null);
+
+	/** MTS3's three version counters, in the order the spec lists them. */
+	const VERSION_NAMES: [key: string, name: string][] = [
+		['c_vn', 'name space'],
+		['c_vm', 'macros'],
+		['c_vt', 'TICKLE']
+	];
+	const versionText = (versions: Record<string, string>) => {
+		const known = VERSION_NAMES.filter(([k]) => versions[k] !== undefined).map(
+			([k, name]) => `${name} ${versions[k]}`
+		);
+		const other = Object.entries(versions)
+			.filter(([k]) => !VERSION_NAMES.some(([known]) => known === k))
+			.map(([k, v]) => `${k} ${v}`);
+		return [...known, ...other].join(', ') || null;
+	};
+
+	/** A JWK by its key type and curve, the parts a reader can place. */
+	const keyText = (key: Record<string, string>) =>
+		[key.kty, key.crv].filter(Boolean).join(' ') || 'present';
+
 	const passengerText = (p: { category: string | null; count: string | null }) =>
 		[p.count, p.category].filter(Boolean).join(' × ') || null;
 </script>
@@ -49,6 +72,10 @@
 				{/if}
 				<dt>Issued by</dt>
 				<dd>{bobParticipantLabel(claim.participantId)}</dd>
+				{#if versionText(claim.definitionVersions)}
+					<dt>Definitions</dt>
+					<dd>{versionText(claim.definitionVersions)}</dd>
+				{/if}
 			</dl>
 
 			{#if claim.condition}
@@ -65,11 +92,61 @@
 		<dd>
 			{ticket.issuer.algorithm ?? '–'}, expires {stamp(ticket.issuer.expires)}
 		</dd>
+		{#if ticket.issuer.notBefore}
+			<dt>Not before</dt>
+			<dd>{stamp(ticket.issuer.notBefore)}</dd>
+		{/if}
+		{#if ticket.issuer.issuerId}
+			<dt>Signed by</dt>
+			<dd>{participant(ticket.issuer.issuerId)}</dd>
+		{/if}
+		{#if ticket.issuer.keyId}
+			<dt>Issuer key</dt>
+			<dd class="mono">{ticket.issuer.keyId}</dd>
+		{/if}
+		{#if ticket.issuer.tokenPublicKey}
+			<dt>Token key</dt>
+			<dd>{keyText(ticket.issuer.tokenPublicKey)}, a token signature is needed as well</dd>
+		{/if}
+		{#if ticket.issuer.deviceSignatureProvider}
+			<dt>Device signer</dt>
+			<dd>{participant(ticket.issuer.deviceSignatureProvider)}</dd>
+		{/if}
+		{#if ticket.issuer.deviceSignatureId}
+			<dt>Bound to device</dt>
+			<dd class="mono">{ticket.issuer.deviceSignatureId}</dd>
+		{/if}
+		<dt>Format</dt>
+		<dd>MTS1 {ticket.containerVersion}{#if ticket.issuer.miv}.{ticket.issuer.miv}{/if}</dd>
 		<dt>Device signature</dt>
 		{#if ticket.device}
 			<dd>
 				{ticket.device.algorithm ?? '–'}, stamped {stamp(ticket.device.signedAt)}
 			</dd>
+			{#if ticket.device.deviceId}
+				<dt>Device</dt>
+				<dd class="mono">{ticket.device.deviceId}</dd>
+			{/if}
+			{#if ticket.device.keyId}
+				<dt>Device key</dt>
+				<dd class="mono">{ticket.device.keyId}</dd>
+			{/if}
+			{#if ticket.device.appId}
+				<dt>App</dt>
+				<dd>{participant(ticket.device.appId)}</dd>
+			{/if}
+			{#if ticket.device.userAgent}
+				<dt>User agent</dt>
+				<dd class="mono">{ticket.device.userAgent}</dd>
+			{/if}
+			{#if ticket.device.location}
+				<dt>Location</dt>
+				<dd class="mono">{ticket.device.location}</dd>
+			{/if}
+			{#if ticket.device.proximity}
+				<dt>Proximity</dt>
+				<dd class="mono">{ticket.device.proximity}</dd>
+			{/if}
 		{:else}
 			<dd>None, the issuer signature is the outer layer</dd>
 		{/if}
@@ -115,6 +192,11 @@
 		font-size: 0.75rem;
 		word-break: break-all;
 		color: var(--ink-soft);
+	}
+	.mono {
+		font-family: var(--font-mono);
+		font-size: 0.82rem;
+		word-break: break-all;
 	}
 	.sig {
 		border-top: 1px dotted var(--paper-edge);

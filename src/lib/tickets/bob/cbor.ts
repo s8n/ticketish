@@ -155,11 +155,20 @@ export function isCborMap(value: CborValue): value is { [key: string]: CborValue
 	return !ArrayBuffer.isView(value) && !Array.isArray(value);
 }
 
-/** A map entry as text, or null when it is absent or some other type. */
+/**
+ * A map entry as text, or null when it is absent or some other type.
+ *
+ * A number is written out as text. The specifications type several fields
+ * one way in the prose and the other in the schema (`miv` is a number in
+ * MTS1's list and a string in its JSON schema, `tra` a number where MTS3's
+ * own example writes "1"), so an issuer following either is read the same.
+ */
 export function cborText(map: CborValue, key: string): string | null {
 	if (!isCborMap(map)) return null;
 	const value = map[key];
-	return typeof value === 'string' ? value : null;
+	if (typeof value === 'string') return value;
+	if (typeof value === 'number' || typeof value === 'bigint') return String(value);
+	return null;
 }
 
 /** A map entry as a byte string, or null when it is absent or some other type. */

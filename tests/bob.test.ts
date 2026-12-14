@@ -118,6 +118,42 @@ describe('BoB parsing', () => {
 		expect(ticket.claims[0].ticketId).toBe('TEST001');
 	});
 
+	it('reads the optional header fields of both layers', () => {
+		const ticket = parseBob(
+			buildBob({
+				issuer: {
+					nbf: '20300301T000000Z',
+					tpk: { kty: 'EC', crv: 'P-256', x: 'eA', y: 'eQ' }
+				},
+				device: { prx: 'beacon', loc: '55.6,13.0', ua: 7 }
+			})
+		);
+		expect(ticket.issuer.notBefore).toBe('2030-03-01T00:00:00Z');
+		expect(ticket.issuer.tokenPublicKey).toEqual({ kty: 'EC', crv: 'P-256', x: 'eA', y: 'eQ' });
+		expect(ticket.issuer.deviceSignatureProvider).toBe('99');
+		expect(ticket.issuer.keyId).toBe('TestKeyId1');
+		expect(ticket.device?.proximity).toBe('beacon');
+		expect(ticket.device?.location).toBe('55.6,13.0');
+		// ua is a number in MTS1, and read as text like the rest
+		expect(ticket.device?.userAgent).toBe('7');
+		expect(ticket.device?.deviceId).toBe('VEVTVERFVklDRQ');
+		expect(ticket.device?.appId).toBe('99');
+	});
+
+	it('reads numbers where the header has text', () => {
+		const ticket = parseBob(buildBob({ issuer: { miv: 7, iid: 99 }, device: null }));
+		expect(ticket.issuer.miv).toBe('7');
+		expect(ticket.issuer.issuerId).toBe('99');
+		expect(ticket.issuer.tokenPublicKey).toBeNull();
+		expect(ticket.issuer.notBefore).toBeNull();
+	});
+
+	it('reads the definition versions written as numbers', () => {
+		const claim = { ...(bobClaim() as object), c_vn: 5, c_vm: 21, c_vt: 1 };
+		const [read] = parseBob(buildBob({ claims: [claim] })).claims;
+		expect(read.definitionVersions).toEqual({ c_vn: '5', c_vm: '21', c_vt: '1' });
+	});
+
 	it('widens an offset along with the rest of the timestamp', () => {
 		const ticket = parseBob(buildBob({ issuer: { exp: '20300401T020000+0200' } }));
 		expect(ticket.issuer.expires).toBe('2030-04-01T02:00:00+02:00');

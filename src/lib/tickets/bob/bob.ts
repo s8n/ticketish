@@ -74,6 +74,12 @@ export interface BobDeviceSignature {
 	signedAt: string | null;
 	/** The issuing app, by participant id. */
 	appId: string | null;
+	/** Proximity data the device picked up from devices nearby. */
+	proximity: string | null;
+	/** Where the device was, as WGS84 decimal "latitude,longitude". */
+	location: string | null;
+	/** A user agent id the app provider publishes through BoB's Device API. */
+	userAgent: string | null;
 	signature: string;
 }
 
@@ -86,12 +92,20 @@ export interface BobIssuerSignature {
 	keyId: string | null;
 	/** When the issuer signature stops being accepted. */
 	expires: string | null;
+	/** When it starts being accepted, for a bundle issued ahead of its use. */
+	notBefore: string | null;
 	/** Participant id of whoever provides the device signature above. */
 	deviceSignatureProvider: string | null;
 	/** The device id the device signature is expected to carry. */
 	deviceSignatureId: string | null;
-	/** Undocumented here, carried through as it appears. */
+	/** The MTS1 minor version the ticket complies with; `v` is the major. */
 	miv: string | null;
+	/**
+	 * The token's public key, a JWK, when the ticket also needs a detached
+	 * signature from the token holding the private half. Its members are
+	 * kept as text: kty, crv, x and y for EC, kty, n and e for RSA.
+	 */
+	tokenPublicKey: Record<string, string> | null;
 	signature: string;
 }
 
@@ -133,8 +147,9 @@ export interface BobClaim {
 	passengers: BobPassengers[];
 	condition: BobTravelCondition | null;
 	/**
-	 * Which versions of the participant's definition files the claims were
-	 * written against, by the c_v* keys that carry them.
+	 * Which versions the claims were written against, by the c_v* keys that
+	 * carry them: c_vn the coordinated name space serial, c_vm the macro
+	 * definitions serial, c_vt the TICKLE language version (MTS3 2.2).
 	 */
 	definitionVersions: Record<string, string>;
 	/** Claim keys with no mapping here, so nothing signed is hidden. */
@@ -279,8 +294,9 @@ function readClaim(participantId: string, value: CborValue): BobClaim {
 	for (const [key, entry] of Object.entries(value)) {
 		if (key === 'c_tc' && typeof entry === 'string') {
 			claim.condition = parseTravelCondition(entry);
-		} else if (/^c_v[a-z]$/.test(key) && typeof entry === 'string') {
-			claim.definitionVersions[key] = entry;
+		} else if (/^c_v[a-z]$/.test(key) && cborText(value, key) !== null) {
+			// MTS3's schema has these as numbers and its example as text
+			claim.definitionVersions[key] = String(entry);
 		} else if (key === 'c_md' && Array.isArray(entry)) {
 			for (const item of entry) {
 				if (!isCborMap(item)) continue;
@@ -297,6 +313,17 @@ function readClaim(participantId: string, value: CborValue): BobClaim {
 		}
 	}
 	return claim;
+}
+
+/** A JWK's members as text, or null when the value is not a map. */
+function jwk(value: CborValue | undefined): Record<string, string> | null {
+	if (value === undefined || !isCborMap(value)) return null;
+	const out: Record<string, string> = {};
+	for (const key of Object.keys(value)) {
+		const text = cborText(value, key);
+		if (text !== null) out[key] = text;
+	}
+	return out;
 }
 
 /**
@@ -364,6 +391,9 @@ export function parseBob(data: Uint8Array): BobTicket {
 			keyId: cborText(device[0], 'kid'),
 			signedAt: expandTimestamp(cborText(device[0], 't')),
 			appId: cborText(device[0], 'app'),
+			proximity: cborText(device[0], 'prx'),
+			location: cborText(device[0], 'loc'),
+			userAgent: cborText(device[0], 'ua'),
 			signature: hex(device[2])
 		},
 		issuer: {
@@ -371,9 +401,11 @@ export function parseBob(data: Uint8Array): BobTicket {
 			issuerId: cborText(issuerHeader, 'iid'),
 			keyId: cborText(issuerHeader, 'kid'),
 			expires: expandTimestamp(cborText(issuerHeader, 'exp')),
+			notBefore: expandTimestamp(cborText(issuerHeader, 'nbf')),
 			deviceSignatureProvider: cborText(issuerHeader, 'dsp'),
 			deviceSignatureId: cborText(issuerHeader, 'dsi'),
 			miv: cborText(issuerHeader, 'miv'),
+			tokenPublicKey: jwk(issuerHeader['tpk']),
 			signature: hex(issuerSig)
 		},
 		claims
