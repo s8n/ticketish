@@ -77,6 +77,20 @@ describe('VDV tickets', () => {
 		expect(vdvServiceClassName(3)).toBeUndefined();
 	});
 
+	it('reads the travellers who come along', () => {
+		const data = BASIC_DATA.slice();
+		data.set([1, 3, 2, 1], 2); // three of type 1, one of type 2
+		const built = buildVdv({ header: HEADER, productData: tlv(0xda, data) });
+		const basic = parseVdv(built.barcode, built.caKeys).tickets[0].productData[0].basic;
+		expect(basic?.coTravellers).toEqual([
+			{ passengerType: 1, count: 3 },
+			{ passengerType: 2, count: 1 }
+		]);
+
+		const own = buildVdv({ header: HEADER, productData: tlv(0xda, BASIC_DATA) });
+		expect(parseVdv(own.barcode, own.caKeys).tickets[0].productData[0].basic?.coTravellers).toEqual([]);
+	});
+
 	it('names payment types by the VDV-KA code table', () => {
 		const payment = (code: number) => {
 			const data = BASIC_DATA.slice();

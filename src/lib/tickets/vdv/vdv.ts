@@ -331,6 +331,8 @@ const SERVICE_CLASSES: Record<number, string> = { 1: '1. Klasse', 2: '2. Klasse'
 export interface VdvBasicData {
 	paymentType: number;
 	passengerType: number;
+	/** Efs_Mitnahme 1 and 2: further travellers on the ticket, by type. Empty pairs are left out. */
+	coTravellers: VdvCoTravellers[];
 	transportCategory: number;
 	serviceClass: number;
 	/** Price in euro cents, null when the field is empty. */
@@ -339,6 +341,11 @@ export interface VdvBasicData {
 	vatRate: number;
 	priceLevel: number;
 	internalProductNumber: number;
+}
+
+export interface VdvCoTravellers {
+	passengerType: number;
+	count: number;
 }
 
 export const vdvPaymentTypeName = (code: number): string | undefined => PAYMENT_TYPES[code];
@@ -350,6 +357,10 @@ function parseBasicData(d: Uint8Array): VdvBasicData {
 	return {
 		paymentType: d[0],
 		passengerType: d[1],
+		coTravellers: [
+			{ passengerType: d[2], count: d[3] },
+			{ passengerType: d[4], count: d[5] }
+		].filter((c) => c.passengerType || c.count),
 		transportCategory: d[6],
 		serviceClass: d[7],
 		price: price || null,

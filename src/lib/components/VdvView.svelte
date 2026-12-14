@@ -153,6 +153,14 @@
 								<dt>Passenger type</dt>
 								<dd>{b.passengerType}</dd>
 							{/if}
+							{#if b.coTravellers.length}
+								<dt>Also travelling</dt>
+								<dd>
+									{#each b.coTravellers as c, ci (ci)}
+										{#if ci}, {/if}{c.count} × passenger type {c.passengerType}
+									{/each}
+								</dd>
+							{/if}
 							{#if b.serviceClass}
 								<dt>Class</dt>
 								<dd>{@render coded(vdvServiceClassName(b.serviceClass), b.serviceClass)}</dd>
