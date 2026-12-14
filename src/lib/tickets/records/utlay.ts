@@ -29,13 +29,29 @@ const ONE_INDEXED_RICS = new Set([
 	60, 1060, 1160, 84, 1084, 1184, 3268, 5188, 9901, 3095, 3606, 3306, 3626, 1174, 1088, 3602
 ]);
 
+/**
+ * Snälltåget's envelope names no issuer, RICS 0, and its layout is tagged
+ * "RTC2". Its fields sit one column right of the RCT2 slots they fill: a
+ * ticket's fields start at 19, 53, 2, 8, 14, 35 and 59 where RCT2 puts its
+ * boxes at 18, 52, 1, 7, 13, 34 and 58. Both halves of the key are needed:
+ * DSB also writes "RTC2" under its own RICS, and an envelope with no issuer
+ * says nothing on its own about how it numbers columns.
+ */
+function isUnnamedRtc2(ctx: RecordContext, standard: string): boolean {
+	return ctx.issuerRics === 0 && standard === 'RTC2';
+}
+
 const utf8 = new TextDecoder('utf-8');
 
 function parseLayout(record: RawRecord, ctx: RecordContext): LayoutData {
 	const d = record.data;
 	if (d.length < 8) throw new Error('U_TLAY too short');
-	const offsetX = ctx.issuerRics !== undefined && ONE_INDEXED_RICS.has(ctx.issuerRics) ? -1 : 0;
 	const standard = ascii(d.subarray(0, 4));
+	const offsetX =
+		(ctx.issuerRics !== undefined && ONE_INDEXED_RICS.has(ctx.issuerRics)) ||
+		isUnnamedRtc2(ctx, standard)
+			? -1
+			: 0;
 	const fieldCount = parseInt(ascii(d.subarray(4, 8)), 10);
 	const fields: LayoutField[] = [];
 	let off = 8;

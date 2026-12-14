@@ -122,6 +122,20 @@ describe('U_TLAY printed layout', () => {
 		const b = shifted.envelope.records[0].data as LayoutData;
 		expect(b.fields[0].column).toBe(a.fields[0].column - 1);
 	});
+
+	it('shifts an RTC2 layout in an envelope that names no issuer', () => {
+		const rtc2 = 'RTC2' + layout.slice(4);
+		const column = (rics: number, body: string) => {
+			const c = parsePayload(uicEnvelope(rics, uicRecord('U_TLAY', 1, body)));
+			if (c.kind !== 'uic9183') throw new Error('not a 918.3 envelope');
+			return (c.envelope.records[0].data as LayoutData).fields[0].column;
+		};
+		const base = column(1080, layout);
+		expect(column(0, rtc2)).toBe(base - 1);
+		// either half alone leaves the columns as written
+		expect(column(0, layout)).toBe(base);
+		expect(column(1186, rtc2)).toBe(base);
+	});
 });
 
 describe('918.3 envelope', () => {
