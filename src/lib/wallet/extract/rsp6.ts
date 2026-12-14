@@ -60,9 +60,11 @@ export function rsp6Trip(ticket: Rsp6Ticket, tables: Tables): TripSummary | null
 
 	details.push({ label: 'Fare', value: `${t.fareLabel} (Lennon ${t.lennonTicketType})` });
 	if (t.childTicket) details.push({ label: 'Passenger', value: 'child' });
-	if (t.purchase?.daysOfValidity) {
+	if (t.purchase) {
+		// zuegli reads the field as the days less one and rsp6-decoder as the
+		// days, both with 0 as one day, so past 0 it is either, as the view says
 		const days = t.purchase.daysOfValidity;
-		details.push({ label: 'Validity', value: `${days} day${days > 1 ? 's' : ''}` });
+		details.push({ label: 'Validity', value: days ? `${days} or ${days + 1} days` : '1 day' });
 	}
 	if (t.routeCode) details.push({ label: 'Route code', value: String(t.routeCode) });
 	if (t.restrictionCode) details.push({ label: 'Restriction', value: t.restrictionCode });
