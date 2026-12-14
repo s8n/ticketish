@@ -88,7 +88,12 @@ export interface VdvTicket {
 	locationOrgId: number;
 	samId: number;
 	samVersion: number;
+	/** The SAM's sequence numbers, before and after the version byte. */
+	samSequenceNumber1: number;
+	samSequenceNumber2: number;
 	productData: VdvProductDataElement[];
+	/** Product-specific transaction data (0x8A), hex, empty when the element is. */
+	productTransactionHex: string;
 }
 
 export interface VdvBarcode {
@@ -582,9 +587,12 @@ function parseTicket(data: Uint8Array): VdvTicket {
 		locationType: commonTransaction[11],
 		locationNumber: int(commonTransaction, 12, 15),
 		locationOrgId: int(commonTransaction, 15, 17),
-		samId: int(issueData, 9, 12),
+		samSequenceNumber1: int(issueData, 0, 4),
 		samVersion: issueData[4],
-		productData: parseProductData(product.item.value)
+		samSequenceNumber2: int(issueData, 5, 9),
+		samId: int(issueData, 9, 12),
+		productData: parseProductData(product.item.value),
+		productTransactionHex: hex(productTransaction.item.value)
 	};
 }
 

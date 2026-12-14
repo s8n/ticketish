@@ -77,6 +77,8 @@
 				{/if}
 				<dt>SAM</dt>
 				<dd><code>{t.samId}</code> <span class="soft">v{t.samVersion}</span></dd>
+				<dt>SAM sequence</dt>
+				<dd><code>{t.samSequenceNumber1}</code> · <code>{t.samSequenceNumber2}</code></dd>
 				<dt>Spec version</dt>
 				<dd>{t.version}</dd>
 			</dl>
@@ -226,6 +228,15 @@
 					</details>
 				{/if}
 			{/each}
+
+			{#if t.productTransactionHex}
+				<details class="element">
+					<summary>
+						Product transaction data <span class="soft">({t.productTransactionHex.length / 2} bytes)</span>
+					</summary>
+					<code class="hex-block readout">{t.productTransactionHex}</code>
+				</details>
+			{/if}
 		</section>
 	{/each}
 

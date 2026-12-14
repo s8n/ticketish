@@ -53,6 +53,8 @@ export interface VdvTicketParts {
 	productData: Uint8Array;
 	commonTransaction?: Uint8Array;
 	issueData?: Uint8Array;
+	/** Value of the 0x8A product transaction element. */
+	productTransaction?: Uint8Array;
 }
 
 /** VDV compact date-time. */
@@ -111,7 +113,7 @@ export function vdvTicketMessage(parts: VdvTicketParts): Uint8Array {
 			parts.header,
 			tlv(0x85, productData),
 			commonTransaction,
-			tlv(0x8a, new Uint8Array(4)),
+			tlv(0x8a, parts.productTransaction ?? new Uint8Array(4)),
 			issueData,
 			trailer
 		);

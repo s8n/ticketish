@@ -68,6 +68,22 @@ describe('VDV tickets', () => {
 		expect(t.version).toBe('1.10.7');
 	});
 
+	it('reads the SAM sequence numbers and the product transaction data', () => {
+		const issueData = new Uint8Array([0, 0, 1, 0, 2, 0, 0, 1, 1, 0, 0, 9]);
+		const withIssue = buildVdv({
+			header: HEADER,
+			productData: tlv(0xda, BASIC_DATA),
+			issueData,
+			productTransaction: new Uint8Array([0xab, 0xcd])
+		});
+		const t = parseVdv(withIssue.barcode, withIssue.caKeys).tickets[0];
+		expect(t.samSequenceNumber1).toBe(256);
+		expect(t.samVersion).toBe(2);
+		expect(t.samSequenceNumber2).toBe(257);
+		expect(t.samId).toBe(9);
+		expect(t.productTransactionHex).toBe('abcd');
+	});
+
 	it('decodes the basic data element', () => {
 		const result = parseVdv(built.barcode, built.caKeys);
 		const element = result.tickets[0].productData.find((e) => e.tag === 0xda);
