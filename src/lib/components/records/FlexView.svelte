@@ -7,6 +7,7 @@
 		addOnValidity,
 		summarizeFcb,
 		type FcbTicket,
+		type TrainBinding,
 		type Traveler
 	} from '../../tickets/model.ts';
 	import type { Choice } from '../../tickets/asn1/index.ts';
@@ -14,7 +15,7 @@
 	import { hex, utf8OrNull } from '../../tickets/bytes.ts';
 	import { docTypeLabel, fmtClass, fmtDate, fmtPrice } from '../../tickets/format.ts';
 	import { loadIssuerNames, ricsName } from '../../tickets/uic/rics.ts';
-	import { parseDbVia } from '../../tickets/via.ts';
+	import { parseDbVia, type ViaCarrier } from '../../tickets/via.ts';
 	import { uicCountryName, isoNumericCountryName } from '../../tickets/countries.ts';
 	import {
 		isUicCodeTable,
@@ -290,6 +291,32 @@
 	};
 </script>
 
+{#snippet leg(
+	st: { from?: string; to?: string },
+	bindings: TrainBinding[],
+	via: ViaCarrier[] | null,
+	desc: string | undefined,
+	routeRow: boolean
+)}
+	{#if st.from || st.to}
+		<RouteLine from={st.from} to={st.to} />
+	{/if}
+	{#if bindings.length}
+		<!-- The bound route belongs with the trains, so it moves inside the stamp. -->
+		<ZugbindungStrip {bindings} {via} viaTitle={desc} />
+	{:else if via}
+		<div class="via-block" title={desc}>
+			<span class="via-label">Via</span>
+			<ViaRoute route={via} />
+		</div>
+	{:else if routeRow && desc}
+		<dl class="fields">
+			<dt>Route</dt>
+			<dd class="small">{desc}</dd>
+		</dl>
+	{/if}
+{/snippet}
+
 <div class="flex-view">
 	{#each docs as doc, i (i)}
 		{@const st = stations(doc.data)}
@@ -306,50 +333,20 @@
 				{#if fmtClass(doc.data.classCode as string)}<span class="chip">{fmtClass(doc.data.classCode as string)}</span>{/if}
 			</header>
 
-			{#if st.from || st.to}
-				<RouteLine from={st.from} to={st.to} />
-			{/if}
+			<!-- the outbound route, where nothing names it, is a row of the list below -->
+			{@render leg(st, doc.trainBindings, via, doc.data.validRegionDesc as string | undefined, false)}
 
-			{#if doc.trainBindings.length}
-				<!-- The bound route belongs with the trains, so it moves inside the stamp. -->
-				<ZugbindungStrip
-					bindings={doc.trainBindings}
-					{via}
-					viaTitle={doc.data.validRegionDesc as string}
-				/>
-			{:else if via}
-				<div class="via-block" title={doc.data.validRegionDesc as string}>
-					<span class="via-label">Via</span>
-					<ViaRoute route={via} />
-				</div>
-			{/if}
-
-			{#if doc.data.returnDescription}
-				{@const back = doc.data.returnDescription}
-				{@const backSt = stations({ ...back, stationCodeTable: doc.data.stationCodeTable })}
-				{@const backVia = parseDbVia(back.validReturnRegionDesc ?? '', issuerNames.value)}
+			{#if doc.returnDocument}
+				{@const back = doc.returnDocument}
 				<div class="return">
 					<h4 class="block-title">Return</h4>
-					{#if backSt.from || backSt.to}
-						<RouteLine from={backSt.from} to={backSt.to} />
-					{/if}
-					{#if doc.returnBindings.length}
-						<ZugbindungStrip
-							bindings={doc.returnBindings}
-							via={backVia}
-							viaTitle={back.validReturnRegionDesc}
-						/>
-					{:else if backVia}
-						<div class="via-block" title={back.validReturnRegionDesc}>
-							<span class="via-label">Via</span>
-							<ViaRoute route={backVia} />
-						</div>
-					{:else if back.validReturnRegionDesc}
-						<dl class="fields">
-							<dt>Route</dt>
-							<dd class="small">{back.validReturnRegionDesc}</dd>
-						</dl>
-					{/if}
+					{@render leg(
+						stations(back),
+						doc.returnBindings,
+						parseDbVia(back.validReturnRegionDesc ?? '', issuerNames.value),
+						back.validReturnRegionDesc,
+						true
+					)}
 				</div>
 			{/if}
 

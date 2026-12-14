@@ -130,6 +130,11 @@ export interface DocumentSummary {
 	trainBindings: TrainBinding[];
 	/** The trains the return is bound to, from an open ticket's return description. */
 	returnBindings: TrainBinding[];
+	/**
+	 * An open ticket's return description, with the document's station code
+	 * table, which its station numbers are in.
+	 */
+	returnDocument?: FcbDocument & ReturnDescription;
 	validFrom?: string; // ISO local date-time
 	validUntil?: string;
 }
@@ -156,6 +161,31 @@ function dateTime(base: Date, days: number | undefined, mins: number | undefined
 	if (days === undefined && mins === undefined) return undefined;
 	const date = offsetDate(base, days ?? 0);
 	return mins !== undefined ? `${date}T${timeOfDay(mins)}` : date;
+}
+
+/** The day and minute offsets an open ticket, a pass and an add-on date themselves by. */
+interface ValidityOffsets {
+	validFromDay?: number;
+	validFromTime?: number;
+	validUntilDay?: number;
+	validUntilTime?: number;
+}
+
+/**
+ * Validity counted from the issuing date: validFromDay from the issuing date
+ * and validUntilDay from the valid-from date.
+ */
+function offsetValidity(
+	issued: Date,
+	v: ValidityOffsets
+): { validFrom?: string; validUntil?: string } {
+	return {
+		validFrom: dateTime(issued, v.validFromDay, v.validFromTime),
+		validUntil:
+			v.validUntilDay !== undefined || v.validUntilTime !== undefined
+				? dateTime(issued, (v.validFromDay ?? 0) + (v.validUntilDay ?? 0), v.validUntilTime)
+				: undefined
+	};
 }
 
 interface TrainLink {
@@ -228,16 +258,12 @@ export function summarizeFcb(
 		const data = (choice.value ?? {}) as FcbDocument;
 		const bindings: TrainBinding[] = [];
 		const returnBindings: TrainBinding[] = [];
+		let returnDocument: DocumentSummary['returnDocument'];
 		let validFrom: string | undefined;
 		let validUntil: string | undefined;
 
 		if (type === 'openTicket' || type === 'pass') {
-			validFrom = dateTime(issued, data.validFromDay, data.validFromTime);
-			if (data.validUntilDay !== undefined || data.validUntilTime !== undefined) {
-				// validUntilDay counts from the valid-from date
-				const fromDays = data.validFromDay ?? 0;
-				validUntil = dateTime(issued, fromDays + (data.validUntilDay ?? 0), data.validUntilTime);
-			}
+			({ validFrom, validUntil } = offsetValidity(issued, data));
 			const region = data.validRegion ?? [];
 			for (const r of region) {
 				if (r.__choice__ === 'trainLink')
@@ -248,10 +274,12 @@ export function summarizeFcb(
 			// own stations, in the document's code table.
 			const back = data.returnDescription;
 			if (back) {
-				const backDoc: FcbDocument = { ...back, stationCodeTable: data.stationCodeTable };
+				returnDocument = { ...back, stationCodeTable: data.stationCodeTable };
 				for (const r of back.validReturnRegion ?? []) {
 					if (r.__choice__ === 'trainLink')
-						returnBindings.push(trainLinkBinding(r.value as TrainLink, issued, backDoc, stations));
+						returnBindings.push(
+							trainLinkBinding(r.value as TrainLink, issued, returnDocument, stations)
+						);
 				}
 			}
 		} else if (type === 'reservation') {
@@ -290,7 +318,15 @@ export function summarizeFcb(
 			);
 		}
 
-		return { type, data, trainBindings: bindings, returnBindings, validFrom, validUntil };
+		return {
+			type,
+			data,
+			trainBindings: bindings,
+			returnBindings,
+			returnDocument,
+			validFrom,
+			validUntil
+		};
 	});
 }
 
@@ -303,17 +339,7 @@ export function addOnValidity(
 	addOn: Record<string, unknown>,
 	issuing: FcbIssuingDetail
 ): { validFrom?: string; validUntil?: string } {
-	const issued = issuingDate(issuing);
-	const fromDay = addOn.validFromDay as number | undefined;
-	const untilDay = addOn.validUntilDay as number | undefined;
-	const untilTime = addOn.validUntilTime as number | undefined;
-	return {
-		validFrom: dateTime(issued, fromDay, addOn.validFromTime as number | undefined),
-		validUntil:
-			untilDay !== undefined || untilTime !== undefined
-				? dateTime(issued, (fromDay ?? 0) + (untilDay ?? 0), untilTime)
-				: undefined
-	};
+	return offsetValidity(issuingDate(issuing), addOn as ValidityOffsets);
 }
 
 /** All train bindings (Zugbindung) across a ticket's documents, outbound then return. */

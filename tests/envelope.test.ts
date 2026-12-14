@@ -110,6 +110,11 @@ describe('envelope parsing', () => {
 		const [doc] = summarizeFcb(ticket);
 		expect(doc.returnBindings).toHaveLength(1);
 		const [back] = doc.returnBindings;
+		// the return description comes with the document's code table
+		expect(doc.returnDocument).toEqual({
+			...doc.data.returnDescription,
+			stationCodeTable: doc.data.stationCodeTable
+		});
 		// a return trainLink without stations of its own runs the return's
 		// route, which is the outbound one turned round
 		expect(back.fromStation).toBe(doc.data.toStationNameUTF8);
