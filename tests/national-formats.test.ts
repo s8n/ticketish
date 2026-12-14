@@ -12,7 +12,7 @@ import { loadTcddStations, tcddStationName } from '../src/lib/tickets/tcdd/stati
 import { parseTcdd } from '../src/lib/tickets/tcdd/tcdd.ts';
 import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts';
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
-import { parseSsb1 } from '../src/lib/tickets/ssb/ssb1.ts';
+import { parseSsb1, SSB1_TICKET_TYPES } from '../src/lib/tickets/ssb/ssb1.ts';
 import { describeYearlessDay } from '../src/lib/tickets/dates.ts';
 import {
 	describeTravelDay,
@@ -149,6 +149,28 @@ describe('VR tickets (SSB1)', () => {
 		expect(describeYearlessDay(t.validFrom)).toBe('April 16th (April 15th on leap years)');
 		expect(describeYearlessDay(t.validUntil)).toBe('April 17th (April 16th on leap years)');
 		expect(parseSsb1(ssb1({ validFromDay: 0 })).validFrom).toBeNull();
+	});
+
+	it('reads the RCT fields: segments, ticket a of b, type and specimen', () => {
+		const t = parseSsb1(
+			ssb1({ biSegment: true, numberOfTickets: 43, ticketType: 2, specimen: true, overbooked: true })
+		);
+		expect(t.biSegment).toBe(true);
+		// Appendix B's own example: 43 is ticket 7 of 9
+		expect(t.numberOfTickets).toEqual({ index: 7, total: 9 });
+		expect(SSB1_TICKET_TYPES[t.ticketType]).toBe('IR');
+		expect(t.specimen).toBe(true);
+		expect(t.overbooked).toBe(true);
+		expect(parseSsb1(ssb1()).numberOfTickets).toBeNull();
+	});
+
+	it('reads a frequent traveller or a corporate customer number', () => {
+		const individual = parseSsb1(ssb1({ travelerId: 12345678901234 }));
+		expect(individual.frequentTravelerId).toBe(12345678901234);
+		expect(individual.corporateTravelerId).toBeNull();
+		const corporate = parseSsb1(ssb1({ frequentTraveler: false, travelerId: 42 }));
+		expect(corporate.corporateTravelerId).toBe(42);
+		expect(corporate.frequentTravelerId).toBeNull();
 	});
 
 	it('is reached through the format dispatcher', () => {

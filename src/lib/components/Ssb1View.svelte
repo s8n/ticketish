@@ -2,7 +2,7 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import type { Ssb1Ticket } from '../tickets/ssb/ssb1.ts';
+	import { SSB1_TICKET_TYPES, type Ssb1Ticket } from '../tickets/ssb/ssb1.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 
@@ -40,14 +40,38 @@
 		],
 		['Class', ticket.travelClass ? `${ticket.travelClass}nd class`.replace('1nd', '1st') : null],
 		['Travelers', travelers],
-		['Return', ticket.returnIncluded ? 'Included' : null],
+		['Segments', ticket.biSegment ? 'Bi-segment' : 'Single segment'],
+		[
+			'Ticket',
+			ticket.numberOfTickets
+				? `${ticket.numberOfTickets.index} of ${ticket.numberOfTickets.total}`
+				: null
+		],
+		['Overbooked', ticket.overbooked ? 'Yes' : null],
 		['Reference', ticket.pnr || null],
-		['Reservation', ticket.reservationReference ? String(ticket.reservationReference) : null]
+		['Reservation', ticket.reservationReference ? String(ticket.reservationReference) : null],
+		[
+			'Frequent traveller',
+			ticket.frequentTravelerId ? String(ticket.frequentTravelerId) : null,
+			'code'
+		],
+		[
+			'Corporate customer',
+			ticket.corporateTravelerId ? String(ticket.corporateTravelerId) : null,
+			'code'
+		],
+		[
+			'Ticket type',
+			ticket.ticketType
+				? `${SSB1_TICKET_TYPES[ticket.ticketType] ?? 'Unknown'} (${ticket.ticketType})`
+				: null
+		]
 	]);
 </script>
 
 <SimpleTicketView
 	title="Ticket"
+	badge={ticket.specimen ? 'Specimen' : null}
 	from={ticket.departureStation}
 	to={ticket.arrivalStation}
 	{rows}

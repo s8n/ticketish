@@ -20,16 +20,23 @@ export function buildSsb1({
 	travelClass = '2',
 	coach = 2,
 	seatNumber = 24,
-	pnr = '000006'
+	pnr = '000006',
+	biSegment = false,
+	numberOfTickets = 0,
+	frequentTraveler = true,
+	travelerId = 0,
+	overbooked = false,
+	ticketType = 0,
+	specimen = false
 } = {}) {
 	const w = new BitWriter();
 	w.int(2, 4).int(rics, 14);
-	w.bool(false); // return included
-	w.int(0, 6); // number of tickets
+	w.bool(biSegment); // RCT type indicator
+	w.int(numberOfTickets, 6); // ticket a of b, packed
 	w.int(adults, 7).int(children, 7);
 	w.int(validFromDay, 9).int(validUntilDay, 9);
-	w.bool(true); // individual frequent traveller id follows
-	w.int(0, 47);
+	w.bool(frequentTraveler); // individual, or corporate, id follows
+	w.int(Math.floor(travelerId / 2 ** 24), 23).int(travelerId % 2 ** 24, 24);
 	// the departure station is a name, or a number where one is given
 	if (departureUic === null) w.bool(false).strAlpha(departureStation, 5); // bits 106..136
 	else w.bool(true).int(departureUic, 20).padTo(136);
@@ -44,9 +51,9 @@ export function buildSsb1({
 	w.int(coach, 10);
 	w.int(seatNumber, 7);
 	w.strAlpha('', 1);
-	w.bool(false); // overbooked
+	w.bool(overbooked);
 	w.strAlpha(pnr, 7); // bits 260..302
-	w.int(0, 4); // ticket type
-	w.bool(true); // not a specimen
+	w.int(ticketType, 4);
+	w.bool(!specimen); // 1 is an operational ticket
 	return w.padTo(107 * 8).bytes(107);
 }

@@ -15,8 +15,13 @@ import { timeOfDay, yearlessDay, type YearlessDay } from '../dates.ts';
 export interface Ssb1Ticket {
 	version: number;
 	issuerRics: number;
-	returnIncluded: boolean;
-	numberOfTickets: number;
+	/**
+	 * Appendix B's RCT type indicator: a bi-segment ticket rather than a
+	 * single segment one.
+	 */
+	biSegment: boolean;
+	/** Ticket a of b, where the ticket is one of several; null where blank. */
+	numberOfTickets: { index: number; total: number } | null;
 	numAdults: number;
 	numChildren: number;
 	/** Days of the year, with no year to place them in. */
@@ -35,8 +40,36 @@ export interface Ssb1Ticket {
 	seat: string;
 	overbooked: boolean;
 	pnr: string;
+	/** 1 to 9; see SSB1_TICKET_TYPES. */
 	ticketType: number;
 	specimen: boolean;
+}
+
+/** Appendix B's ticket types, as the two letter codes it gives them. */
+export const SSB1_TICKET_TYPES: Record<number, string> = {
+	1: 'IV',
+	2: 'IR',
+	3: 'BP',
+	4: 'IQ',
+	5: 'IM',
+	6: 'IO',
+	7: 'IP',
+	8: 'IK',
+	9: 'IT'
+};
+
+/**
+ * Appendix B packs "ticket a of b" into one number, b(b - 1)/2 + a with a no
+ * more than b, and 0 for blank. This walks it back the way the appendix does.
+ */
+export function ticketOfTickets(num: number): { index: number; total: number } | null {
+	if (!num) return null;
+	let b = 0;
+	while (num - b > 1) {
+		b++;
+		num -= b;
+	}
+	return { index: num, total: b + 1 };
 }
 
 export function isSsb1(data: Uint8Array): boolean {
@@ -58,8 +91,8 @@ export function parseSsb1(data: Uint8Array): Ssb1Ticket {
 	return {
 		version: d.int(0, 4),
 		issuerRics: d.int(4, 18),
-		returnIncluded: d.bool(18),
-		numberOfTickets: d.int(19, 25),
+		biSegment: d.bool(18),
+		numberOfTickets: ticketOfTickets(d.int(19, 25)),
 		numAdults: d.int(25, 32),
 		numChildren: d.int(32, 39),
 		validFrom: yearlessDay(d.int(39, 48)),

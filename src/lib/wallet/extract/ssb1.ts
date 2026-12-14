@@ -44,7 +44,6 @@ export function ssb1Trip(ticket: Ssb1Ticket, tables: Tables): TripSummary | null
 		ticket.numChildren ? `${ticket.numChildren} child${ticket.numChildren === 1 ? '' : 'ren'}` : null
 	);
 	if (travellers) details.push({ label: 'Travellers', value: travellers });
-	if (ticket.returnIncluded) details.push({ label: 'Return', value: 'included' });
 	if (ticket.reservationReference) {
 		details.push({ label: 'Reservation', value: String(ticket.reservationReference) });
 	}
