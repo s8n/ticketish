@@ -47,12 +47,17 @@
  * has no departure to give, carries the slot it was sold in. The minute
  * printed is not stored anywhere, so the slot is all there is to show.
  *
+ * The travel day is a day of the year and nothing else: no field holds the
+ * year, in any form, across tickets from several years. So the date is
+ * given without one, and from 1 March on as two days, since a leap year puts
+ * the same day of the year one day earlier.
+ *
  * Tickets sold at a counter or machine carry the sales point printed beneath
  * the price: a 16-bit office code at bit 501 and a 10-bit terminal number
  * after it, both zero on tickets from the app.
  */
 import { Bits } from '../bits.ts';
-import { resolveDayOfYear } from '../dates.ts';
+import { dayOfYearDate } from '../dates.ts';
 
 /**
  * A six character 6-bit alphanumeric code, which is how the PNR and the CP
@@ -69,8 +74,12 @@ export interface TrenitaliaTicket {
 	version: number;
 	issuerRics: number;
 	ticketType: number;
-	/** Departure date (ISO). The payload holds only a day of the year. */
-	departureDate: string | null;
+	/**
+	 * The travel day as it falls in a common year and in a leap year. The
+	 * payload has no year, so the two cannot be told apart; they are the same
+	 * day before 1 March. `common` is null for day 366.
+	 */
+	travelDay: { common: MonthDay | null; leap: MonthDay } | null;
 	dayOfYear: number;
 	/**
 	 * A half hour as HH:MM, or null where unset: the departure on a reserved
@@ -98,6 +107,12 @@ export interface TrenitaliaTicket {
 	salesPoint: { office: number; terminal: number } | null;
 	/** Every bit no field above reads, in ranges, with what is known of each. */
 	unidentified: UnidentifiedField[];
+}
+
+export interface MonthDay {
+	/** 1 to 12. */
+	month: number;
+	day: number;
 }
 
 export interface UnidentifiedField {
@@ -210,6 +225,36 @@ export const LIKELY_SERVICES: Record<number, string> = {
 	34: 'Regionale'
 };
 
+function monthDay(year: number, dayOfYear: number): MonthDay | null {
+	const iso = dayOfYearDate(year, dayOfYear);
+	return iso ? { month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) } : null;
+}
+
+function travelDay(dayOfYear: number): TrenitaliaTicket['travelDay'] {
+	// any common year and any leap year give the same two readings
+	const leap = monthDay(2024, dayOfYear);
+	return leap ? { common: monthDay(2025, dayOfYear), leap } : null;
+}
+
+const MONTHS = [
+	'January', 'February', 'March', 'April', 'May', 'June',
+	'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+/**
+ * The travel day in words, with no year: "15 July" where the two readings
+ * agree, "19 or 20 March" where they share a month, and "29 February or
+ * 1 March" where they do not.
+ */
+export function describeTravelDay(t: TrenitaliaTicket['travelDay']): string | null {
+	if (!t) return null;
+	const { common, leap } = t;
+	const words = (d: MonthDay) => `${d.day} ${MONTHS[d.month - 1]}`;
+	if (!common || (common.month === leap.month && common.day === leap.day)) return words(leap);
+	if (common.month === leap.month) return `${leap.day} or ${words(common)}`;
+	return `${words(leap)} or ${words(common)}`;
+}
+
 export function isTrenitalia(data: Uint8Array): boolean {
 	if (data.length !== 67) return false;
 	const version = (data[0] >> 4) & 0x0f;
@@ -219,7 +264,7 @@ export function isTrenitalia(data: Uint8Array): boolean {
 	return d.int(4, 18) === 83 && d.int(22, 27) === 16;
 }
 
-export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): TrenitaliaTicket {
+export function parseTrenitalia(data: Uint8Array): TrenitaliaTicket {
 	if (!isTrenitalia(data)) throw new Error('not a Trenitalia barcode');
 	const d = new Bits(data);
 	const dayOfYear = d.int(43, 52);
@@ -227,7 +272,7 @@ export function parseTrenitalia(data: Uint8Array, now: Date = new Date()): Treni
 		version: d.int(0, 4),
 		issuerRics: d.int(4, 18),
 		ticketType: d.int(22, 27),
-		departureDate: resolveDayOfYear(dayOfYear, now),
+		travelDay: travelDay(dayOfYear),
 		dayOfYear,
 		timeWindow: timeWindow(d),
 		unreserved: d.bool(408),

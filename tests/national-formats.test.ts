@@ -13,7 +13,10 @@ import { parseTcdd } from '../src/lib/tickets/tcdd/tcdd.ts';
 import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts';
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
 import { parseSsb1 } from '../src/lib/tickets/ssb/ssb1.ts';
-import { parseTrenitalia } from '../src/lib/tickets/trenitalia/trenitalia.ts';
+import {
+	describeTravelDay,
+	parseTrenitalia
+} from '../src/lib/tickets/trenitalia/trenitalia.ts';
 import { BitWriter, ascii } from './helpers/build.ts';
 
 describe('TCDD tickets', () => {
@@ -208,14 +211,13 @@ describe('Trenitalia tickets', () => {
 		return w.padTo(67 * 8).bytes(67);
 	}
 
-	const REFERENCE = new Date('2026-07-20T00:00:00Z');
-
 	it('reads the fields that were confirmed against printed tickets', () => {
-		const t = parseTrenitalia(trenitalia(), REFERENCE);
+		const t = parseTrenitalia(trenitalia());
 		expect(t.issuerRics).toBe(83);
 		expect(t.ticketType).toBe(16);
 		expect(t.dayOfYear).toBe(198);
-		expect(t.departureDate).toBe('2026-07-17');
+		// no year in the payload, so both readings, which differ by a day
+		expect(t.travelDay).toEqual({ common: { month: 7, day: 17 }, leap: { month: 7, day: 16 } });
 		expect(t.trainNumber).toBe(1234);
 		expect(t.originStation).toBe(8306421);
 		expect(t.destinationStation).toBe(8301700);
@@ -224,49 +226,62 @@ describe('Trenitalia tickets', () => {
 		expect(t.pnr).toBe('ABCDEF');
 		expect(t.cp).toBe('314159');
 		// a zero at the end is part of the PNR, not padding
-		expect(parseTrenitalia(trenitalia({ pnr: 'XY1200' }), REFERENCE).pnr).toBe('XY1200');
+		expect(parseTrenitalia(trenitalia({ pnr: 'XY1200' })).pnr).toBe('XY1200');
 		expect(t.entitlementNumber).toBe(1234567890);
+	});
+
+	it('gives the travel day without a year', () => {
+		const day = (dayOfYear: number) =>
+			describeTravelDay(parseTrenitalia(trenitalia({ dayOfYear })).travelDay);
+		// before 1 March a leap year changes nothing
+		expect(day(46)).toBe('15 February');
+		// day 60 is 29 February in a leap year and 1 March otherwise
+		expect(day(60)).toBe('29 February or 1 March');
+		expect(day(198)).toBe('16 or 17 July');
+		// day 366 only exists in a leap year
+		expect(day(366)).toBe('31 December');
+		expect(parseTrenitalia(trenitalia({ dayOfYear: 0 })).travelDay).toBeNull();
 	});
 
 	it('reads station codes above 23 bits, for trains that leave Italy', () => {
 		// Paris Gare de Lyon is 8727100, which does not fit in 23 bits
-		const t = parseTrenitalia(trenitalia({ destination: 8727100 }), REFERENCE);
+		const t = parseTrenitalia(trenitalia({ destination: 8727100 }));
 		expect(t.destinationStation).toBe(8727100);
 	});
 
 	it('shows no station where the field holds no UIC code', () => {
-		const t = parseTrenitalia(trenitalia({ origin: 0, destination: 42 }), REFERENCE);
+		const t = parseTrenitalia(trenitalia({ origin: 0, destination: 42 }));
 		expect(t.originStation).toBeNull();
 		expect(t.destinationStation).toBeNull();
 	});
 
 	it('reads the time as a half hour slot', () => {
 		// slot 29 is the 29th half hour of the day
-		expect(parseTrenitalia(trenitalia(), REFERENCE).timeWindow).toEqual({
+		expect(parseTrenitalia(trenitalia()).timeWindow).toEqual({
 			from: '14:00',
 			to: '14:29'
 		});
-		expect(parseTrenitalia(trenitalia({ slot: 1 }), REFERENCE).timeWindow).toEqual({
+		expect(parseTrenitalia(trenitalia({ slot: 1 })).timeWindow).toEqual({
 			from: '00:00',
 			to: '00:29'
 		});
-		expect(parseTrenitalia(trenitalia({ slot: 48 }), REFERENCE).timeWindow).toEqual({
+		expect(parseTrenitalia(trenitalia({ slot: 48 })).timeWindow).toEqual({
 			from: '23:30',
 			to: '23:59'
 		});
-		expect(parseTrenitalia(trenitalia({ slot: 0 }), REFERENCE).timeWindow).toBeNull();
+		expect(parseTrenitalia(trenitalia({ slot: 0 })).timeWindow).toBeNull();
 	});
 
 	it('reads the CartaFRECCIA number where the booking carries one', () => {
-		expect(parseTrenitalia(trenitalia(), REFERENCE).cartaFreccia).toBeNull();
-		expect(parseTrenitalia(trenitalia({ carta: 123456789 }), REFERENCE).cartaFreccia).toBe(
+		expect(parseTrenitalia(trenitalia()).cartaFreccia).toBeNull();
+		expect(parseTrenitalia(trenitalia({ carta: 123456789 })).cartaFreccia).toBe(
 			123456789
 		);
 	});
 
 	it('keeps the raw service code', () => {
-		expect(parseTrenitalia(trenitalia(), REFERENCE).serviceCode).toBe(25);
-		expect(parseTrenitalia(trenitalia({ service: 0 }), REFERENCE).serviceCode).toBeNull();
+		expect(parseTrenitalia(trenitalia()).serviceCode).toBe(25);
+		expect(parseTrenitalia(trenitalia({ service: 0 })).serviceCode).toBeNull();
 	});
 
 	it('reads a place only where the service code has seats', () => {
@@ -275,8 +290,7 @@ describe('Trenitalia tickets', () => {
 			[27, 0]
 		]) {
 			const t = parseTrenitalia(
-				trenitalia({ service, flag250, coach: 7, seatNumber: 40, seatLetter: '3' }),
-				REFERENCE
+				trenitalia({ service, flag250, coach: 7, seatNumber: 40, seatLetter: '3' })
 			);
 			expect(t.coach).toBe(0);
 			expect(t.seat).toBe('');
@@ -285,10 +299,9 @@ describe('Trenitalia tickets', () => {
 	});
 
 	it('marks a ticket with no reservation as unreserved', () => {
-		expect(parseTrenitalia(trenitalia(), REFERENCE).unreserved).toBe(false);
+		expect(parseTrenitalia(trenitalia()).unreserved).toBe(false);
 		const t = parseTrenitalia(
 			trenitalia({ service: 0, pnr: '000000', cp: '000000', unreserved: 1 }),
-			REFERENCE
 		);
 		expect(t.unreserved).toBe(true);
 		expect(t.pnr).toBe('');
@@ -296,13 +309,13 @@ describe('Trenitalia tickets', () => {
 	});
 
 	it('reads the sales point of a counter ticket', () => {
-		expect(parseTrenitalia(trenitalia(), REFERENCE).salesPoint).toBeNull();
+		expect(parseTrenitalia(trenitalia()).salesPoint).toBeNull();
 		expect(
-			parseTrenitalia(trenitalia({ office: 12345, terminal: 678 }), REFERENCE).salesPoint
+			parseTrenitalia(trenitalia({ office: 12345, terminal: 678 })).salesPoint
 		).toEqual({ office: 12345, terminal: 678 });
 		// the largest values the widths hold, so neither spills into the other
 		expect(
-			parseTrenitalia(trenitalia({ office: 0xffff, terminal: 0x3ff }), REFERENCE).salesPoint
+			parseTrenitalia(trenitalia({ office: 0xffff, terminal: 0x3ff })).salesPoint
 		).toEqual({ office: 0xffff, terminal: 0x3ff });
 	});
 
@@ -319,7 +332,7 @@ describe('Trenitalia tickets', () => {
 			[25, [...always, ...place]],
 			[34, always]
 		] as const) {
-			const t = parseTrenitalia(trenitalia({ service }), REFERENCE);
+			const t = parseTrenitalia(trenitalia({ service }));
 			const seen = new Array(67 * 8).fill(0);
 			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end])])
 				for (let i = s; i < e; i++) seen[i]++;
@@ -328,7 +341,7 @@ describe('Trenitalia tickets', () => {
 	});
 
 	it('shows the unidentified bits as they are', () => {
-		const t = parseTrenitalia(trenitalia(), REFERENCE);
+		const t = parseTrenitalia(trenitalia());
 		const flag = t.unidentified.find((f) => f.start === 109)!;
 		expect(flag.bits).toBe('1');
 		expect(flag.value).toBe(1);
@@ -339,14 +352,13 @@ describe('Trenitalia tickets', () => {
 	it('stores the seat number as an integer, not as digits', () => {
 		// seat 21D is one 6 bit value plus a letter, which a character based
 		// reading would render as "LD"
-		const t = parseTrenitalia(trenitalia({ seatNumber: 21, seatLetter: 'D' }), REFERENCE);
+		const t = parseTrenitalia(trenitalia({ seatNumber: 21, seatLetter: 'D' }));
 		expect(t.seat).toBe('21D');
 	});
 
 	it('leaves reservation fields empty on a regional ticket', () => {
 		const t = parseTrenitalia(
 			trenitalia({ coach: 0, seatNumber: 0, seatLetter: '0', pnr: '000000', train: 55555 }),
-			REFERENCE
 		);
 		expect(t.coach).toBe(0);
 		expect(t.seat).toBe('');
