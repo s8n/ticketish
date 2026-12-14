@@ -21,7 +21,7 @@ import { sha1 } from './sha1.ts';
 import { vdvDateTime } from './datetime.ts';
 import { parseSpatialValidity, type VdvSpatialValidity } from './spatial.ts';
 import { bigIntToBytes, bytesToBigInt, modPow } from '../bigint.ts';
-import { ascii, beUint, hex, isLatin1Text, isPrintableAscii } from '../bytes.ts';
+import { ascii, beUint, hex, isLatin1Text } from '../bytes.ts';
 import { pad } from '../dates.ts';
 
 export interface CaKey {
@@ -64,12 +64,9 @@ export interface VdvProductDataElement {
 	lineTrip?: VdvLineTrip;
 	/** The original (0xDC) or alternative (0xD9) spatial validity. */
 	spatial?: VdvSpatialValidity;
-	/**
-	 * Readable form of an element whose bytes are text: the info text, and
-	 * the identification medium inside a MOTICS container, where the value is
-	 * the secure element's identifier written out as characters.
-	 */
+	/** The info text. */
 	text?: string;
+	medium?: VdvIdentificationMedium;
 	hex: string;
 }
 
@@ -474,18 +471,53 @@ function parseBasicData(d: Uint8Array): VdvBasicData {
 
 /** ISO 8859-15 text, the character set VDV-KA strings are in, or null when it does not print. */
 function latin1Text(data: Uint8Array): string | null {
-	return data.length && isLatin1Text(data) ? new TextDecoder('iso-8859-15').decode(data) : null;
+	return data.length > 0 && isLatin1Text(data) ? new TextDecoder('iso-8859-15').decode(data) : null;
 }
 
-/** ASCII text, or null when the bytes are not printable. */
-function asAsciiText(data: Uint8Array): string | null {
-	return data.length && isPrintableAscii(data) ? ascii(data) : null;
+/**
+ * Identifikationsmedium (0xD7): one character saying what kind of document
+ * or account the ticket is tied to, then its number as text. What follows
+ * the type is shown as written: tickets tied to a phone carry a token there
+ * as often as a phone number.
+ */
+export interface VdvIdentificationMedium {
+	type: string;
+	number: string;
 }
 
-function parseProductData(
-	data: Uint8Array,
-	{ container }: { container: 'plain' | 'motics' }
-): VdvProductDataElement[] {
+// IdentifikationsmediumTyp_CODE, VDV-KA table 6-46 as reproduced in KCD
+// eTicketinfo, which gives the first seven; the rest are zuegli's.
+const IDENTIFICATION_TYPES: Record<string, string> = {
+	E: 'Girocard (ec-Karte)',
+	K: 'Kreditkarte',
+	Ö: 'ÖPNV-Kundenkarte',
+	P: 'Personalausweis',
+	T: 'Telefonnummer',
+	Z: 'Sozialpass',
+	S: 'Schüler-/Studentenausweis',
+	R: 'Reisepass',
+	A: 'Studentenausweis',
+	C: 'Client-ID',
+	G: 'Geräte-ID (IMEI)',
+	X: 'Nur gültig auf Sicherheitspapier',
+	Y: 'Nur gültig auf Sicherheitspapier (entwertbar)'
+};
+
+export const vdvIdentificationTypeName = (type: string): string | undefined =>
+	IDENTIFICATION_TYPES[type];
+
+function parseIdentificationMedium(d: Uint8Array): VdvIdentificationMedium | undefined {
+	// KCD keys Ö by its UTF-8 bytes, so an issuer may write it that way
+	// rather than as the single ISO 8859-15 byte
+	const utf8Umlaut = d[0] === 0xc3 && d[1] === 0x96;
+	const text = latin1Text(utf8Umlaut ? d.subarray(2) : d.subarray(1));
+	if (text === null && d.length > (utf8Umlaut ? 2 : 1)) return undefined;
+	const type = utf8Umlaut ? 'Ö' : latin1Text(d.subarray(0, 1));
+	if (!type) return undefined;
+	return { type, number: (text ?? '').trim() };
+}
+
+function parseProductData(data: Uint8Array): VdvProductDataElement[] {
 	let items;
 	try {
 		items = parseTlv(data);
@@ -503,17 +535,13 @@ function parseProductData(
 				i.tag === 0xdc || i.tag === 0xd9 ? (parseSpatialValidity(i.value) ?? undefined) : undefined,
 			line: i.tag === 0xdd ? parseLine(i.value) : undefined,
 			lineTrip: i.tag === 0xd8 ? parseLineTrip(i.value) : undefined,
-			text:
-				i.tag === 0xd7 && container === 'motics'
-					? (asAsciiText(i.value) ?? undefined)
-					: i.tag === 0xc7
-						? (latin1Text(i.value) ?? undefined)
-						: undefined,
+			text: i.tag === 0xc7 ? (latin1Text(i.value) ?? undefined) : undefined,
+			medium: i.tag === 0xd7 ? parseIdentificationMedium(i.value) : undefined,
 			hex: hex(i.value)
 		}));
 }
 
-function parseTicket(data: Uint8Array, container: 'plain' | 'motics'): VdvTicket {
+function parseTicket(data: Uint8Array): VdvTicket {
 	if (data.length < 111) throw new Error(`VDV ticket too short (${data.length} bytes)`);
 	const trailer = data.subarray(data.length - 5);
 	if (ascii(trailer.subarray(0, 3)) !== 'VDV') {
@@ -556,7 +584,7 @@ function parseTicket(data: Uint8Array, container: 'plain' | 'motics'): VdvTicket
 		locationOrgId: int(commonTransaction, 15, 17),
 		samId: int(issueData, 9, 12),
 		samVersion: issueData[4],
-		productData: parseProductData(product.item.value, { container })
+		productData: parseProductData(product.item.value)
 	};
 }
 
@@ -675,7 +703,7 @@ export function parseVdv(data: Uint8Array, caKeys_: VdvCaKeyStore = CA_KEYS): Vd
 		if (!message) return { ...base, error: 'ticket signature recovery failed' };
 		payloadHex ??= hex(message);
 		try {
-			tickets.push(parseTicket(message, container));
+			tickets.push(parseTicket(message));
 		} catch (e) {
 			return {
 				...base,

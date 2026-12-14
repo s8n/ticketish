@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	parseVdv,
 	isVdv,
+	vdvIdentificationTypeName,
 	vdvLocationTypeName,
 	vdvPassengerTypeName,
 	vdvPaymentTypeName,
@@ -132,32 +133,43 @@ describe('VDV tickets', () => {
 		expect(result.tickets[0].ticketId).toBe(12345678);
 	});
 
-	it('shows the identification medium as text inside a MOTICS container', () => {
-		// the element's bytes are ASCII: a secure element identifier written out
-		const identifier = 'T6230BFA983FE4F29821FE7C87C4FECA9';
-		const element = tlv(0xd7, new Uint8Array([...identifier].map((c) => c.charCodeAt(0))));
-		const withMedium = buildVdv({
-			header: HEADER,
-			productData: concat(tlv(0xda, BASIC_DATA), element)
+	it('splits the identification medium into its type and number', () => {
+		const medium = (bytes: number[]) => {
+			const element = tlv(0xd7, new Uint8Array(bytes));
+			const built = buildVdv({ header: HEADER, productData: concat(tlv(0xda, BASIC_DATA), element) });
+			return parseVdv(built.barcode, built.caKeys).tickets[0].productData.find((e) => e.tag === 0xd7);
+		};
+		const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
+
+		// a phone-bound ticket whose number is a token, not a phone number
+		const token = medium(text('T0123456789ABCDEF'));
+		expect(token?.medium).toEqual({ type: 'T', number: '0123456789ABCDEF' });
+		expect(vdvIdentificationTypeName('T')).toBe('Telefonnummer');
+
+		// Ö as the single ISO 8859-15 byte, and as its UTF-8 bytes
+		expect(medium([0xd6, ...text('42')])?.medium).toEqual({ type: 'Ö', number: '42' });
+		expect(medium([0xc3, 0x96, ...text('42')])?.medium).toEqual({ type: 'Ö', number: '42' });
+		expect(vdvIdentificationTypeName('Ö')).toBe('ÖPNV-Kundenkarte');
+	});
+
+	it('reads the identification medium the same inside a MOTICS container', () => {
+		const element = tlv(0xd7, new Uint8Array([...'P1234'].map((c) => c.charCodeAt(0))));
+		const built = buildVdv({ header: HEADER, productData: concat(tlv(0xda, BASIC_DATA), element) });
+		const wrapped = parseVdv(wrapMotics(built.barcode), built.caKeys);
+		expect(wrapped.tickets[0].productData.find((e) => e.tag === 0xd7)?.medium).toEqual({
+			type: 'P',
+			number: '1234'
 		});
-
-		const wrapped = parseVdv(wrapMotics(withMedium.barcode), withMedium.caKeys);
-		const inMotics = wrapped.tickets[0].productData.find((e) => e.tag === 0xd7);
-		expect(inMotics?.text).toBe(identifier);
-
-		// outside a MOTICS container the same bytes stay as hex, since only
-		// there is the value known to be text
-		const plain = parseVdv(withMedium.barcode, withMedium.caKeys);
-		const outside = plain.tickets[0].productData.find((e) => e.tag === 0xd7);
-		expect(outside?.text).toBeUndefined();
-		expect(outside?.hex).toBe(inMotics?.hex);
 	});
 
 	it('leaves a non-textual identification medium as hex', () => {
 		const binary = tlv(0xd7, new Uint8Array([0x00, 0xff, 0x10, 0x80, 0x01]));
 		const built = buildVdv({ header: HEADER, productData: concat(tlv(0xda, BASIC_DATA), binary) });
-		const result = parseVdv(wrapMotics(built.barcode), built.caKeys);
-		expect(result.tickets[0].productData.find((e) => e.tag === 0xd7)?.text).toBeUndefined();
+		const element = parseVdv(wrapMotics(built.barcode), built.caKeys).tickets[0].productData.find(
+			(e) => e.tag === 0xd7
+		);
+		expect(element?.medium).toBeUndefined();
+		expect(element?.hex).toBe('00ff108001');
 	});
 
 	it('reads the line and line trip elements', () => {

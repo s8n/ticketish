@@ -4,6 +4,7 @@
 
 	import {
 		VDV_NO_LOCATION,
+		vdvIdentificationTypeName,
 		vdvLocationTypeName,
 		vdvPassengerTypeName,
 		vdvPaymentTypeName,
@@ -117,6 +118,21 @@
 								<dt>{row.label}</dt>
 								<dd>{row.value}</dd>
 							{/each}
+						</dl>
+					</div>
+				{:else if el.medium}
+					{@const m = el.medium}
+					<div class="element">
+						<span class="element-name">{el.name}</span>
+						<dl class="fields">
+							<dt>Type</dt>
+							<dd>
+								{vdvIdentificationTypeName(m.type) ?? 'unknown'} <span class="soft">{m.type}</span>
+							</dd>
+							{#if m.number}
+								<dt>Number</dt>
+								<dd><code class="text">{m.number}</code></dd>
+							{/if}
 						</dl>
 					</div>
 				{:else if el.line}
