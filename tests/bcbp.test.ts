@@ -309,11 +309,24 @@ describe('BCBP boarding passes', () => {
 		expect(t.bagTags).toEqual([
 			{
 				leadingDigit: '0',
+				leadingDigitLabel: 'Interline',
 				carrierNumericCode: '999',
 				initialTagNumber: '123456',
 				count: 3,
 				raw: '0999123456003'
 			}
+		]);
+	});
+
+	it('names the bag tag kinds item 23 lists, and keeps a count of zero as zero', () => {
+		const t = parseBcbp(
+			full({}, { bagTags: ['1999123456000', '2999654321001', '7999111111002'] }),
+			NOW
+		);
+		expect(t.bagTags.map((b) => [b.leadingDigitLabel, b.count])).toEqual([
+			['Fall-back', 0],
+			['Interline rush', 1],
+			[null, 2]
 		]);
 	});
 
@@ -411,6 +424,11 @@ describe('BCBP boarding passes', () => {
 		expect(parseBcbp(full(), NOW).electronicTicket).toBe(true);
 		const blank = parseBcbp(pass('A/B', ' ', leg({}, unique() + repeated())), NOW);
 		expect(blank.electronicTicket).toBeNull();
+		expect(blank.electronicTicketIndicator).toBeNull();
+		// another value is kept as issued
+		const other = parseBcbp(pass('A/B', 'L', leg({}, unique() + repeated())), NOW);
+		expect(other.electronicTicket).toBe(false);
+		expect(other.electronicTicketIndicator).toBe('L');
 	});
 
 	it('rejects payloads that do not match the layout', () => {

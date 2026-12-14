@@ -133,20 +133,53 @@
 				? '0 (IDN1 in the code list, also written on fares with no discount)'
 				: (leg.idAdIndicatorLabel ?? leg.idAdIndicator)
 		],
-		['Airline use', leg.airlineUse]
+		// item 21 names whoever wrote item 4, which need not be the carrier
+		[
+			ticket.issuerDesignator ? `Airline use (${ticket.issuerDesignator})` : 'Airline use',
+			leg.airlineUse
+		]
 	];
 
+	/**
+	 * A count of 000 is not read as one bag, since only passes from before
+	 * version 7 may have meant that by it.
+	 */
+	const bagCount = (count: number) =>
+		count === 0 ? 'count 000' : `${count} bag${count === 1 ? '' : 's'}`;
+
 	const bags = $derived(
-		ticket.bagTags.map(
-			(t) =>
-				`${t.carrierNumericCode} ${t.initialTagNumber}${t.count > 1 ? ` (${t.count} bags)` : ''}`
-		)
+		ticket.bagTags.map((t) => {
+			const carrier = airlineByAccountingCode(
+				airlines.value,
+				t.carrierNumericCode,
+				ticket.legs[0]?.flightDate ?? null
+			);
+			const about = [carrier, t.leadingDigitLabel ?? `type ${t.leadingDigit}`, bagCount(t.count)];
+			return `${t.carrierNumericCode} ${t.initialTagNumber} (${about.filter(Boolean).join(', ')})`;
+		})
+	);
+
+	/** Item 253: "E" is an electronic ticket; another value is shown as issued. */
+	const electronicTicket = $derived(
+		ticket.electronicTicketIndicator === null
+			? null
+			: ticket.electronicTicket
+				? 'Yes'
+				: ticket.electronicTicketIndicator
+	);
+
+	/** Item 5 against the legs actually read, where an issuer wrote fewer. */
+	const legMismatch = $derived(
+		ticket.legCount !== ticket.legs.length
+			? `${ticket.legCount} declared, ${ticket.legs.length} in the record`
+			: null
 	);
 
 	const bookingRows = $derived<Row[]>([
 		['Passenger', ticket.passengerName],
 		['Passenger type', ticket.passengerDescriptionLabel ?? ticket.passengerDescription],
-		['Electronic ticket', yesNo(ticket.electronicTicket)],
+		['Electronic ticket', electronicTicket],
+		['Legs', legMismatch],
 		['Checked in via', ticket.sourceOfCheckInLabel ?? ticket.sourceOfCheckIn],
 		[
 			'Pass issued via',

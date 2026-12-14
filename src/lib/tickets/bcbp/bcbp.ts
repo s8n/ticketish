@@ -203,11 +203,16 @@ const DOCUMENT_TYPES: Record<string, string> = {
 export interface BcbpBagTag {
 	/** "0" interline, "1" fall-back, "2" interline rush. */
 	leadingDigit: string;
+	leadingDigitLabel: string | null;
 	/** The bag tag's carrier, by IATA numeric code. */
 	carrierNumericCode: string;
 	/** First tag in the series, without the carrier code in front of it. */
 	initialTagNumber: string;
-	/** How many consecutive tags the series holds, 1 upwards. */
+	/**
+	 * How many consecutive tags the series holds, 1 upwards. A count of 0 is
+	 * kept as it is: it may be how passes before version 7 wrote a single
+	 * bag, which nothing in the record says, so it is not read as one.
+	 */
 	count: number;
 	/** The thirteen characters as issued. */
 	raw: string;
@@ -293,11 +298,13 @@ export interface BcbpTicket {
 	surname: string;
 	givenName: string | null;
 	/**
-	 * Item 253. True for an electronic ticket, false for a ticketless product,
-	 * null where the issuer left the field blank, as Vueling does. Nothing
-	 * after it moves: the blank holds the field's place.
+	 * Item 253. True for an electronic ticket, false for anything else, null
+	 * where the issuer left the field blank, as Vueling does. Nothing after it
+	 * moves: the blank holds the field's place.
 	 */
 	electronicTicket: boolean | null;
+	/** Item 253 as issued, for the values other than "E" that later versions add. */
+	electronicTicketIndicator: string | null;
 	legs: BcbpLeg[];
 	passengerDescription: string | null;
 	passengerDescriptionLabel: string | null;
@@ -409,10 +416,18 @@ function baggageAllowance(value: string | null): string | null {
 	return `${parts[1]} ${Number(parts[1]) === 1 ? singular : plural}`;
 }
 
+/** The first digit of a bag tag, as item 23's note lists them. */
+const BAG_TAG_KIND: Record<string, string> = {
+	'0': 'Interline',
+	'1': 'Fall-back',
+	'2': 'Interline rush'
+};
+
 function bagTag(raw: string): BcbpBagTag | null {
 	if (!/^\d{13}$/.test(raw) || meaningful(raw) === null) return null;
 	return {
 		leadingDigit: raw[0],
+		leadingDigitLabel: BAG_TAG_KIND[raw[0]] ?? null,
 		carrierNumericCode: raw.slice(1, 4),
 		initialTagNumber: raw.slice(4, 10),
 		count: Number(raw.slice(10, 13)),
@@ -613,6 +628,7 @@ export function parseBcbp(data: Uint8Array, now: Date = new Date()): BcbpTicket 
 		surname: surname ?? passengerName,
 		givenName: givenName?.trim() || null,
 		electronicTicket: indicator === null ? null : indicator === 'E',
+		electronicTicketIndicator: indicator,
 		legs,
 		passengerDescription,
 		passengerDescriptionLabel: label(PASSENGER_DESCRIPTION, passengerDescription),
