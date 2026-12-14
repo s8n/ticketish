@@ -2,7 +2,7 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import type { DbBlData, DbProductClass } from '../../tickets/records/dbbl.ts';
+	import type { DbBlData } from '../../tickets/records/dbbl.ts';
 	import { fmtDate } from '../../tickets/format.ts';
 	import RouteLine from '../RouteLine.svelte';
 
@@ -14,13 +14,6 @@
 	const ibnr = (n: number | null) => (n !== null ? `IBNR ${n}` : null);
 	const from = $derived(data.fromStationName ?? ibnr(data.fromStationIbnr));
 	const to = $derived(data.toStationName ?? ibnr(data.toStationIbnr));
-
-	// DB's tariff product classes: which trains a fare is good for
-	const PRODUCT_CLASSES: Record<DbProductClass, string> = {
-		A: 'A, ICE',
-		B: 'B, IC/EC',
-		C: 'C, local trains'
-	};
 
 	// What kitinerary knows of the S-fields this view does not lay out itself;
 	// the ones it marks as a guess are marked here too.
@@ -52,14 +45,19 @@
 			<dt>IBNR</dt>
 			<dd>{data.fromStationIbnr ?? '–'} → {data.toStationIbnr ?? '–'}</dd>
 		{/if}
+		<!--
+			DB's product classes A, B and C, as kitinerary's vendor0080block.cpp
+			names S002 (0 is C, 1 is B, 2 is A), S003 and S004. Which trains each
+			letter covers is not written down there, so only the letter is shown.
+		-->
 		{#if data.serviceClass}<dt>Class</dt>
 			<dd>{data.serviceClass === 'first' ? '1st class' : '2nd class'}</dd>{/if}
 		{#if data.productClass}<dt>Product class</dt>
-			<dd>{PRODUCT_CLASSES[data.productClass]}</dd>{/if}
+			<dd>{data.productClass}</dd>{/if}
 		{#if data.outboundProductClass}<dt>Outbound class</dt>
-			<dd>{PRODUCT_CLASSES[data.outboundProductClass]}</dd>{/if}
+			<dd>{data.outboundProductClass}</dd>{/if}
 		{#if data.returnProductClass}<dt>Return class</dt>
-			<dd>{PRODUCT_CLASSES[data.returnProductClass]}</dd>{/if}
+			<dd>{data.returnProductClass}</dd>{/if}
 		{#if data.validityStart || data.validityEnd}
 			<dt>Valid</dt>
 			<dd>{fmtDate(data.validityStart)} – {fmtDate(data.validityEnd)}</dd>
@@ -72,6 +70,7 @@
 		{/if}
 		{#if passengers}<dt>Passengers</dt>
 			<dd>{passengers}</dd>{/if}
+		<!-- kitinerary's vendor0080block.cpp marks S040 with a question mark -->
 		{#if data.numTravellers}<dt>Persons</dt>
 			<dd>{data.numTravellers} <span class="soft">probably, S040</span></dd>{/if}
 		{#if data.priceLevel}<dt>Fare</dt>
