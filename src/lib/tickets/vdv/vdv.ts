@@ -19,6 +19,7 @@ import caKeys from './ca-keys.json' with { type: 'json' };
 import { parseFirstTlv, parseTlv, tlvMap } from './tlv.ts';
 import { sha1 } from './sha1.ts';
 import { vdvDateTime } from './datetime.ts';
+import { parseSpatialValidity, type VdvSpatialValidity } from './spatial.ts';
 import { bigIntToBytes, bytesToBigInt, modPow } from '../bigint.ts';
 import { ascii, beUint, hex, isLatin1Text, isPrintableAscii } from '../bytes.ts';
 import { pad } from '../dates.ts';
@@ -60,6 +61,8 @@ export interface VdvProductDataElement {
 	passenger?: VdvPassenger;
 	line?: VdvLine;
 	lineTrip?: VdvLineTrip;
+	/** The original (0xDC) or alternative (0xD9) spatial validity. */
+	spatial?: VdvSpatialValidity;
 	/**
 	 * Readable form of an element whose bytes are text: the info text, and
 	 * the identification medium inside a MOTICS container, where the value is
@@ -365,6 +368,8 @@ function parseProductData(
 			name: PRODUCT_ELEMENT_NAMES[i.tag] ?? `Element 0x${i.tag.toString(16)}`,
 			data: i.tag === 0xda && i.value.length >= 17 ? parseBasicData(i.value) : null,
 			passenger: i.tag === 0xdb ? (parsePassengerData(i.value) ?? undefined) : undefined,
+			spatial:
+				i.tag === 0xdc || i.tag === 0xd9 ? (parseSpatialValidity(i.value) ?? undefined) : undefined,
 			line: i.tag === 0xdd ? parseLine(i.value) : undefined,
 			lineTrip: i.tag === 0xd8 ? parseLineTrip(i.value) : undefined,
 			text:
