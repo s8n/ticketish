@@ -241,18 +241,25 @@ const MONTHS = [
 	'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
+/** 1st, 2nd, 3rd, 4th, and 11th to 13th, which are th whatever they end in. */
+function ordinal(n: number): string {
+	const teen = n % 100 >= 11 && n % 100 <= 13;
+	const suffix = teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+	return `${n}${suffix}`;
+}
+
 /**
- * The travel day in words, with no year: "15 July" where the two readings
- * agree, "19 or 20 March" where they share a month, and "29 February or
- * 1 March" where they do not.
+ * The travel day in words, with no year: "July 15th" where the two readings
+ * agree, and the common year's day first with the leap year's after it where
+ * they do not, as in "March 20th (March 19th on leap years)". Day 366 only
+ * exists in a leap year, so it is given as that.
  */
 export function describeTravelDay(t: TrenitaliaTicket['travelDay']): string | null {
 	if (!t) return null;
 	const { common, leap } = t;
-	const words = (d: MonthDay) => `${d.day} ${MONTHS[d.month - 1]}`;
+	const words = (d: MonthDay) => `${MONTHS[d.month - 1]} ${ordinal(d.day)}`;
 	if (!common || (common.month === leap.month && common.day === leap.day)) return words(leap);
-	if (common.month === leap.month) return `${leap.day} or ${words(common)}`;
-	return `${words(leap)} or ${words(common)}`;
+	return `${words(common)} (${words(leap)} on leap years)`;
 }
 
 export function isTrenitalia(data: Uint8Array): boolean {

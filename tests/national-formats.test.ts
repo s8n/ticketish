@@ -234,12 +234,22 @@ describe('Trenitalia tickets', () => {
 		const day = (dayOfYear: number) =>
 			describeTravelDay(parseTrenitalia(trenitalia({ dayOfYear })).travelDay);
 		// before 1 March a leap year changes nothing
-		expect(day(46)).toBe('15 February');
+		expect(day(46)).toBe('February 15th');
 		// day 60 is 29 February in a leap year and 1 March otherwise
-		expect(day(60)).toBe('29 February or 1 March');
-		expect(day(198)).toBe('16 or 17 July');
+		expect(day(60)).toBe('March 1st (February 29th on leap years)');
+		expect(day(198)).toBe('July 17th (July 16th on leap years)');
 		// day 366 only exists in a leap year
-		expect(day(366)).toBe('31 December');
+		expect(day(366)).toBe('December 31st');
+		// the ordinals that do not end in th, and the teens that do
+		expect(day(2)).toBe('January 2nd');
+		expect(day(3)).toBe('January 3rd');
+		expect(day(11)).toBe('January 11th');
+		expect(day(12)).toBe('January 12th');
+		expect(day(13)).toBe('January 13th');
+		expect(day(21)).toBe('January 21st');
+		expect(day(22)).toBe('January 22nd');
+		expect(day(23)).toBe('January 23rd');
+		expect(day(31)).toBe('January 31st');
 		expect(parseTrenitalia(trenitalia({ dayOfYear: 0 })).travelDay).toBeNull();
 	});
 
