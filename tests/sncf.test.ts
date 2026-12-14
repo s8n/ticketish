@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR EUPL-1.2
 
 /**
- * The SNCF e-billet record (i0CV).
+ * The SNCF e-billet record (i0CV and its siblings).
  *
  * Every payload here is assembled from invented values by the `buildE` helper
  * below. The field offsets it uses were established from real tickets and
@@ -137,6 +137,24 @@ describe('SNCF e-billet records', () => {
 		});
 	});
 
+	it('reads the medium the ticket was printed on from offset 1', () => {
+		for (const [magic, label] of [
+			['i0CV', 'Printed at home or shown on a phone'],
+			['i1CV', 'Printed at a kiosk'],
+			['iECV', 'Printed at a counter']
+		]) {
+			const payload = buildE({ magic });
+			expect(isSncfETicket(payload)).toBe(true);
+			const t = parseSncfETicket(payload);
+			expect(t.medium).toBe(magic[1]);
+			expect(t.mediumLabel).toBe(label);
+		}
+		// a character the spec does not list is kept, unlabelled
+		const t = parseSncfETicket(buildE({ magic: 'i7CV' }));
+		expect(t.medium).toBe('7');
+		expect(t.mediumLabel).toBeNull();
+	});
+
 	it('reads the specimen flag, barcode version and sequence at offset 19', () => {
 		// the same four characters, in the same order, that ELB has there
 		const t = parseSncfETicket(buildE({ header: '1323' }));
@@ -165,6 +183,8 @@ describe('SNCF e-billet records', () => {
 
 		// wrong magic
 		expect(isSncfETicket(buildE({ magic: 'i0CX' }))).toBe(false);
+		expect(isSncfETicket(buildE({ magic: 'e0CV' }))).toBe(false);
+		expect(isSncfETicket(buildE({ magic: 'i-CV' }))).toBe(false);
 		// the record is a fixed 131 characters
 		expect(isSncfETicket(ascii('i0CV'.padEnd(130, '0')))).toBe(false);
 		expect(isSncfETicket(ascii('i0CV'.padEnd(132, '0')))).toBe(false);

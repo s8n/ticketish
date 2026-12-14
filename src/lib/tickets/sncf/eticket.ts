@@ -3,13 +3,17 @@
 // Ported from zuegli (EUPL-1.2), so it cannot also be offered under MIT.
 
 /**
- * SNCF e-billet barcodes: a 131 character fixed-width record with the magic
- * `i0CV`, carried in an Aztec code on TGV INOUI / sncf-connect tickets.
+ * SNCF e-billet barcodes: a 131 character fixed-width record opening with
+ * `i`, a medium character and `CV`, carried in an Aztec code on TGV INOUI /
+ * sncf-connect tickets.
  *
- * Unrelated to the ELB record in elb/elb.ts despite both being SNCF stock:
- * different magic, different length, different field order. This one names
- * the passenger and carries a date of birth, and notably has no coach or
- * seat, which ELB does have. All three sample tickets print a coach and place
+ * The first 23 characters are laid out the way an ELB record's are (see
+ * elb/elb.ts): a format letter, a character in the pectab's place, the two
+ * character ticket code, the PNR, the ticket number, then the specimen flag,
+ * the barcode version and the sequence. After that the two part ways, with a
+ * different length and a different field order. This one names the
+ * passenger and carries a date of birth, and notably has no coach or seat,
+ * which ELB does have. All three sample tickets print a coach and place
  * on their face while encoding neither.
  *
  * No specification is published. The layout is a port of zuegli's
@@ -46,6 +50,12 @@ export interface SncfReturnLeg {
 }
 
 export interface SncfETicket {
+	/**
+	 * Offset 1, what the ticket was printed on or by, per the kaitai spec:
+	 * "0" self printed or on a phone, "1" a kiosk, "E" a counter.
+	 */
+	medium: string;
+	mediumLabel: string | null;
 	/** Booking reference, printed as "Dossier voyage". */
 	pnr: string;
 	/** Printed as "N° e-billet". */
@@ -87,8 +97,15 @@ const decode = latin1;
 export function isSncfETicket(data: Uint8Array): boolean {
 	if (data.length !== LENGTH) return false;
 	if (!isLatin1Text(data)) return false;
-	return decode(data).startsWith('i0CV');
+	return /^i[0-9A-Z]CV/.test(decode(data));
 }
+
+/** Offset 1, as the kaitai spec's `ticket_medium` names it. */
+const MEDIUM: Record<string, string> = {
+	'0': 'Printed at home or shown on a phone',
+	'1': 'Printed at a kiosk',
+	E: 'Printed at a counter'
+};
 
 
 const digit = (value: string) => (/^\d$/.test(value) ? Number(value) : null);
@@ -125,6 +142,8 @@ export function parseSncfETicket(data: Uint8Array): SncfETicket {
 		: null;
 
 	return {
+		medium: s[1],
+		mediumLabel: MEDIUM[s[1]] ?? null,
 		pnr: s.slice(4, 10),
 		ticketNumber: s.slice(10, 19),
 		dateOfBirth: parseDob(s.slice(23, 33)),

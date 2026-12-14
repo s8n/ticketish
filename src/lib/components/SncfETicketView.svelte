@@ -64,6 +64,7 @@
 		['Station codes', codes],
 		['Return', returnLeg],
 		['Ticket', sequence],
+		['Medium', ticket.mediumLabel ?? ticket.medium],
 		['Barcode version', ticket.barcodeVersion.trim() || null],
 		['Specimen', ticket.specimen ? 'Yes, not valid for travel' : null]
 	]);

@@ -80,9 +80,10 @@ so many fields wrong.
   and SNCF card stock (`eEDV`). 85 characters for one leg, 121 for an out and
   back: PNR, ticket number, stations, per leg train, coach, seat, class and
   tariff, plus dates and passenger counts
-- **SNCF e-billet** - magic `i0CV`, a 131 character Aztec on TGV INOUI and
-  sncf-connect tickets, unrelated to ELB despite the shared stock. Carries
-  passenger name and date of birth, but no coach or seat. Ported from zuegli
+- **SNCF e-billet** - `i0CV`, `i1CV` or `iECV` by where it was printed, a 131
+  character Aztec on TGV INOUI and sncf-connect tickets. Opens with the same
+  header as ELB, then goes its own way: passenger name and date of birth, but
+  no coach or seat. Ported from zuegli
 - **MÁV** - Hungarian tickets, versions 2 to 6: a short plaintext head, a gzip
   compressed body of counted blocks (traveler, trip, supplements, seats,
   passes) and an appended signature. Station ids are UIC codes up to version 4,
