@@ -49,6 +49,14 @@ describe('an ELB ticket', () => {
 		expect(trip.to).toBe('GBZZZ');
 	});
 
+	it('keys the operator on the carrier code where the record has one', async () => {
+		expect((await tripFor(ticket({ nonUsed: '10019QQ9Z9' })))!.operator).toEqual({
+			scheme: 'rics',
+			code: 19
+		});
+		expect((await tripFor(ticket()))!.operator).toBeUndefined();
+	});
+
 	it('names the issuer from the ticket code', async () => {
 		expect((await tripFor(ticket({ ticketCode: 'DV' })))!.issuer).toBe('SNCF');
 	});

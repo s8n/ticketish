@@ -7,11 +7,21 @@
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
+	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
+	import UnidentifiedFields from './UnidentifiedFields.svelte';
 
 	let { ticket }: { ticket: ElbTicket } = $props();
 
 	// Loads on demand: until it lands the mnemonics show.
 	const stations = table(loadBenerailStations);
+	// Only Eurostar's tickets name a carrier, so only they wait for the table.
+	const issuerNames = table(loadIssuerNames, () => ticket.carrier !== null);
+
+	const carrier = $derived.by(() => {
+		if (!ticket.carrier) return null;
+		const name = ricsName(ticket.carrier, issuerNames.value);
+		return name ? `${ticket.carrier} (${name})` : ticket.carrier;
+	});
 
 	const outward = $derived(ticket.segments[0]);
 	const inward = $derived(ticket.segments[1] ?? null);
@@ -70,6 +80,7 @@
 		['Passengers', passengers],
 		['PNR', ticket.pnr],
 		['Ticket number', `${ticket.ticketCode}${ticket.ticketNumber}`],
+		['Carrier', carrier],
 		['Ticket', sequence],
 		['Tariff', outward.tariffCode],
 		['Service', outward.classOfService],
@@ -97,3 +108,5 @@
 	to={destination}
 	{rows}
 />
+
+<UnidentifiedFields fields={ticket.unidentified} />

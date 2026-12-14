@@ -78,6 +78,50 @@ describe('ELB records', () => {
 		expect(t.ticketsInSequence).toBe(3);
 	});
 
+	it('reads the carrier code Eurostar writes into the non-used digits', () => {
+		const t = parseElb(buildElb({ nonUsed: '10019QQ9Z9' }));
+		expect(t.carrier).toBe('0019');
+		expect(t.unidentified.map((f) => [f.start, f.end, f.raw])).toEqual([
+			[23, 24, '1'],
+			[28, 33, 'QQ9Z9']
+		]);
+	});
+
+	it('names no carrier where the digits are zeros or not digits', () => {
+		for (const nonUsed of ['0'.repeat(10), '01       0']) {
+			const t = parseElb(buildElb({ nonUsed }));
+			expect(t.carrier).toBeNull();
+			expect(t.unidentified.map((f) => [f.start, f.end])).toEqual([
+				[23, 24],
+				[24, 28],
+				[28, 33]
+			]);
+		}
+	});
+
+	it('lists every header character no field reads, exactly once', () => {
+		// the header ranges the parser reads by field, the carrier among them
+		// only where there is one
+		const read: [number, number][] = [
+			[0, 1], [1, 2], [2, 4], [4, 10], [10, 19], [19, 20], [20, 21], [21, 23],
+			[33, 35], [35, 37], [37, 39], [39, 40], [40, 43], [43, 46], [46, 49]
+		];
+		for (const [nonUsed, carrier] of [
+			['10019QQ9Z9', true],
+			['0'.repeat(10), false]
+		] as const) {
+			const t = parseElb(buildElb({ nonUsed }));
+			const seen = new Array(49).fill(0);
+			const ranges = [
+				...read,
+				...(carrier ? [[24, 28]] : []),
+				...t.unidentified.map((f) => [f.start, f.end])
+			];
+			for (const [s, e] of ranges) for (let i = s; i < e; i++) seen[i]++;
+			expect(seen.every((n) => n === 1)).toBe(true);
+		}
+	});
+
 	describe('dates', () => {
 		it('resolves the year digit and the days of the year around it', () => {
 			const t = parseElb(

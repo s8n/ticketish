@@ -20,6 +20,13 @@
  *   eRIZ…  Eurostar, printed as "IZ<number>"
  *   eEDV…  SNCF card stock, printed as "DV<number>"
  *
+ * Characters 23 to 32 are what B.12 calls non-used digits, and Eurostar uses
+ * them. On its tickets 24 to 27 are a RICS company code, 0019 for Eurostar,
+ * the same number the face prints as "Carrier 0019" or "CIV 0019", and that
+ * is read as `carrier`. Character 23 reads like a flag and 28 to 32 like a
+ * system tag, but neither is known, so they are listed as unidentified. The
+ * other tickets seen have zeros there.
+ *
  * B.12 states ELB has no seal, and recommends against it for new work. Some
  * issuers add one anyway: records of 165 characters carry a one segment trip
  * followed by an 80 character alphabetic block, which also puts them past the
@@ -39,6 +46,7 @@
 import { ascii, isPrintableAscii } from '../bytes.ts';
 import { dayOfYearDate, dayOfYearOnOrAfter, isDayOfYear, lastDigitYear } from '../dates.ts';
 import { meaningful, unpad } from '../format.ts';
+import { unidentifiedChars, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 export interface ElbSegment {
 	/** Five character station mnemonic, the same space SNCF e-billets use. */
@@ -98,8 +106,13 @@ export interface ElbTicket {
 	segments: ElbSegment[];
 	/** Issuer added block past the end of the specified record. */
 	seal: string | null;
-	/** Ten characters B.12 reserves for future use. */
-	nonUsedDigits: string | null;
+	/**
+	 * Characters 24 to 27 as a RICS company code, where they are four digits
+	 * and not all zero. Eurostar writes its own code there.
+	 */
+	carrier: string | null;
+	/** The parts of the header no field reads, all inside B.12's non-used digits. */
+	unidentified: UnidentifiedField[];
 }
 
 /** Everything ahead of the first segment. */
@@ -111,9 +124,9 @@ const TWO_SEGMENTS = HEADER_SIZE + 2 * SEGMENT_SIZE;
 
 /**
  * Who issued an ELB ticket, from its ticket code: the prefix printed beside
- * the ticket number, and the only thing in the record that says. Eurostar
- * tickets are SNCF stock and carry its logo, with Eurostar named as the
- * carrier inside the record rather than as issuer.
+ * the ticket number. Eurostar tickets are SNCF stock and carry its logo, and
+ * also name Eurostar by company code in `carrier`, which tickets on other
+ * stock leave as zeros.
  */
 export function elbIssuer(ticketCode: string): string {
 	return ({ IV: 'Eurostar', IZ: 'Eurostar', DV: 'SNCF' } as Record<string, string>)[ticketCode] ?? 'ELB ticket';
@@ -144,6 +157,26 @@ export function isElb(data: Uint8Array): boolean {
 	);
 }
 
+
+/**
+ * Characters 23 to 32, which B.12 leaves unused, less the carrier code where
+ * one is read. The hints describe the tickets seen.
+ */
+const FLAG: Range = [
+	23,
+	24,
+	'B.12 leaves it unused. 1 on the tickets seen that name a carrier, 0 on most others.'
+];
+const CARRIER: Range = [
+	24,
+	28,
+	"Where Eurostar tickets put the carrier's company code. Zeros on the other tickets seen."
+];
+const TAG: Range = [
+	28,
+	33,
+	'B.12 leaves it unused. Letters and digits like a system tag on the tickets that name a carrier, zeros on the others seen.'
+];
 
 function count(value: string): number | null {
 	return /^\d+$/.test(value) ? parseInt(value, 10) : null;
@@ -218,6 +251,8 @@ export function parseElb(data: Uint8Array, now?: Date): ElbTicket {
 	const sealFrom =
 		segments.length === 2 || s.length <= TWO_SEGMENTS ? TWO_SEGMENTS : MIN_LENGTH;
 	const sequence = s.slice(21, 23);
+	const carrierCode = s.slice(24, 28);
+	const carrier = /^\d{4}$/.test(carrierCode) && carrierCode !== '0000' ? carrierCode : null;
 
 	return {
 		pectab: s.slice(1, 2),
@@ -238,6 +273,7 @@ export function parseElb(data: Uint8Array, now?: Date): ElbTicket {
 		validUntil,
 		segments,
 		seal: s.slice(sealFrom).trim() || null,
-		nonUsedDigits: meaningful(s.slice(23, 33))
+		carrier,
+		unidentified: unidentifiedChars(s, carrier ? [FLAG, TAG] : [FLAG, CARRIER, TAG])
 	};
 }

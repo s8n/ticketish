@@ -14,9 +14,9 @@ import { fullName, type TripField, type TripSummary, type Tables } from '../summ
  * The record dates a leg by the day of the year and carries no time, so the
  * departure is a date, the way a flexible FCB ticket's is. The year is the
  * one the record's year digit and issue day settle on, which `parseElb`
- * works out. No operator code goes on the pass: the record names its issuer
- * only by the prefix of its ticket number, and a colour taken from a guess
- * about which company code that is would be worse than the app's own.
+ * works out. The operator is the carrier's company code where the record
+ * carries one, which Eurostar's tickets do; nothing is guessed from the
+ * prefix of the ticket number for the rest.
  */
 export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 	const outward = ticket.segments[0];
@@ -55,6 +55,7 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 	return {
 		shape: 'journey',
 		issuer: elbIssuer(ticket.ticketCode),
+		operator: ticket.carrier ? { scheme: 'rics', code: Number(ticket.carrier) } : undefined,
 		from: station(outward.departureStation),
 		to: station(outward.arrivalStation),
 		departure: outward.departureDate ?? undefined,
