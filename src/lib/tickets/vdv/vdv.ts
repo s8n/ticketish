@@ -19,7 +19,7 @@ import caKeys from './ca-keys.json' with { type: 'json' };
 import { parseFirstTlv, parseTlv, tlvMap } from './tlv.ts';
 import { sha1 } from './sha1.ts';
 import { vdvDateTime } from './datetime.ts';
-import { parseSpatialValidity, type VdvSpatialValidity } from './spatial.ts';
+import { readVdvElement, type VdvElement } from './elements.ts';
 import { bigIntToBytes, bytesToBigInt, modPow } from '../bigint.ts';
 import { ascii, beUint, hex, isLatin1Text } from '../bytes.ts';
 import { pad } from '../dates.ts';
@@ -53,17 +53,13 @@ const TAG_GD_IDENTIFIER = 0x5f01;
 
 const MODULUS_LEN: Record<number, number> = { 3: 192, 4: 128, 5: 128, 6: 128, 7: 248 };
 
-export interface VdvProductDataElement {
-	tag: number;
-	name: string;
+export interface VdvProductDataElement extends VdvElement {
 	/** Set for the basic data element. */
 	basic?: VdvBasicData;
 	/** Set for the passenger element, which gets its own presentation. */
 	passenger?: VdvPassenger;
 	line?: VdvLine;
 	lineTrip?: VdvLineTrip;
-	/** The original (0xDC) or alternative (0xD9) spatial validity. */
-	spatial?: VdvSpatialValidity;
 	/** The info text. */
 	text?: string;
 	rmvProduct?: RmvProductData;
@@ -184,21 +180,6 @@ function versionNumber(d: Uint8Array): string {
 }
 
 const int = beUint;
-
-// Tag names from the VDV-KA spec table as reproduced in KCD eTicketinfo,
-// whose German names are given beside each.
-const PRODUCT_ELEMENT_NAMES: Record<number, string> = {
-	0xc7: 'Info text', // Infotext
-	0xd6: 'Secure element ID', // ID_MG
-	0xd7: 'Identification medium', // Identifikationsmedium
-	0xd8: 'Line trip', // Linienfahrtnummer
-	0xd9: 'Alternative spatial validity', // Liste_alternativer_Geltungsbereich
-	0xda: 'Basic data', // Grundlegende_Daten
-	0xdb: 'Passenger data', // Fahrgast
-	0xdc: 'Spatial validity', // Liste_originaerer_Geltungsbereich
-	0xdd: 'Line', // Linie
-	0xde: 'Product owner data' // PV_Container
-};
 
 /** A line the product is bound to (0xDD, Linie). */
 export interface VdvLine {
@@ -594,19 +575,15 @@ function parseProductData(data: Uint8Array, productOrgId: number): VdvProductDat
 	return items
 		.filter((i) => i.value.some((b) => b !== 0))
 		.map((i) => ({
-			tag: i.tag,
-			name: PRODUCT_ELEMENT_NAMES[i.tag] ?? `Element 0x${i.tag.toString(16)}`,
+			...readVdvElement(i),
 			basic: i.tag === 0xda && i.value.length >= 17 ? parseBasicData(i.value) : undefined,
 			passenger: i.tag === 0xdb ? (parsePassengerData(i.value) ?? undefined) : undefined,
-			spatial:
-				i.tag === 0xdc || i.tag === 0xd9 ? (parseSpatialValidity(i.value) ?? undefined) : undefined,
 			line: i.tag === 0xdd ? parseLine(i.value) : undefined,
 			lineTrip: i.tag === 0xd8 ? parseLineTrip(i.value) : undefined,
 			text: i.tag === 0xc7 ? (latin1Text(i.value) ?? undefined) : undefined,
 			medium: i.tag === 0xd7 ? parseIdentificationMedium(i.value) : undefined,
 			rmvPrivate:
-				i.tag === 0xde && productOrgId === RMV_ORG_ID ? parseRmvPrivateData(i.value) : undefined,
-			hex: hex(i.value)
+				i.tag === 0xde && productOrgId === RMV_ORG_ID ? parseRmvPrivateData(i.value) : undefined
 		}));
 }
 

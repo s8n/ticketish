@@ -17,7 +17,7 @@
 	import { fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadVdvProducts, vdvProductName } from '../tickets/vdv/products.ts';
 	import { loadVdvOrgs, vdvOrgLabel, vdvOrgName } from '../tickets/vdv/orgs.ts';
-	import { spatialRows } from '../tickets/vdv/spatial.ts';
+	import SpatialValidityRows from './SpatialValidityRows.svelte';
 	import { table } from './table.svelte.ts';
 
 	let { barcode }: { barcode: VdvBarcode } = $props();
@@ -148,19 +148,10 @@
 						</dl>
 					</div>
 				{:else if el.spatial}
-					{@const sv = el.spatial}
 					<div class="element">
 						<span class="element-name">{el.name}</span>
 						<dl class="fields">
-							<dt>Organisation</dt>
-							<dd>
-								{orgLabel(sv.orgId || t.productOrgId)}
-								{#if !sv.orgId}<span class="soft">the product's own</span>{/if}
-							</dd>
-							{#each spatialRows(sv, t.productOrgId) as row, ri (ri)}
-								<dt>{row.label}</dt>
-								<dd>{row.value}</dd>
-							{/each}
+							<SpatialValidityRows spatial={el.spatial} productOrgId={t.productOrgId} {orgLabel} />
 						</dl>
 					</div>
 				{:else if el.medium}

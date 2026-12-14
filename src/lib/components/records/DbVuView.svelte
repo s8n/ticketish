@@ -6,7 +6,7 @@
 	import { fmtDate, fmtPrice } from '../../tickets/format.ts';
 	import { loadVdvProducts, vdvProductName } from '../../tickets/vdv/products.ts';
 	import { loadVdvOrgs, vdvOrgLabel } from '../../tickets/vdv/orgs.ts';
-	import { spatialRows } from '../../tickets/vdv/spatial.ts';
+	import SpatialValidityRows from '../SpatialValidityRows.svelte';
 	import { table } from '../table.svelte.ts';
 
 	let { data }: { data: DbVuData } = $props();
@@ -16,12 +16,6 @@
 	const orgs = table(loadVdvOrgs);
 
 	const orgLabel = (code: number) => vdvOrgLabel(orgs.value, code);
-	const tagName = (tag: number) =>
-		tag === 0xdc
-			? 'Spatial validity'
-			: tag === 0xd9
-				? 'Alternative spatial validity'
-				: `Element 0x${tag.toString(16)}`;
 </script>
 
 <div class="vu">
@@ -50,18 +44,15 @@
 			{/if}
 			{#each p.elements as el, ei (ei)}
 				{#if el.spatial}
-					{@const sv = el.spatial}
-					<dt>{tagName(el.tag)}</dt>
-					<dd>
-						{orgLabel(sv.orgId || p.pvOrgId)}
-						{#if !sv.orgId}<span class="soft">the product's own</span>{/if}
-					</dd>
-					{#each spatialRows(sv, p.pvOrgId) as row, ri (ri)}
-						<dt class="sub">{row.label}</dt>
-						<dd>{row.value}</dd>
-					{/each}
+					<SpatialValidityRows
+						spatial={el.spatial}
+						productOrgId={p.pvOrgId}
+						{orgLabel}
+						label={el.name}
+						indent
+					/>
 				{:else}
-					<dt>{tagName(el.tag)}</dt>
+					<dt>{el.name}</dt>
 					<dd><code class="hex">{el.hex}</code></dd>
 				{/if}
 			{:else}
@@ -88,9 +79,6 @@
 	.soft {
 		color: var(--ink-soft);
 		font-size: 0.82rem;
-	}
-	.sub {
-		padding-left: 0.8rem;
 	}
 	.hex {
 		word-break: break-all;

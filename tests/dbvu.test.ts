@@ -74,7 +74,10 @@ async function musterVu(name: string): Promise<DbVuData> {
 describe('0080VU product data', () => {
 	it("reads a City-Ticket's area as the DB station it is sold for", async () => {
 		const [p] = (await musterVu('muster-918-3-city-ticket.bin')).products;
-		const spatial = p.elements.find((e) => e.tag === 0xdc)?.spatial;
+		const element = p.elements.find((e) => e.tag === 0xdc);
+		// named by the table the VDV barcode reads its elements with
+		expect(element?.name).toBe('Spatial validity');
+		const spatial = element?.spatial;
 		expect(spatial).toMatchObject({ variant: 'D', orgId: 6262, points: [8003200] });
 		const rows = spatialRows(spatial!, p.pvOrgId);
 		expect(rows).toContainEqual({ label: 'Valid in (DB station, IBNR)', value: '8003200' });

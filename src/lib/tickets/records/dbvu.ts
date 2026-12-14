@@ -12,7 +12,7 @@ import type { RawRecord } from '../types.ts';
 import { beUint, hex } from '../bytes.ts';
 import { vdvDateTime } from '../vdv/datetime.ts';
 import { parseTlv } from '../vdv/tlv.ts';
-import { parseSpatialValidity, type VdvSpatialValidity } from '../vdv/spatial.ts';
+import { readVdvElement, type VdvElement } from '../vdv/elements.ts';
 
 export interface DbVuProduct {
 	authorizationNumber: number;
@@ -28,12 +28,8 @@ export interface DbVuProduct {
 	elements: DbVuElement[];
 }
 
-export interface DbVuElement {
-	tag: number;
-	/** Set for the spatial validity elements, 0xDC and 0xD9. */
-	spatial?: VdvSpatialValidity;
-	hex: string;
-}
+/** A VDV product data element, read as far as the VDV barcode's shared ones go. */
+export type DbVuElement = VdvElement;
 
 function parseElements(data: Uint8Array): DbVuElement[] {
 	let items;
@@ -42,12 +38,7 @@ function parseElements(data: Uint8Array): DbVuElement[] {
 	} catch {
 		return [];
 	}
-	return items.map((i) => ({
-		tag: i.tag,
-		spatial:
-			i.tag === 0xdc || i.tag === 0xd9 ? (parseSpatialValidity(i.value) ?? undefined) : undefined,
-		hex: hex(i.value)
-	}));
+	return items.map(readVdvElement);
 }
 
 export interface DbVuData {
