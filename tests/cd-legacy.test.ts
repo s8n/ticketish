@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { isCdLegacy, parseCdLegacy } from '../src/lib/tickets/cd/legacy.ts';
+import { expectCoveredOnce } from './helpers/coverage.ts';
 
 /** Days between the OLE epoch (1899-12-30) and the Unix one. */
 const OLE_EPOCH_DAYS = 25569;
@@ -87,10 +88,7 @@ describe('#CD01 tickets', () => {
 			[0, 5], [9, 13], [13, 17], [17, 25], [25, 29], [30, 32], [34, 42], [42, 50],
 			[50, 54], [54, 58]
 		];
-		const seen = new Array(63).fill(0);
-		for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end] as const)])
-			for (let i = s; i < e; i++) seen[i]++;
-		expect(seen.every((n) => n === 1)).toBe(true);
+		expectCoveredOnce(63, read, t.unidentified);
 		expect(t.unidentified.find((f) => f.start === 5)!.raw).toBe('23 2a 31 38');
 	});
 

@@ -14,6 +14,7 @@ import { elbValidityDoubtful, isElb, parseElb } from '../src/lib/tickets/elb/elb
 import { dayOfYearDate, lastDigitYear } from '../src/lib/tickets/dates.ts';
 import { buildElb, elbSegment } from './helpers/elb.ts';
 import { ascii } from './helpers/build.ts';
+import { expectCoveredOnce } from './helpers/coverage.ts';
 
 /** Fixed so the single year digit resolves the same way on every run. */
 const NOW = new Date('2026-08-03T00:00:00Z');
@@ -111,14 +112,7 @@ describe('ELB records', () => {
 			['0'.repeat(10), false]
 		] as const) {
 			const t = parseElb(buildElb({ nonUsed }));
-			const seen = new Array(49).fill(0);
-			const ranges = [
-				...read,
-				...(carrier ? [[24, 28]] : []),
-				...t.unidentified.map((f) => [f.start, f.end])
-			];
-			for (const [s, e] of ranges) for (let i = s; i < e; i++) seen[i]++;
-			expect(seen.every((n) => n === 1)).toBe(true);
+			expectCoveredOnce(49, [...read, ...(carrier ? [[24, 28] as const] : [])], t.unidentified);
 		}
 	});
 

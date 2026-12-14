@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { UNIDENTIFIED, isNsb, parseNsb } from '../src/lib/tickets/nsb/nsb.ts';
 import { BitWriter } from './helpers/build.ts';
+import { expectCoveredOnce } from './helpers/coverage.ts';
 
 const MAGIC = [0xe0, 0x00, 0x80, 0x01, 0x5f];
 
@@ -68,10 +69,7 @@ describe('NSB tickets', () => {
 		const read: [number, number][] = [[0, 40], [266, 291], [291, 316]];
 		for (const bytes of [103, 123]) {
 			const t = parseNsb(build({ bytes }));
-			const seen = new Array(bytes * 8).fill(0);
-			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end])])
-				for (let i = s; i < e; i++) seen[i]++;
-			expect(seen.every((n) => n === 1)).toBe(true);
+			expectCoveredOnce(bytes * 8, read, t.unidentified);
 			expect(t.unidentified).toHaveLength(UNIDENTIFIED.length + 1);
 		}
 	});

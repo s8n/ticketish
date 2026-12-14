@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { parseSsb, isSsb, passCountryName } from '../src/lib/tickets/ssb/ssb.ts';
 import { BitWriter } from './helpers/build.ts';
+import { expectCoveredOnce } from './helpers/coverage.ts';
 
 /** Envelope: version, issuer, key id, ticket type, then the body. */
 function ssb(issuerRics: number, ticketType: number, body: (w: BitWriter) => void): Uint8Array {
@@ -247,10 +248,7 @@ describe('NS Keycard record', () => {
 			[118, 125], [125, 129], [129, 138], [138, 150], [150, 157], [157, 367], [367, 384]
 		];
 		// 58 bytes before the signature, less the 27 bit header
-		const seen = new Array(58 * 8 - 27).fill(0);
-		for (const [s, end] of [...read, ...e.data.unidentified.map((f) => [f.start, f.end])])
-			for (let i = s; i < end; i++) seen[i]++;
-		expect(seen.every((n) => n === 1)).toBe(true);
+		expectCoveredOnce(58 * 8 - 27, read, e.data.unidentified);
 	});
 
 	it('is reached through the format dispatcher', () => {
@@ -597,9 +595,7 @@ describe('ZSSK domestic record (SSB version 15)', () => {
 
 	it('lists every body bit exactly once', () => {
 		const e = parseSsb(zssk(), REFERENCE);
-		const seen = new Array(58 * 8 - 27).fill(0);
-		for (const f of e.unidentified!) for (let i = f.start; i < f.end; i++) seen[i]++;
-		expect(seen.every((n) => n === 1)).toBe(true);
+		expectCoveredOnce(58 * 8 - 27, [], e.unidentified!);
 	});
 
 	it('takes version 15 from ZSSK only', () => {

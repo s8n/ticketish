@@ -10,6 +10,7 @@ import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { isSsb } from '../src/lib/tickets/ssb/ssb.ts';
 import { ascii, renfeAztec as aztec, renfeBlockB as blockB } from './helpers/renfe.ts';
 import { parseRenfe } from '../src/lib/tickets/renfe/renfe.ts';
+import { expectCoveredOnce } from './helpers/coverage.ts';
 
 describe('Renfe tickets', () => {
 	it('parses the long Aztec form', () => {
@@ -125,10 +126,7 @@ describe('Renfe tickets', () => {
 			[ascii(blockB()), short]
 		] as const) {
 			const t = parseRenfe(payload);
-			const seen = new Array(payload.length).fill(0);
-			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end])])
-				for (let i = s; i < e; i++) seen[i]++;
-			expect(seen.every((n) => n === 1)).toBe(true);
+			expectCoveredOnce(payload.length, read, t.unidentified);
 		}
 	});
 

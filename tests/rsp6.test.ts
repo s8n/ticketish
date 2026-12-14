@@ -22,6 +22,7 @@ import {
 	type Rsp6RailcardFields,
 	type Rsp6Purchase
 } from './helpers/rsp6.ts';
+import { expectCoveredOnce } from './helpers/coverage.ts';
 
 const FIELDS: Rsp6Fields = {
 	ticketReference: 'TESTREF01',
@@ -205,11 +206,7 @@ describe('RSP6 tickets', () => {
 			];
 			for (const [fields, fieldRanges] of cases) {
 				const d = read(fields);
-				const seen = new Array(108 * 8).fill(0);
-				for (const [s, e] of [...fieldRanges, ...d.unidentified.map((f) => [f.start, f.end])]) {
-					for (let i = s; i < e; i++) seen[i]++;
-				}
-				expect(seen.every((n) => n === 1)).toBe(true);
+				expectCoveredOnce(108 * 8, fieldRanges, d.unidentified);
 			}
 		});
 	});
@@ -320,11 +317,7 @@ describe('RSP6 tickets', () => {
 				[680, 687], [687, 711], [711, 725], [725, 742], [742, 743], [744, 864]
 			];
 			const d = read({});
-			const seen = new Array(108 * 8).fill(0);
-			for (const [s, e] of [...fields, ...d.unidentified.map((f) => [f.start, f.end])]) {
-				for (let i = s; i < e; i++) seen[i]++;
-			}
-			expect(seen.every((n) => n === 1)).toBe(true);
+			expectCoveredOnce(108 * 8, fields, d.unidentified);
 		});
 	});
 

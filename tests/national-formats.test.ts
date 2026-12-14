@@ -17,6 +17,7 @@ import { parseSsb1, SSB1_TICKET_TYPES } from '../src/lib/tickets/ssb/ssb1.ts';
 import { describeYearlessDay } from '../src/lib/tickets/dates.ts';
 import { parseTrenitalia } from '../src/lib/tickets/trenitalia/trenitalia.ts';
 import { BitWriter, ascii } from './helpers/build.ts';
+import { expectCoveredOnce } from './helpers/coverage.ts';
 
 describe('TCDD tickets', () => {
 	it('parses the older layout', () => {
@@ -120,9 +121,7 @@ describe('TCDD tickets', () => {
 			[modern, 1, [0, 1, 2, 3, 4, 8, 9, 10, 13, 14, 15, 18]]
 		] as const) {
 			const t = parseTcdd(ascii(record.join('$')));
-			const seen = new Array(record.length - magic).fill(0);
-			for (const i of [...read, ...t.unidentified.map((f) => f.start)]) seen[i]++;
-			expect(seen.every((n) => n === 1)).toBe(true);
+			expectCoveredOnce(record.length - magic, read, t.unidentified);
 			expect(t.unidentified.every((f) => f.unit === 'field' && f.end === f.start + 1)).toBe(true);
 		}
 	});
@@ -217,10 +216,7 @@ describe('VR tickets (SSB1)', () => {
 			[{ departureUic: 1000001 }, [...always, [106, 126], [137, 167]]]
 		] as const) {
 			const t = parseSsb1(ssb1(parts));
-			const seen = new Array(536).fill(0);
-			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end] as const)])
-				for (let i = s; i < e; i++) seen[i]++;
-			expect(seen.every((n) => n === 1)).toBe(true);
+			expectCoveredOnce(536, read, t.unidentified);
 		}
 	});
 
@@ -406,10 +402,7 @@ describe('Trenitalia tickets', () => {
 			[34, always]
 		] as const) {
 			const t = parseTrenitalia(trenitalia({ service }));
-			const seen = new Array(67 * 8).fill(0);
-			for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end])])
-				for (let i = s; i < e; i++) seen[i]++;
-			expect(seen.every((n) => n === 1)).toBe(true);
+			expectCoveredOnce(67 * 8, read, t.unidentified);
 		}
 	});
 
