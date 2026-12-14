@@ -68,7 +68,7 @@ describe('VDV spatial validity', () => {
 
 	it('says a City-Ticket area is a DB station number', () => {
 		const r = rows(bytes(0x0d, 0x18, 0x76, 0x7a, 0x12, 0x01));
-		expect(r['Valid in (DB station number (IBNR))']).toBe(String(0x7a1201));
+		expect(r['Valid in (DB station, IBNR)']).toBe(String(0x7a1201));
 	});
 
 	it('keeps variants L and M and unknown types raw', () => {

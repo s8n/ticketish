@@ -3,14 +3,21 @@
 
 /**
  * DB's 0080VU record, which carries VDV product authorisations inside a UIC
- * 918.3 envelope. Built byte by byte from invented values; the times use the
- * same VDV compact encoding the VDV barcode tests build with.
+ * 918.3 envelope. The record layout is built byte by byte from invented
+ * values; the times use the same VDV compact encoding the VDV barcode tests
+ * build with. What the product data means is checked against DB's published
+ * Muster tickets.
  */
 import { describe, expect, it } from 'vitest';
 import '../src/lib/tickets/records/dbvu.ts';
 import type { DbVuData } from '../src/lib/tickets/records/dbvu.ts';
 import { parseRecord } from '../src/lib/tickets/registry.ts';
 import { vdvDateTime } from './helpers/vdv.ts';
+import { parsePayload } from '../src/lib/tickets/parse.ts';
+import { publicFixture } from './helpers/fixtures.ts';
+import { spatialRows } from '../src/lib/tickets/vdv/spatial.ts';
+import { render } from 'svelte/server';
+import DbVuView from '../src/lib/components/records/DbVuView.svelte';
 
 const be = (value: number, bytes: number) =>
 	Array.from({ length: bytes }, (_, i) => (value >> (8 * (bytes - 1 - i))) & 0xff);
@@ -51,5 +58,57 @@ describe('0080VU', () => {
 	it('reads an all-zero time as none given', () => {
 		const [p] = vu(vdvDateTime(2026, 3, 1, 0, 0), new Uint8Array(4)).products;
 		expect(p.validTo).toBeNull();
+	});
+});
+
+/** The 0080VU record of one of DB's published Muster tickets. */
+async function musterVu(name: string): Promise<DbVuData> {
+	const parsed = (await parsePayload(publicFixture(name))) as {
+		envelope?: { records: { id: string; data: unknown }[] };
+	};
+	const record = parsed.envelope?.records.find((r) => r.id === '0080VU');
+	expect(record).toBeDefined();
+	return record!.data as DbVuData;
+}
+
+describe('0080VU product data', () => {
+	it("reads a City-Ticket's area as the DB station it is sold for", async () => {
+		const [p] = (await musterVu('muster-918-3-city-ticket.bin')).products;
+		const spatial = p.elements.find((e) => e.tag === 0xdc)?.spatial;
+		expect(spatial).toMatchObject({ variant: 'D', orgId: 6262, points: [8003200] });
+		const rows = spatialRows(spatial!, p.pvOrgId);
+		expect(rows).toContainEqual({ label: 'Valid in (DB station, IBNR)', value: '8003200' });
+	});
+
+	it("reads a Länder-Ticket's Land big-endian", async () => {
+		const cases: [string, string][] = [
+			['muster-918-3-quer-durchs-land-ticket.bin', 'Deutschland (1)'],
+			['muster-918-9-l-nderticket-bayern-nacht.bin', 'Bayern (3)'],
+			['muster-918-9-l-nderticket-rheinland-pfalz.bin', 'Rheinland-Pfalz (12)'],
+			['muster-918-9-l-nderticket-saarland.bin', 'Saarland (13)'],
+			['muster-918-9-l-nderticket-sachsen-anhalt.bin', 'Sachsen-Anhalt (15)'],
+			['muster-918-3-schleswig-holstein-ticket.bin', 'Schleswig-Holstein (16)'],
+			['muster-918-9-l-nderticket-th-ringen.bin', 'Thüringen (17)']
+		];
+		for (const [name, land] of cases) {
+			const [p] = (await musterVu(name)).products;
+			const spatial = p.elements.find((e) => e.tag === 0xdc)?.spatial;
+			expect(spatial?.orgId, name).toBe(5000);
+			expect(spatialRows(spatial!, p.pvOrgId), name).toContainEqual({
+				label: 'Valid in (Land)',
+				value: land
+			});
+		}
+	});
+
+	it('shows the product, its organisations, sequence number and area', async () => {
+		const data = await musterVu('muster-918-3-city-ticket.bin');
+		const { body } = render(DbVuView, { props: { data } });
+		expect(body).toContain('Sequence number');
+		expect(body).toContain(String(data.products[0].sequenceNumber));
+		expect(body).toContain('Spatial validity');
+		expect(body).toContain('8003200');
+		// the product table loads on demand, so a server render has the number
+		expect(body).toContain('#2000');
 	});
 });

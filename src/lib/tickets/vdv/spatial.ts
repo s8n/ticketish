@@ -200,7 +200,7 @@ const ID_MEANINGS: Record<number, IdMeaning> = {
 	},
 	// The City-Ticket's area is the station it is sold for, by the same DB
 	// station number (IBNR) 0080BL carries, not the UIC location code.
-	6262: { kind: 'DB station number (IBNR)', source: 'DB Muster City-Tickets' },
+	6262: { kind: 'DB station, IBNR', source: 'DB Muster City-Tickets' },
 	// MVG's zone bit list: the first bit is zone M, then zones 1 onwards, which
 	// is how an AirportPLUS ticket that prints "Zone M-6" reads.
 	6292: { bit: (i) => (i === 0 ? 'M' : String(i)), source: 'MVG ticket samples' }
