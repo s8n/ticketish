@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
-import { isMav, mavStationLabel, parseMav } from '../src/lib/tickets/mav/mav.ts';
+import { isMav, mavStationLabel, parseMav, validUntil } from '../src/lib/tickets/mav/mav.ts';
 import { loadMavStations } from '../src/lib/tickets/mav/stations.ts';
 import { loadUicStations } from '../src/lib/tickets/stations.ts';
 import { buildMav, mavSeconds } from './helpers/mav.ts';
@@ -87,6 +87,13 @@ describe('MÁV records', () => {
 		expect(mavStationLabel(v4, tables, 267)).toBe('267');
 		expect(mavStationLabel(v5, { uic, mav: null }, 267)).toBe('267');
 		expect(mavStationLabel(v5, tables, 0)).toBeNull();
+	});
+
+	it('ends a validity period its length after it starts', () => {
+		expect(validUntil('2024-06-02T09:30:00Z', 240)).toBe('2024-06-02T13:30:00Z');
+		expect(validUntil('2024-06-02T09:30:00Z', 3 * 1440)).toBe('2024-06-05T09:30:00Z');
+		expect(validUntil(null, 240)).toBeNull();
+		expect(validUntil('2024-06-02T09:30:00Z', 0)).toBeNull();
 	});
 
 	it('reads the specimen flag, which is 1 for a real ticket', () => {

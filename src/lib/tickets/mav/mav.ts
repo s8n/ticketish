@@ -368,6 +368,16 @@ export function parseMav(data: Uint8Array): MavTicket {
 	};
 }
 
+/**
+ * The end of a validity period, as an ISO instant: its start plus its length.
+ * Null where either is missing.
+ */
+export function validUntil(from: string | null, minutes: number): string | null {
+	if (!from || !minutes) return null;
+	const start = Date.parse(from);
+	return Number.isNaN(start) ? null : isoInstant(start + minutes * 60_000);
+}
+
 /** The station tables a MÁV ticket can be named from, null until loaded. */
 export interface MavStationTables {
 	uic: StationTable | null;

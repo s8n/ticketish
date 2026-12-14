@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { MavTicket } from '../tickets/mav/mav.ts';
-	import { mavStationLabel } from '../tickets/mav/mav.ts';
+	import { mavStationLabel, validUntil } from '../tickets/mav/mav.ts';
 	import { fmtDateOrNull, fmtPrice, fmtZoned } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
@@ -19,12 +19,12 @@
 	const uicStations = table(loadUicStations, () => ticket.stationNumbering === 'uic');
 	const mavStations = table(loadMavStations, () => ticket.stationNumbering === 'mav');
 
-
 	// The operator of each leg is a company code, so it needs the same tables
 	// the card header resolves its issuer against.
 	const issuerNames = table(loadIssuerNames);
 
-	const station = (id: number) => mavStationLabel(ticket, { uic: uicStations.value, mav: mavStations.value }, id);
+	const station = (id: number) =>
+		mavStationLabel(ticket, { uic: uicStations.value, mav: mavStations.value }, id);
 
 	const trip = $derived(ticket.trip);
 
@@ -48,20 +48,19 @@
 		);
 	}
 
-	const classLabel = $derived(
-		trip ? ({ '1': '1st class', '2': '2nd class' }[trip.travelClass] ?? trip.travelClass) : null
-	);
+	/** The class in words, the raw character where it is neither. */
+	const classOf = (c: string) => ({ '1': '1st class', '2': '2nd class' })[c] ?? c;
 
-	const via = $derived(
-		trip && trip.via.length ? trip.via.map(station).filter(Boolean).join(' · ') : null
-	);
+	const route = (ids: number[]) => (ids.length ? ids.map(station).filter(Boolean).join(' · ') : null);
 
 	const rows = $derived<Row[]>([
 		['Departs', fmtTime(trip?.departureTime ?? null)],
-		['Class', classLabel],
+		['Class', trip ? classOf(trip.travelClass) : null],
 		['Valid for', trip ? fmtMinutes(trip.validityMinutes) : null],
+		['Valid until', trip ? fmtTime(validUntil(trip.departureTime, trip.validityMinutes)) : null],
 		['Passengers', trip && trip.numPassengers > 1 ? String(trip.numPassengers) : null],
-		['Via', via],
+		['Via', trip ? route(trip.via) : null],
+		['Return via', trip ? route(trip.viaReturn) : null],
 		['Traveler', ticket.person?.name || null],
 		['Born', fmtDateOrNull(ticket.person?.dateOfBirth)],
 		['ID card', ticket.person?.idCardNumber],
@@ -71,7 +70,9 @@
 		['Bought as', ticket.ticketMedium ?? `medium ${hex(ticket.ticketMediumCode)}`],
 		// No mapping from these ids to product names is published anywhere.
 		['Ticket type', trip ? hex(trip.ticketName) : null],
-		['Discount', trip?.discountName ? hex(trip.discountName) : null]
+		['Discount', trip?.discountName ? hex(trip.discountName) : null],
+		['Specimen', ticket.specimen ? 'yes' : null],
+		['Signing key', String(ticket.signingKeyId)]
 	]);
 
 	function hex(n: number): string {
@@ -104,6 +105,8 @@
 				<dd>{r.seats.join(', ')}</dd>{/if}
 			{#if r.operatorRics}<dt>Operator</dt>
 				<dd>{ricsName(r.operatorRics, issuerNames.value) ?? `RICS ${r.operatorRics}`}</dd>{/if}
+			<dt>Ticket type</dt>
+			<dd><code>{hex(r.ticketName)}</code></dd>
 		</dl>
 	</section>
 {/each}
@@ -118,8 +121,16 @@
 				<dd>{fmtTime(s.validFrom)}</dd>{/if}
 			{#if s.validityMinutes}<dt>Valid for</dt>
 				<dd>{fmtMinutes(s.validityMinutes)}</dd>{/if}
+			{#if validUntil(s.validFrom, s.validityMinutes)}<dt>Valid until</dt>
+				<dd>{fmtTime(validUntil(s.validFrom, s.validityMinutes))}</dd>{/if}
 			{#if s.travelClass}<dt>Class</dt>
-				<dd>{s.travelClass}</dd>{/if}
+				<dd>{classOf(s.travelClass)}</dd>{/if}
+			{#if s.numPassengers > 1}<dt>Passengers</dt>
+				<dd>{s.numPassengers}</dd>{/if}
+			<dt>Ticket type</dt>
+			<dd><code>{hex(s.ticketName)}</code></dd>
+			{#if s.discountName}<dt>Discount</dt>
+				<dd><code>{hex(s.discountName)}</code></dd>{/if}
 		</dl>
 	</section>
 {/each}
@@ -134,8 +145,12 @@
 				<dd>{fmtTime(p.validFrom)}</dd>{/if}
 			{#if p.validityMinutes}<dt>Valid for</dt>
 				<dd>{fmtMinutes(p.validityMinutes)}</dd>{/if}
+			{#if validUntil(p.validFrom, p.validityMinutes)}<dt>Valid until</dt>
+				<dd>{fmtTime(validUntil(p.validFrom, p.validityMinutes))}</dd>{/if}
 			{#if p.numPassengers > 1}<dt>Passengers</dt>
 				<dd>{p.numPassengers}</dd>{/if}
+			{#if p.discountNames.length}<dt>Discount{p.discountNames.length > 1 ? 's' : ''}</dt>
+				<dd><code>{p.discountNames.map(hex).join(', ')}</code></dd>{/if}
 		</dl>
 	</section>
 {/each}
