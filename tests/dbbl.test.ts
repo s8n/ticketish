@@ -61,9 +61,9 @@ describe('0080BL', () => {
 		expect(t.route).toBe('VIA GAMMA');
 		expect(t.validityStart).toBe('2026-03-01');
 		expect(t.validityEnd).toBe('2026-03-02');
-		// the station numbers are the domestic part of a German UIC code
-		expect(t.fromStationUic).toBe(8012345);
-		expect(t.toStationUic).toBe(8054321);
+		// the station numbers are DB IBNRs without their 80 prefix
+		expect(t.fromStationIbnr).toBe(8012345);
+		expect(t.toStationIbnr).toBe(8054321);
 	});
 
 	it('reads the travellers and their BahnCards', () => {

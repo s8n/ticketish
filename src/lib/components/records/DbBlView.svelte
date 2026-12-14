@@ -4,18 +4,16 @@
 
 	import type { DbBlData } from '../../tickets/records/dbbl.ts';
 	import { fmtDate } from '../../tickets/format.ts';
-	import { loadUicStations, uicStationLabel } from '../../tickets/stations.ts';
 	import RouteLine from '../RouteLine.svelte';
-	import { table } from '../table.svelte.ts';
 
 	let { data }: { data: DbBlData } = $props();
 
-	// The S-blocks usually print the station names themselves. The UIC codes in
-	// S035/S036 are the fallback for the tickets that leave them out.
-	const uicStations = table(loadUicStations);
-
-	const from = $derived(data.fromStationName ?? uicStationLabel(uicStations.value, data.fromStationUic));
-	const to = $derived(data.toStationName ?? uicStationLabel(uicStations.value, data.toStationUic));
+	// The S-blocks usually print the station names themselves. S035/S036 are
+	// DB's own station numbers, which the UIC table does not name, so where
+	// the names are missing the route shows the numbers.
+	const ibnr = (n: number | null) => (n !== null ? `IBNR ${n}` : null);
+	const from = $derived(data.fromStationName ?? ibnr(data.fromStationIbnr));
+	const to = $derived(data.toStationName ?? ibnr(data.toStationIbnr));
 
 	const passengers = $derived(
 		[
@@ -35,6 +33,10 @@
 	<dl class="fields">
 		{#if data.product}<dt>Product</dt>
 			<dd>{data.product}</dd>{/if}
+		{#if data.fromStationIbnr !== null || data.toStationIbnr !== null}
+			<dt>IBNR</dt>
+			<dd>{data.fromStationIbnr ?? '–'} → {data.toStationIbnr ?? '–'}</dd>
+		{/if}
 		{#if data.serviceClass}<dt>Class</dt>
 			<dd>{data.serviceClass === 'first' ? '1st class' : '2nd class'}</dd>{/if}
 		{#if data.validityStart || data.validityEnd}

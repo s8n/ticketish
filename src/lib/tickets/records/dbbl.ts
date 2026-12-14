@@ -19,8 +19,13 @@ export interface DbBlData {
 	productClass: 'A' | 'B' | 'C' | null;
 	fromStationName: string | null;
 	toStationName: string | null;
-	fromStationUic: number | null;
-	toStationUic: number | null;
+	/**
+	 * DB's own station numbers (IBNR, EVA number), from S035 and S036. These
+	 * are not UIC location codes, which differ for some stations, so they are
+	 * not looked up in the UIC table.
+	 */
+	fromStationIbnr: number | null;
+	toStationIbnr: number | null;
 	returnFromStationName: string | null;
 	returnToStationName: string | null;
 	route: string | null;
@@ -86,8 +91,8 @@ function parseDbBl(record: RawRecord): DbBlData {
 		productClass: null,
 		fromStationName: null,
 		toStationName: null,
-		fromStationUic: null,
-		toStationUic: null,
+		fromStationIbnr: null,
+		toStationIbnr: null,
 		returnFromStationName: null,
 		returnToStationName: null,
 		route: null,
@@ -175,11 +180,12 @@ function parseDbBl(record: RawRecord): DbBlData {
 			case 'S032':
 				out.validityEnd = dmyToIso(value);
 				break;
+			// the IBNR without its 80 country prefix, as kitinerary reads it
 			case 'S035':
-				out.fromStationUic = 8000000 + parseInt(value, 10);
+				out.fromStationIbnr = 8000000 + parseInt(value, 10);
 				break;
 			case 'S036':
-				out.toStationUic = 8000000 + parseInt(value, 10);
+				out.toStationIbnr = 8000000 + parseInt(value, 10);
 				break;
 			case 'S040':
 				out.numTravellers = parseInt(value, 10) || 0;
