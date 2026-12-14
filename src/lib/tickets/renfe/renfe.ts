@@ -65,7 +65,7 @@ export interface RenfeTicket {
 }
 
 /** Renfe's UIC company code, the issuer whose block this parser reads. */
-export const RENFE = '1071';
+const RENFE = '1071';
 
 /** Where ADIF's reserved run, the operator's block and the signature sit in the long form. */
 const RESERVED = 67;

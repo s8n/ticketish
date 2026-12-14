@@ -5,7 +5,6 @@
 	import type { RenfeTicket } from '../tickets/renfe/renfe.ts';
 	import { loadRenfeStations, renfeStationLabel } from '../tickets/renfe/stations.ts';
 	import { fmtDate } from '../tickets/format.ts';
-	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { table } from './table.svelte.ts';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
@@ -16,9 +15,6 @@
 	const stations = table(loadRenfeStations);
 
 	const hasRoute = $derived(!!(ticket.originCode || ticket.destinationCode));
-
-	// the long form's issuer is a UIC company code
-	const issuerNames = table(loadIssuerNames, () => !!ticket.companyCode);
 
 	const via = $derived(
 		ticket.viaCode
@@ -36,12 +32,6 @@
 		['Localizador', ticket.bookingReference, 'code'],
 		['Combinado Cercanías', ticket.combinadoCercanias, 'code'],
 		['Ticket number', ticket.ticketNumber, 'code'],
-		[
-			'Issuer',
-			ticket.companyCode
-				? `${ricsName(ticket.companyCode, issuerNames.value) ?? 'Unknown'} (UIC ${ticket.companyCode})`
-				: null
-		],
 		// named by the specification and not explained, so shown as issued
 		['Combined ticket', ticket.combinedTicket, 'code']
 	]);

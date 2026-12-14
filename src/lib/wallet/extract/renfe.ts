@@ -5,21 +5,7 @@
 import type { RenfeTicket } from '../../tickets/renfe/renfe.ts';
 import { renfeStationName } from '../../tickets/renfe/stations.ts';
 import { ricsName } from '../../tickets/uic/rics.ts';
-import type { OperatorCode } from '../colors.ts';
-import type { TripField, TripSummary, Tables } from '../summary.ts';
-
-/**
- * The issuer, by the UIC company code ADIF's Network Statement 2026 puts in
- * the long form (section 7.3.2.5), so it is read against the register like
- * any other company code: 1071 is Renfe Operadora, and a code another
- * operator issues under names that operator, in its colours where
- * `colors.ts` has them. The short form is Renfe's own block and carries no
- * code, so it has no operator and its issuer is Renfe.
- */
-function issuerCode(companyCode: string | undefined): OperatorCode | undefined {
-	const code = Number(companyCode);
-	return Number.isInteger(code) && code > 0 ? { scheme: 'rics', code } : undefined;
-}
+import { ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 /**
  * A Renfe ticket as a pass.
@@ -40,7 +26,12 @@ export function renfeTrip(ticket: RenfeTicket, tables: Tables): TripSummary | nu
 
 	const from = renfeStationName(tables.renfeStations, ticket.originCode);
 	const to = renfeStationName(tables.renfeStations, ticket.destinationCode);
-	const operator = issuerCode(ticket.companyCode);
+	// the UIC company code ADIF's Network Statement 2026 puts in the long
+	// form (section 7.3.2.5), read against the register like any other: 1071
+	// is Renfe Operadora, and a code another operator issues under names that
+	// operator, in its colours where `colors.ts` has them. The short form is
+	// Renfe's own block and carries no code, so its issuer is Renfe.
+	const operator = ricsOperator(ticket.companyCode ?? null);
 
 	const details: TripField[] = [];
 	if (ticket.combinadoCercanias) {
