@@ -291,8 +291,8 @@ export interface BcbpTicket {
 	givenName: string | null;
 	/**
 	 * Item 253. True for an electronic ticket, false for a ticketless product,
-	 * null where the issuer left the field blank. Vueling does, and shifts its
-	 * booking reference into the blank rather than padding it on the right.
+	 * null where the issuer left the field blank, as Vueling does. Nothing
+	 * after it moves: the blank holds the field's place.
 	 */
 	electronicTicket: boolean | null;
 	legs: BcbpLeg[];
