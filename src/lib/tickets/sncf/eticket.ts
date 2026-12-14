@@ -33,8 +33,16 @@
  * From those: the record is ISO-8859-1 rather than ASCII, so an accented
  * passenger name decodes rather than failing the record; the four characters
  * at offset 19 are a specimen flag, the barcode version and the ticket
- * sequence, the same four fields ELB has at the same offset; and the stations are Benerail ids, the same five character space
- * ELB uses. The return leg block is still blank or zero on every sample seen
+ * sequence, the same four fields ELB has at the same offset.
+ *
+ * The stations are five character mnemonics, and which space they come from
+ * is not settled. The kaitai spec calls them SNCF station ids, and
+ * trainticket.wiki's France page says SNCF's codes are not Benerail's. The
+ * view names them from the Benerail table that ELB uses, which agrees with
+ * SNCF's own ids on the main stations but not on every code, so a name it
+ * gives for a smaller station may be the wrong one.
+ *
+ * The return leg block is still blank or zero on every sample seen
  * here, so it is read as zuegli reads it but has never been observed
  * populated.
  */
@@ -66,7 +74,7 @@ export interface SncfETicket {
 	customerReference: string | null;
 	surname: string;
 	forename: string;
-	/** Five character Benerail station id, e.g. FRPLY for Paris Gare de Lyon. */
+	/** Five character station mnemonic, e.g. FRPLY for Paris Gare de Lyon. */
 	originCode: string;
 	destinationCode: string;
 	/** Leading zeros stripped: the field is five digits, "06601" for train 6601. */
