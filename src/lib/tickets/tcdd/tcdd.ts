@@ -20,7 +20,7 @@
  * of the current one. See stations.ts.
  */
 import { ascii, isPrintableAscii } from '../bytes.ts';
-import { calendarDate } from '../dates.ts';
+import { calendarDate, isoInstant } from '../dates.ts';
 
 export type TcddVariant = 'classic' | 'tcddprod';
 
@@ -30,8 +30,14 @@ export interface TcddTicket {
 	pnr: string;
 	/** ISO local departure date-time; the newer layout may zero the time. */
 	departure: string | null;
-	/** ISO local purchase date-time */
+	/** ISO local purchase date-time, older layout only. */
 	purchased: string | null;
+	/**
+	 * ISO instant of the booking, newer layout only. The record writes it in
+	 * UTC, and it falls a few minutes before the transaction time the ticket
+	 * prints, so it is the booking rather than the purchase.
+	 */
+	booked: string | null;
 	trainNumber: string;
 	originCode: string;
 	destinationCode: string;
@@ -57,6 +63,14 @@ function toIso(value: string, zeroIsNoTime = false): string | null {
 	const zeroed = m[4] === '00' && m[5] === '00' && (m[6] ?? '00') === '00';
 	const time = zeroIsNoTime && zeroed ? '' : `T${m[4]}:${m[5]}`;
 	return `${date}${time}`;
+}
+
+/** yyyymmddHHMMSS in UTC to an ISO instant. */
+function toInstant(value: string): string | null {
+	const m = value.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/);
+	if (!m || calendarDate(+m[1], +m[2], +m[3]) === null) return null;
+	if (+m[4] > 23 || +m[5] > 59 || +m[6] > 59) return null;
+	return isoInstant(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
 }
 
 const money = (v: string | undefined) => (v && /^\d+(\.\d+)?$/.test(v) ? v : null);
@@ -95,6 +109,7 @@ export function parseTcdd(data: Uint8Array): TcddTicket {
 			pnr: field(5),
 			departure: toIso(field(6)),
 			purchased: toIso(field(20)),
+			booked: null,
 			trainNumber: trainOf(field(11)),
 			originCode: field(12),
 			destinationCode: field(13),
@@ -115,7 +130,8 @@ export function parseTcdd(data: Uint8Array): TcddTicket {
 		ticketNumber: field(2),
 		pnr: field(3),
 		departure: toIso(field(4), true),
-		purchased: toIso(field(15)),
+		purchased: null,
+		booked: toInstant(field(15)),
 		// the train and its date share a field, as on the printed ticket
 		trainNumber: trainOf(field(8)),
 		// station ids in the current backend's numbering, not the 9 digit ids

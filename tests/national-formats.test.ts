@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { loadTcddStations, tcddStationName } from '../src/lib/tickets/tcdd/stations.ts';
 import { parseTcdd } from '../src/lib/tickets/tcdd/tcdd.ts';
+import { fmtZoned } from '../src/lib/tickets/format.ts';
 import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts';
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
 import { parseSsb1, SSB1_TICKET_TYPES } from '../src/lib/tickets/ssb/ssb1.ts';
@@ -30,6 +31,7 @@ describe('TCDD tickets', () => {
 		expect(c.ticket.pnr).toBe('TESTPNR01');
 		expect(c.ticket.departure).toBe('2024-05-19T10:30');
 		expect(c.ticket.purchased).toBe('2024-05-01T12:15');
+		expect(c.ticket.booked).toBeNull();
 		expect(c.ticket.trainNumber).toBe('12345');
 		expect(c.ticket.originCode).toBe('111111111');
 		expect(c.ticket.destinationCode).toBe('222222222');
@@ -55,8 +57,16 @@ describe('TCDD tickets', () => {
 		expect(c.ticket.destinationCode).toBe('345');
 		expect(c.ticket.seat).toBe('21');
 		expect(c.ticket.price).toBe('999.0');
-		expect(c.ticket.purchased).toBe('2024-05-01T15:31');
+		// written in UTC, unlike the older layout's purchase time
+		expect(c.ticket.purchased).toBeNull();
+		expect(c.ticket.booked).toBe('2024-05-01T09:45:07Z');
 		expect(c.ticket.checksum).toMatch(/^[0-9a-f]{40}$/);
+	});
+
+	it('shows the newer layout\'s booking time in Turkish time', () => {
+		const t = parseTcdd(ascii(modern.join('$')));
+		// three hours ahead of the UTC the record writes
+		expect(fmtZoned(t.booked, 'Europe/Istanbul')).toBe('01.05.2024 12:45');
 	});
 
 	it('drops a zeroed departure time rather than claiming midnight', () => {

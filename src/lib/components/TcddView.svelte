@@ -4,7 +4,7 @@
 
 	import type { TcddTicket } from '../tickets/tcdd/tcdd.ts';
 	import { loadTcddStations, tcddStationName } from '../tickets/tcdd/stations.ts';
-	import { fmtDateOrNull } from '../tickets/format.ts';
+	import { fmtDateOrNull, fmtZoned } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { table } from './table.svelte.ts';
 
@@ -33,7 +33,9 @@
 		],
 		['PNR', ticket.pnr],
 		['Ticket number', ticket.ticketNumber],
-		['Purchased', fmtDateOrNull(ticket.purchased)]
+		['Purchased', fmtDateOrNull(ticket.purchased)],
+		// written in UTC, shown at the time the ticket was read in
+		['Booked', fmtZoned(ticket.booked, 'Europe/Istanbul')]
 	]);
 </script>
 
