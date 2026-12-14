@@ -11,7 +11,8 @@
 		vdvServiceClassName,
 		vdvTerminalTypeName,
 		vdvTransportCategoryName,
-		type VdvBarcode
+		type VdvBarcode,
+		type VdvPassenger
 	} from '../tickets/vdv/vdv.ts';
 	import { fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadVdvProducts, vdvProductName } from '../tickets/vdv/products.ts';
@@ -32,6 +33,24 @@
 
 {#snippet coded(name: string | undefined, code: number)}
 	{#if name}{name} <span class="soft">{code}</span>{:else}{code}{/if}
+{/snippet}
+
+{#snippet passengerRows(p: VdvPassenger)}
+	{#if p.forename || p.surname}
+		<dt>Name</dt>
+		<dd>
+			{[p.forename, p.surname].filter(Boolean).join(' ')}
+			{#if p.abbreviated}<span class="soft">abbreviated on the ticket</span>{/if}
+		</dd>
+	{/if}
+	{#if p.dateOfBirth}
+		<dt>Born</dt>
+		<dd>{fmtDate(p.dateOfBirth)}</dd>
+	{/if}
+	{#if p.gender}
+		<dt>Gender</dt>
+		<dd>{p.gender}</dd>
+	{/if}
 {/snippet}
 
 <div class="vdv">
@@ -89,20 +108,41 @@
 					<div class="element">
 						<span class="element-name">Passenger</span>
 						<dl class="fields">
-							{#if p.forename || p.surname}
-								<dt>Name</dt>
-								<dd>
-									{[p.forename, p.surname].filter(Boolean).join(' ')}
-									{#if p.abbreviated}<span class="soft">abbreviated on the ticket</span>{/if}
-								</dd>
+							{@render passengerRows(p)}
+						</dl>
+					</div>
+				{:else if el.rmvProduct}
+					{@const r = el.rmvProduct}
+					<div class="element">
+						<span class="element-name">{el.name}</span>
+						<dl class="fields">
+							<dt>From</dt>
+							<dd>{r.startTariffPoint}</dd>
+							<dt>To</dt>
+							<dd>{r.endTariffPoint}</dd>
+							<dt>Price</dt>
+							<dd>{fmtPrice(r.price)}</dd>
+							{#if r.vatRate}
+								<dt>VAT</dt>
+								<dd>{r.vatRate.toLocaleString('de-DE')} %</dd>
 							{/if}
-							{#if p.dateOfBirth}
-								<dt>Born</dt>
-								<dd>{fmtDate(p.dateOfBirth)}</dd>
+							{#if r.priceLevel}
+								<dt>Price level</dt>
+								<dd>{r.priceLevel}</dd>
 							{/if}
-							{#if p.gender}
-								<dt>Gender</dt>
-								<dd>{p.gender}</dd>
+							{#if r.passenger}{@render passengerRows(r.passenger)}{/if}
+						</dl>
+					</div>
+				{:else if el.rmvPrivate}
+					{@const r = el.rmvPrivate}
+					<div class="element">
+						<span class="element-name">{el.name}</span>
+						<dl class="fields">
+							<dt>Operator</dt>
+							<dd>{r.operator || '–'} <span class="soft">{orgLabel(r.orgId)}</span></dd>
+							{#if r.restHex}
+								<dt>Data</dt>
+								<dd><code class="text">{r.restHex}</code></dd>
 							{/if}
 						</dl>
 					</div>

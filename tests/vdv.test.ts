@@ -219,6 +219,63 @@ describe('VDV tickets', () => {
 		expect(c7?.text).toBe('Gültig');
 	});
 
+	it("reads RMV's fixed product data record", () => {
+		const d = new Uint8Array(0x44);
+		d.set([0x7f, 0x00, 0x01], 1); // start tariff point; 0x7f also makes it no valid TLV
+		d.set([0x00, 0x00, 0x02], 7); // end tariff point
+		d[23] = 3; // price level
+		d.set([0x00, 0x04, 0xb0], 24); // 12.00 EUR
+		d.set([0x02, 0xbc], 27); // 7 % in hundredths
+		d.set([...'Erika#Muster'].map((c) => c.charCodeAt(0)), 34);
+		d[59] = 2;
+		d.set([0x19, 0x90, 0x01, 0x02], 60);
+		const rmvHeader = vdvHeader({
+			ticketId: 1,
+			ticketOrgId: 36,
+			productNumber: 1,
+			productOrgId: 36,
+			validFrom: vdvDateTime(2024, 5, 1, 0, 0),
+			validUntil: vdvDateTime(2024, 5, 2, 0, 0)
+		});
+		const built = buildVdv({ header: rmvHeader, productData: d });
+		const [element] = parseVdv(built.barcode, built.caKeys).tickets[0].productData;
+		expect(element.name).toBe('RMV product data');
+		expect(element.rmvProduct).toEqual({
+			startTariffPoint: 0x7f0001,
+			endTariffPoint: 2,
+			priceLevel: 3,
+			price: 1200,
+			vatRate: 7,
+			passenger: {
+				gender: 'female',
+				dateOfBirth: '1990-01-02',
+				forename: 'Erika',
+				surname: 'Muster',
+				abbreviated: false
+			}
+		});
+	});
+
+	it("reads RMV's PV container, and only on an RMV product", () => {
+		const container = tlv(0xde, new Uint8Array([0x00, 0x2a, ...[...'ABC    '].map((c) => c.charCodeAt(0)), 0x01, 0x02]));
+		const header = (productOrgId: number) =>
+			vdvHeader({
+				ticketId: 1,
+				ticketOrgId: productOrgId,
+				productNumber: 1,
+				productOrgId,
+				validFrom: vdvDateTime(2024, 5, 1, 0, 0),
+				validUntil: vdvDateTime(2024, 5, 2, 0, 0)
+			});
+		const de = (productOrgId: number) => {
+			const built = buildVdv({ header: header(productOrgId), productData: concat(tlv(0xda, BASIC_DATA), container) });
+			return parseVdv(built.barcode, built.caKeys).tickets[0].productData.find((e) => e.tag === 0xde);
+		};
+		expect(de(36)?.rmvPrivate).toEqual({ orgId: 42, operator: 'ABC', restHex: '0102' });
+		expect(de(6292)?.rmvPrivate).toBeUndefined();
+		expect(de(6292)?.name).toBe('Product owner data');
+	});
+
 	it('reports an unknown CA instead of throwing', () => {
 		const result = parseVdv(built.barcode, {});
 		expect(result.recovered).toBe(false);

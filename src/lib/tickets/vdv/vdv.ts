@@ -66,6 +66,8 @@ export interface VdvProductDataElement {
 	spatial?: VdvSpatialValidity;
 	/** The info text. */
 	text?: string;
+	rmvProduct?: RmvProductData;
+	rmvPrivate?: RmvPrivateData;
 	medium?: VdvIdentificationMedium;
 	hex: string;
 }
@@ -522,11 +524,71 @@ function parseIdentificationMedium(d: Uint8Array): VdvIdentificationMedium | und
 	return { type, number: (text ?? '').trim() };
 }
 
-function parseProductData(data: Uint8Array): VdvProductDataElement[] {
+/** RMV's organisation ID, whose tickets carry the two layouts below. */
+const RMV_ORG_ID = 36;
+
+/**
+ * RMV writes its product data as a fixed 0x44 byte record instead of TLV
+ * elements. Layout from zuegli's RMVProductData.
+ */
+export interface RmvProductData {
+	startTariffPoint: number;
+	endTariffPoint: number;
+	priceLevel: number;
+	/** Price in euro cents. */
+	price: number;
+	/** VAT rate in percent. */
+	vatRate: number;
+	passenger: VdvPassenger | null;
+}
+
+const RMV_PRODUCT_DATA_LENGTH = 0x44;
+
+function parseRmvProductData(d: Uint8Array): RmvProductData {
+	const vat = int(d, 27, 29);
+	// gender, birth date and name in the order the passenger element has them
+	const passenger = new Uint8Array(30);
+	passenger[0] = d[59];
+	passenger.set(d.subarray(60, 64), 1);
+	passenger.set(d.subarray(34, 59), 5);
+	return {
+		startTariffPoint: int(d, 1, 4),
+		endTariffPoint: int(d, 7, 10),
+		priceLevel: d[23],
+		price: int(d, 24, 27),
+		vatRate: vat >= 100 ? vat / 100 : vat,
+		passenger: parsePassengerData(passenger)
+	};
+}
+
+/** RMV's PV container (0xDE). Layout from zuegli's RMVPrivateData. */
+export interface RmvPrivateData {
+	orgId: number;
+	/** The operator's short name. */
+	operator: string;
+	/** The rest of the container, hex. */
+	restHex: string;
+}
+
+function parseRmvPrivateData(d: Uint8Array): RmvPrivateData | undefined {
+	if (d.length < 9) return undefined;
+	return {
+		orgId: int(d, 0, 2),
+		operator: new TextDecoder('iso-8859-15').decode(d.subarray(2, 9)).trim(),
+		restHex: hex(d.subarray(9))
+	};
+}
+
+function parseProductData(data: Uint8Array, productOrgId: number): VdvProductDataElement[] {
 	let items;
 	try {
 		items = parseTlv(data);
 	} catch {
+		if (data.length === RMV_PRODUCT_DATA_LENGTH) {
+			return [
+				{ tag: 0, name: 'RMV product data', rmvProduct: parseRmvProductData(data), hex: hex(data) }
+			];
+		}
 		return [{ tag: 0, name: 'Unparsed', hex: hex(data) }];
 	}
 	return items
@@ -542,6 +604,8 @@ function parseProductData(data: Uint8Array): VdvProductDataElement[] {
 			lineTrip: i.tag === 0xd8 ? parseLineTrip(i.value) : undefined,
 			text: i.tag === 0xc7 ? (latin1Text(i.value) ?? undefined) : undefined,
 			medium: i.tag === 0xd7 ? parseIdentificationMedium(i.value) : undefined,
+			rmvPrivate:
+				i.tag === 0xde && productOrgId === RMV_ORG_ID ? parseRmvPrivateData(i.value) : undefined,
 			hex: hex(i.value)
 		}));
 }
@@ -591,7 +655,7 @@ function parseTicket(data: Uint8Array): VdvTicket {
 		samVersion: issueData[4],
 		samSequenceNumber2: int(issueData, 5, 9),
 		samId: int(issueData, 9, 12),
-		productData: parseProductData(product.item.value),
+		productData: parseProductData(product.item.value, int(header, 8, 10)),
 		productTransactionHex: hex(productTransaction.item.value)
 	};
 }
