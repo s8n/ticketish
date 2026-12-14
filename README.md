@@ -98,9 +98,9 @@ so many fields wrong.
   fields) is read in full, including prices in kuna or euro depending on which
   side of the 2023 switchover it was sold. The encrypted form (`A1`) is
   recognised but cannot be opened, since HŽPP does not publish the key
-- **NSB / Vy** - Norwegian tickets, barely decoded: bit-packed binary behind
-  base64 with no published specification. Only the departure and arrival times
-  are placed, and the card says as much
+- **NSB / Vy** - Norwegian tickets, partly decoded: bit-packed binary behind
+  base64 with no published specification. The departure and arrival dates and
+  times are placed, and the rest is listed as unidentified fields
 - **ČD `#CD01`** - the older Czech layout, 63 bytes with no published
   specification. The issuing stamp and both validity dates are read as OLE
   automation dates; the rest is shown as bytes rather than guessed at
