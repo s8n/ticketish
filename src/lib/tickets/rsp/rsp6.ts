@@ -76,6 +76,8 @@ export interface Rsp6TicketData {
 	startDate: string; // YYYY-MM-DDTHH:MM local (Europe/London)
 	departTimeFlag: 'notSet' | 'validAfter' | 'specificDeparture' | 'suggestedDeparture';
 	passengerId: number;
+	/** The passenger id as rsp6-decoder writes it, "PPT1234", or null where it has none. */
+	passengerIdCode: string | null;
 	/**
 	 * Bits 255 to 327, which zuegli reads as the reference of a parent ticket
 	 * and rsp6-decoder as the passenger's name.
@@ -231,6 +233,19 @@ const LIMITED_DURATION_MINUTES: Record<number, number> = {
 };
 
 /**
+ * The passenger id's prefixes, by the id's ten thousands, from rsp6-decoder's
+ * decode_passenger_id (MIT). The last four digits are the rest of the id.
+ */
+const PASSENGER_ID_PREFIXES = ['', 'CCD', 'DCD', 'PPT', 'DLC', 'AFC', 'NIC', 'NHS'];
+
+/** The id as a prefix and four digits, or null for 0 or a prefix outside the list. */
+export function passengerIdCode(id: number): string | null {
+	const prefix = PASSENGER_ID_PREFIXES[Math.floor(id / 10000)];
+	if (!prefix) return null;
+	return `${prefix}${String(id % 10000).padStart(4, '0')}`;
+}
+
+/**
  * Where zuegli and rsp6-decoder read the same bits two different ways, and
  * the tickets seen do not settle it, the bits are listed rather than read.
  */
@@ -358,6 +373,7 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		startDate: `${d.date(211, 225)}T${d.time(225, 236)}`,
 		departTimeFlag: DEPART_FLAGS[d.int(236, 238)],
 		passengerId: d.int(238, 255),
+		passengerIdCode: passengerIdCode(d.int(238, 255)),
 		parentTicketReference: d.str(255, 327),
 		passengerGender: d.int(327, 329),
 		restrictionCode: d.str(329, 347),

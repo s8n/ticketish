@@ -119,6 +119,10 @@
 				<dd>{station(t.sellingNlc)}</dd>{/if}
 			{#if t.printFreeUse}<dt>Notes</dt>
 				<dd class="small">{t.freeUse || '(flagged, but empty)'}</dd>{/if}
+			{#if t.passengerId}
+				<dt>Passenger ID</dt>
+				<dd><code>{t.passengerIdCode ?? t.passengerId}</code></dd>
+			{/if}
 			{#if t.parentTicketReference}
 				<!-- zuegli reads these bits as a parent ticket's reference, rsp6-decoder
 				     as the passenger's name -->

@@ -143,6 +143,15 @@ describe('RSP6 tickets', () => {
 			expect(d.printFreeUse).toBe(true);
 		});
 
+		it('writes the passenger id as rsp6-decoder does', () => {
+			expect(read({ passengerId: 30042 }).passengerIdCode).toBe('PPT0042');
+			expect(read({ passengerId: 79999 }).passengerIdCode).toBe('NHS9999');
+			// no prefix for an id under ten thousand, nor past the list
+			expect(read({ passengerId: 42 }).passengerIdCode).toBeNull();
+			expect(read({ passengerId: 80001 }).passengerIdCode).toBeNull();
+			expect(read({ passengerId: 80001 }).passengerId).toBe(80001);
+		});
+
 		it('leaves a limited duration outside the table as the code', () => {
 			const d = read({ limitedDuration: 15 });
 			expect(d.limitedDurationCode).toBe(15);
