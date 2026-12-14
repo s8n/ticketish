@@ -60,6 +60,17 @@ function stationName(data: FcbDocument, side: 'from' | 'to', tables: Tables): st
 	return String(num);
 }
 
+/** The trains an open ticket binds its return to, one detail each. */
+function returnTrains(flex: FlexData, tables: Tables): TripField[] {
+	const docs = summarizeFcb(flex.ticket as FcbTicket, tables.stations);
+	return docs.flatMap((d) =>
+		d.returnBindings.map((b) => ({
+			label: 'Return train',
+			value: [b.train, b.departureDate, b.departureTime].filter(Boolean).join(' ')
+		}))
+	);
+}
+
 function fromFcb(flex: FlexData, tables: Tables): Partial<TripSummary> {
 	const ticket = flex.ticket as FcbTicket;
 	const issuing = ticket.issuingDetail;
@@ -180,7 +191,10 @@ export function uicTrip(
 	const details: TripField[] = [];
 
 	const flex = record(records, 'flex');
-	if (flex) fill(parts, fromFcb(flex.data as FlexData, tables));
+	if (flex) {
+		fill(parts, fromFcb(flex.data as FlexData, tables));
+		details.push(...returnTrains(flex.data as FlexData, tables));
+	}
 
 	const bl = record(records, 'db-bl');
 	if (bl) {

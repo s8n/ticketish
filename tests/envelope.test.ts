@@ -97,4 +97,28 @@ describe('envelope parsing', () => {
 		expect(docs).toHaveLength(1);
 		expect(docs[0].type).toBe('openTicket');
 	});
+
+	it('binds the return trains of a ticket that includes the way back', () => {
+		const c = cases.find((c) => c.name === 'muster-918-9-fv-supersparpreissenior-inklr-ckfahrt');
+		if (!c) throw new Error('the Super Sparpreis Senior return specimen is missing');
+		const container = parsePayload(c.payload);
+		if (container.kind !== 'uic9183') throw new Error('not a 918.3 envelope');
+		const flex = container.envelope.records.find((r) => r.kind === 'flex');
+		const ticket = (flex!.data as FlexData).ticket as FcbTicket;
+		const issuing = ticket.issuingDetail;
+
+		const [doc] = summarizeFcb(ticket);
+		expect(doc.returnBindings).toHaveLength(1);
+		const [back] = doc.returnBindings;
+		// a return trainLink without stations of its own runs the return's
+		// route, which is the outbound one turned round
+		expect(back.fromStation).toBe(doc.data.toStationNameUTF8);
+		expect(back.toStation).toBe(doc.data.fromStationNameUTF8);
+		// and its travel date counts from the issuing date, as the outbound's does
+		const link = doc.data.returnDescription!.validReturnRegion![0].value as { travelDate: number };
+		const expected = new Date(Date.UTC(issuing.issuingYear, 0, issuing.issuingDay + link.travelDate));
+		expect(back.departureDate).toBe(expected.toISOString().slice(0, 10));
+
+		expect(zugbindung(ticket)).toEqual([...doc.trainBindings, back]);
+	});
 });

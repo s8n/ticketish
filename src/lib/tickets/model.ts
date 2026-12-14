@@ -104,6 +104,23 @@ export interface FcbDocument {
 	serviceBrandAbrUTF8?: string;
 	referenceIA5?: string;
 	referenceNum?: number;
+	returnDescription?: ReturnDescription;
+	[k: string]: unknown;
+}
+
+/**
+ * The way back on an open ticket that includes one. It names its stations
+ * the way the document does, in the document's code table.
+ */
+export interface ReturnDescription {
+	fromStationNum?: number;
+	fromStationIA5?: string;
+	fromStationNameUTF8?: string;
+	toStationNum?: number;
+	toStationIA5?: string;
+	toStationNameUTF8?: string;
+	validReturnRegionDesc?: string;
+	validReturnRegion?: Choice[];
 	[k: string]: unknown;
 }
 
@@ -111,6 +128,8 @@ export interface DocumentSummary {
 	type: string; // openTicket | reservation | pass | ...
 	data: FcbDocument;
 	trainBindings: TrainBinding[];
+	/** The trains the return is bound to, from an open ticket's return description. */
+	returnBindings: TrainBinding[];
 	validFrom?: string; // ISO local date-time
 	validUntil?: string;
 }
@@ -208,6 +227,7 @@ export function summarizeFcb(
 		// the one place the decoder's untyped value meets the named fields
 		const data = (choice.value ?? {}) as FcbDocument;
 		const bindings: TrainBinding[] = [];
+		const returnBindings: TrainBinding[] = [];
 		let validFrom: string | undefined;
 		let validUntil: string | undefined;
 
@@ -222,6 +242,17 @@ export function summarizeFcb(
 			for (const r of region) {
 				if (r.__choice__ === 'trainLink')
 					bindings.push(trainLinkBinding(r.value as TrainLink, issued, data, stations));
+			}
+			// The return's trainLinks count their travel date from the issuing
+			// date too, like the outbound ones, and fall back to the return's
+			// own stations, in the document's code table.
+			const back = data.returnDescription;
+			if (back) {
+				const backDoc: FcbDocument = { ...back, stationCodeTable: data.stationCodeTable };
+				for (const r of back.validReturnRegion ?? []) {
+					if (r.__choice__ === 'trainLink')
+						returnBindings.push(trainLinkBinding(r.value as TrainLink, issued, backDoc, stations));
+				}
 			}
 		} else if (type === 'reservation') {
 			const dep = dateTime(issued, data.departureDate ?? 0, data.departureTime);
@@ -259,14 +290,14 @@ export function summarizeFcb(
 			);
 		}
 
-		return { type, data, trainBindings: bindings, validFrom, validUntil };
+		return { type, data, trainBindings: bindings, returnBindings, validFrom, validUntil };
 	});
 }
 
-/** All train bindings (Zugbindung) across a ticket's documents. */
+/** All train bindings (Zugbindung) across a ticket's documents, outbound then return. */
 export function zugbindung(
 	ticket: FcbTicket,
 	stations: StationTable | null = null
 ): TrainBinding[] {
-	return summarizeFcb(ticket, stations).flatMap((d) => d.trainBindings);
+	return summarizeFcb(ticket, stations).flatMap((d) => [...d.trainBindings, ...d.returnBindings]);
 }

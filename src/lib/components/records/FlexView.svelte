@@ -193,6 +193,35 @@
 				</div>
 			{/if}
 
+			{#if doc.data.returnDescription}
+				{@const back = doc.data.returnDescription}
+				{@const backSt = stations({ ...back, stationCodeTable: doc.data.stationCodeTable })}
+				{@const backVia = parseDbVia(back.validReturnRegionDesc ?? '', issuerNames.value)}
+				<div class="return">
+					<h4 class="block-title">Return</h4>
+					{#if backSt.from || backSt.to}
+						<RouteLine from={backSt.from} to={backSt.to} />
+					{/if}
+					{#if doc.returnBindings.length}
+						<ZugbindungStrip
+							bindings={doc.returnBindings}
+							via={backVia}
+							viaTitle={back.validReturnRegionDesc}
+						/>
+					{:else if backVia}
+						<div class="via-block" title={back.validReturnRegionDesc}>
+							<span class="via-label">Via</span>
+							<ViaRoute route={backVia} />
+						</div>
+					{:else if back.validReturnRegionDesc}
+						<dl class="fields">
+							<dt>Route</dt>
+							<dd class="small">{back.validReturnRegionDesc}</dd>
+						</dl>
+					{/if}
+				</div>
+			{/if}
+
 			<dl class="fields">
 				{#if doc.validFrom}<dt>Valid from</dt>
 					<dd>{fmtDate(doc.validFrom)}</dd>{/if}
@@ -384,6 +413,11 @@
 		margin: 0;
 		padding-left: 1.1rem;
 		font-size: 0.85rem;
+	}
+	.return {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
 	}
 	.travelers,
 	.control {

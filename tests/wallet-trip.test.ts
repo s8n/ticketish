@@ -64,6 +64,17 @@ describe('a DB ticket with a train binding', () => {
 		expect(trip.travelClass).toBe('2nd class');
 		expect(tripTitle(trip)).toBe('Mannheim to Reutlingen');
 	});
+
+	it('lists the return trains among the details', async () => {
+		const ticket = muster('muster-918-9-fv-supersparpreis-3erw-inklr-ckfahrt.bin');
+		const trip = (await tripFor(ticket))!;
+
+		expect(trip.train).toBe('ICE591');
+		expect(trip.details.filter((d) => d.label === 'Return train')).toEqual([
+			{ label: 'Return train', value: 'ICE1120 2022-11-04 17:35' },
+			{ label: 'Return train', value: 'ICE782 2022-11-04 18:53' }
+		]);
+	});
 });
 
 describe('an FCB reservation that leaves out the departure time', () => {
