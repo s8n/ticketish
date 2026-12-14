@@ -152,6 +152,22 @@ export function fmtSequence(
 	return index && total && total > 1 ? `${index} of ${total}` : null;
 }
 
+/**
+ * Where a reservation puts someone, "coach 5 · seat 12", or null where it
+ * names neither. `coachWord` is for the operators that call it a car.
+ */
+export function fmtPlace(
+	coach: string | number | null | undefined,
+	seat: string | number | null | undefined,
+	coachWord = 'coach'
+): string | null {
+	return (
+		[coach ? `${coachWord} ${coach}` : null, seat ? `seat ${seat}` : null]
+			.filter(Boolean)
+			.join(' · ') || null
+	);
+}
+
 /** Heads on a ticket, "2 adults, 1 child", or null where it counts none. */
 export function fmtTravellers(
 	adults: number | null | undefined,

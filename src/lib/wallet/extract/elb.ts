@@ -9,7 +9,7 @@ import {
 	type ElbTicket
 } from '../../tickets/elb/elb.ts';
 import { benerailStationName } from '../../tickets/stations.ts';
-import { digitClassLabel, fmtDateOrNull, fmtSequence, fmtTravellers } from '../../tickets/format.ts';
+import { digitClassLabel, fmtDateOrNull, fmtPlace, fmtSequence, fmtTravellers } from '../../tickets/format.ts';
 import { ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 /**
@@ -35,8 +35,7 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 	// table does not have rather than a guess at one
 	const station = (code: string) =>
 		code.trim() ? (benerailStationName(tables.benerailStations, code) ?? code) : undefined;
-	const place = (s: ElbSegment) =>
-		[s.coach && `coach ${s.coach}`, s.seat && `seat ${s.seat}`].filter(Boolean).join(', ');
+	const place = (s: ElbSegment) => fmtPlace(s.coach, s.seat);
 
 	const details: TripField[] = [];
 	if (inward) {

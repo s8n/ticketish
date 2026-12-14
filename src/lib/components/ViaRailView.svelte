@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { ViaRailTicket } from '../tickets/viarail/viarail.ts';
-	import { fmtDateTimeOrNull } from '../tickets/format.ts';
+	import { fmtDateTimeOrNull, fmtPlace } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 
 	let { ticket }: { ticket: ViaRailTicket } = $props();
@@ -11,11 +11,7 @@
 
 	const passenger = $derived([ticket.givenName, ticket.surname].filter(Boolean).join(' '));
 
-	const place = $derived(
-		[ticket.car ? `car ${ticket.car}` : null, ticket.seat ? `seat ${ticket.seat}` : null]
-			.filter(Boolean)
-			.join(' · ')
-	);
+	const place = $derived(fmtPlace(ticket.car, ticket.seat, 'car'));
 
 	const rows = $derived<Row[]>([
 		['Departs', fmtDateTimeOrNull(ticket.departureTime)],

@@ -4,7 +4,7 @@
 
 	import type { TcddTicket } from '../tickets/tcdd/tcdd.ts';
 	import { loadTcddStations, tcddStationName } from '../tickets/tcdd/stations.ts';
-	import { fmtDateOrNull, fmtZoned } from '../tickets/format.ts';
+	import { fmtDateOrNull, fmtPlace, fmtZoned } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { table } from './table.svelte.ts';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
@@ -21,11 +21,7 @@
 		['Departure', fmtDateOrNull(ticket.departure)],
 		[
 			'Place',
-			ticket.coach || ticket.seat
-				? [ticket.coach ? `car ${ticket.coach}` : null, ticket.seat ? `seat ${ticket.seat}` : null]
-						.filter(Boolean)
-						.join(' · ')
-				: null
+			fmtPlace(ticket.coach, ticket.seat, 'car')
 		],
 		['Price', ticket.price ? `${ticket.price} TRY` : null],
 		[

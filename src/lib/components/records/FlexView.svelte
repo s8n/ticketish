@@ -13,7 +13,7 @@
 	import type { Choice } from '../../tickets/asn1/index.ts';
 	import { timeOfDay } from '../../tickets/dates.ts';
 	import { hex, utf8OrNull } from '../../tickets/bytes.ts';
-	import { docTypeLabel, fmtClass, fmtDate, fmtPrice, withCode } from '../../tickets/format.ts';
+	import { docTypeLabel, fmtClass, fmtDate, fmtPlace, fmtPrice, withCode } from '../../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel, ricsName } from '../../tickets/uic/rics.ts';
 	import { parseDbVia, type ViaCarrier } from '../../tickets/via.ts';
 	import { uicCountryName, isoNumericCountryName } from '../../tickets/countries.ts';
@@ -76,10 +76,7 @@
 		const places = d.places as { coach?: string; placeIA5?: string[]; placeNum?: number[] } | undefined;
 		if (!places) return null;
 		const nums = places.placeIA5?.length ? places.placeIA5 : places.placeNum?.map(String);
-		if (!places.coach && !nums?.length) return null;
-		return [places.coach ? `coach ${places.coach}` : null, nums?.length ? `seat ${nums.join(', ')}` : null]
-			.filter(Boolean)
-			.join(' · ');
+		return fmtPlace(places.coach, nums?.join(', '));
 	}
 
 	function stations(d: Record<string, unknown>): { from?: string; to?: string } {

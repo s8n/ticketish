@@ -4,6 +4,7 @@
 
 	import { LIKELY_SERVICES, type TrenitaliaTicket } from '../tickets/trenitalia/trenitalia.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
+	import { fmtPlace } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadUicStations, uicStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -16,11 +17,7 @@
 		() => ticket.originStation !== null || ticket.destinationStation !== null
 	);
 
-	const place = $derived(
-		[ticket.coach ? `coach ${ticket.coach}` : null, ticket.seat ? `seat ${ticket.seat}` : null]
-			.filter(Boolean)
-			.join(' · ')
-	);
+	const place = $derived(fmtPlace(ticket.coach, ticket.seat));
 
 	const service = $derived.by(() => {
 		if (ticket.serviceCode === null) return null;

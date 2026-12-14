@@ -4,7 +4,7 @@
 
 	import type { RenfeTicket } from '../tickets/renfe/renfe.ts';
 	import { loadRenfeStations, renfeStationLabel, renfeStationName } from '../tickets/renfe/stations.ts';
-	import { fmtDate, withCode } from '../tickets/format.ts';
+	import { fmtDate, fmtPlace, withCode } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { table } from './table.svelte.ts';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
@@ -32,7 +32,7 @@
 			`${fmtDate(ticket.departureDate)}${ticket.departureTime ? ` ${ticket.departureTime}` : ''}`
 		],
 		['Via', via],
-		['Place', `coach ${ticket.coach} · seat ${ticket.seat}`],
+		['Place', fmtPlace(ticket.coach, ticket.seat)],
 		['Localizador', ticket.bookingReference, 'code'],
 		['Combinado Cercanías', ticket.combinadoCercanias, 'code'],
 		['Ticket number', ticket.ticketNumber, 'code'],

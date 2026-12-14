@@ -3,7 +3,7 @@
 
 /** Display formatting shared by the views. */
 import { describe, expect, it } from 'vitest';
-import { digitClassLabel, fmtDuration, fmtSequence, fmtStamp, fmtTravellers, routeCodes, withCode } from '../src/lib/tickets/format.ts';
+import { digitClassLabel, fmtDuration, fmtSequence, fmtPlace, fmtStamp, fmtTravellers, routeCodes, withCode } from '../src/lib/tickets/format.ts';
 
 describe('fmtStamp', () => {
 	it('shows an instant as the wall clock in the zone given', () => {
@@ -96,5 +96,17 @@ describe('fmtTravellers', () => {
 	it('says nothing where it counts nobody', () => {
 		expect(fmtTravellers(0, 0)).toBeNull();
 		expect(fmtTravellers(null, undefined)).toBeNull();
+	});
+});
+
+describe('fmtPlace', () => {
+	it('gives coach and seat, either alone', () => {
+		expect(fmtPlace('5', '12')).toBe('coach 5 · seat 12');
+		expect(fmtPlace(null, 12)).toBe('seat 12');
+		expect(fmtPlace(3, '', 'car')).toBe('car 3');
+	});
+
+	it('says nothing where it names neither', () => {
+		expect(fmtPlace('', null)).toBeNull();
 	});
 });

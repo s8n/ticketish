@@ -8,7 +8,15 @@
 		type ElbTicket
 	} from '../tickets/elb/elb.ts';
 	import { hex } from '../tickets/bytes.ts';
-	import { digitClassLabel, fmtDate, fmtDateOrNull, fmtSequence, fmtTravellers, routeCodes } from '../tickets/format.ts';
+	import {
+		digitClassLabel,
+		fmtDate,
+		fmtDateOrNull,
+		fmtPlace,
+		fmtSequence,
+		fmtTravellers,
+		routeCodes
+	} from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -36,10 +44,7 @@
 		)
 	);
 
-	const place = (s: ElbSegment) =>
-		[s.coach ? `coach ${s.coach}` : null, s.seat ? `seat ${s.seat}` : null]
-			.filter(Boolean)
-			.join(' · ');
+	const place = (s: ElbSegment) => fmtPlace(s.coach, s.seat);
 
 	const passengers = $derived(fmtTravellers(ticket.numAdults, ticket.numChildren));
 
@@ -52,7 +57,7 @@
 					`${benerailStationLabel(stations.value, inward.departureStation)} - ${benerailStationLabel(stations.value, inward.arrivalStation)}`,
 					inward.trainNumber ? `train ${inward.trainNumber}` : null,
 					fmtDateOrNull(inward.departureDate),
-					place(inward) || null,
+					place(inward),
 					digitClassLabel(inward.travelClass),
 					inward.tariffCode ? `tariff ${inward.tariffCode}` : null,
 					inward.classOfService ? `service ${inward.classOfService}` : null,
