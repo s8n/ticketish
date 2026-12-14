@@ -12,7 +12,7 @@
  *
  * The barcode is an Aztec symbol holding zlib compressed CBOR:
  *
- *   {"v": h'6131', "p": <bytes>}          the container, v is the ASCII "a1"
+ *   {"v": h'6131', "p": <bytes>}          the container, v is the CBOR text "1"
  *     p -> [protected, payload, signature]   the device signature
  *       protected: {alg, did, kid, t, app}
  *       payload -> [protected, payload, signature]   the issuer signature
@@ -43,10 +43,13 @@
  */
 import { unzlibSync } from 'fflate';
 import { decodeCbor, isCborMap, cborBytes, cborText, type CborValue } from './cbor.ts';
-import { ascii, hex } from '../bytes.ts';
+import { hex } from '../bytes.ts';
 
-/** The container version, as the ASCII in the outer map's "v". */
-const CONTAINER_VERSION = 'a1';
+/**
+ * The container version, MTS1's major version. "v" is the version as CBOR
+ * encoded text, carried as a byte string, so h'6131' is the text "1".
+ */
+const CONTAINER_VERSION = '1';
 
 /**
  * A BoB barcode is a few hundred bytes. The cap is what keeps a payload that
@@ -134,7 +137,7 @@ export interface BobClaim {
 }
 
 export interface BobTicket {
-	/** The container version string, "a1" so far. */
+	/** The container version, MTS1's major version: "1" so far. */
 	containerVersion: string;
 	device: BobDeviceSignature;
 	issuer: BobIssuerSignature;
@@ -242,6 +245,18 @@ function readClaim(participantId: string, value: CborValue): BobClaim {
 	return claim;
 }
 
+/**
+ * The container version. MTS1 has it as CBOR encoded text inside a byte
+ * string; plain text is accepted too, so a version written either way is read
+ * rather than refused.
+ */
+function containerVersion(value: CborValue): string | null {
+	const decoded = value instanceof Uint8Array ? decodeCbor(value) : value;
+	if (typeof decoded === 'string') return decoded;
+	if (typeof decoded === 'number') return String(decoded);
+	return null;
+}
+
 /** The container: zlib, then a CBOR map carrying the version and the payload. */
 function unwrap(data: Uint8Array): { version: string; payload: Uint8Array } {
 	if (data.length < MIN_COMPRESSED || data.length > MAX_COMPRESSED) {
@@ -252,10 +267,11 @@ function unwrap(data: Uint8Array): { version: string; payload: Uint8Array } {
 		throw new Error('not a BoB ticket');
 	}
 	const container = decodeCbor(unzlibSync(data));
-	const version = cborBytes(container, 'v');
+	if (!isCborMap(container)) throw new Error('not a BoB container');
+	const version = container['v'] === undefined ? null : containerVersion(container['v']);
 	const payload = cborBytes(container, 'p');
 	if (!version || !payload) throw new Error('not a BoB container');
-	return { version: ascii(version), payload };
+	return { version, payload };
 }
 
 export function isBob(data: Uint8Array): boolean {

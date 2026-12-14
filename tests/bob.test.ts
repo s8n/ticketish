@@ -55,7 +55,17 @@ describe('BoB detection', () => {
 	});
 
 	it('rejects an unknown container version', () => {
-		expect(isBob(buildBob({ containerVersion: 'b2' }))).toBe(false);
+		expect(isBob(buildBob({ containerVersion: '2' }))).toBe(false);
+	});
+
+	it('reads the version as CBOR text inside the byte string', () => {
+		// h'6131' is the CBOR text "1", not the ASCII "a1"
+		expect(encodeCbor('1')).toEqual(new Uint8Array([0x61, 0x31]));
+		expect(parseBob(buildBob()).containerVersion).toBe('1');
+	});
+
+	it('accepts the version written as plain text', () => {
+		expect(parseBob(buildBob({ versionAsText: true })).containerVersion).toBe('1');
 	});
 
 	it('rejects zlib that is not a BoB container', () => {
@@ -65,7 +75,7 @@ describe('BoB detection', () => {
 
 	it('rejects a container with only one signature layer', () => {
 		const single = encodeCbor({
-			v: new TextEncoder().encode('a1'),
+			v: encodeCbor('1'),
 			p: encodeCbor([encodeCbor({ alg: 'ES256' }), encodeCbor({ x: 1 }), new Uint8Array(64)])
 		});
 		expect(isBob(zlibSync(single))).toBe(false);
@@ -80,7 +90,7 @@ describe('BoB detection', () => {
 describe('BoB parsing', () => {
 	it('reads both signature layers', () => {
 		const ticket = parseBob(buildBob());
-		expect(ticket.containerVersion).toBe('a1');
+		expect(ticket.containerVersion).toBe('1');
 		expect(ticket.issuer.algorithm).toBe('ES256');
 		expect(ticket.issuer.issuerId).toBe('99');
 		expect(ticket.issuer.expires).toBe('2030-04-01T00:00:00Z');

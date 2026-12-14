@@ -59,7 +59,10 @@ const filler = (length: number, seed: number) =>
 	new Uint8Array(Array.from({ length }, (_, i) => (seed + i * 31) & 0xff));
 
 export interface BobParts {
+	/** The container version, CBOR encoded into a byte string as MTS1 has it. */
 	containerVersion?: string;
+	/** Carry the version as plain text instead of the byte string. */
+	versionAsText?: boolean;
 	/** The device signature header, the layer that rotates in the wild. */
 	device?: Record<string, string>;
 	/** The issuer signature header. */
@@ -117,7 +120,9 @@ export function buildBob(parts: BobParts = {}): Uint8Array {
 	const outer = encodeCbor([deviceHeader, issuerLayer, filler(16, 3)]);
 
 	const container = encodeCbor({
-		v: new TextEncoder().encode(parts.containerVersion ?? 'a1'),
+		v: parts.versionAsText
+			? (parts.containerVersion ?? '1')
+			: encodeCbor(parts.containerVersion ?? '1'),
 		p: outer
 	});
 	return parts.raw ? container : zlibSync(container);
