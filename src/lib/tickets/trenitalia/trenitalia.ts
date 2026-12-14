@@ -58,7 +58,7 @@
  * after it, both zero on tickets from the app.
  */
 import { Bits } from '../bits.ts';
-import { describeYearlessDay, yearlessDay, type YearlessDay } from '../dates.ts';
+import { timeOfDay, yearlessDay, type YearlessDay } from '../dates.ts';
 import { unidentifiedBits, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 /**
@@ -185,15 +185,12 @@ function station(d: Bits, start: number): number | null {
 	return code >= 1000000 && code <= 9999999 ? code : null;
 }
 
-const hhmm = (minutes: number): string =>
-	`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-
 /** Slot n covers the half hour starting (n - 1) * 30 minutes after midnight. */
 function timeWindow(d: Bits): { from: string; to: string } | null {
 	const slot = d.int(171, 177);
 	if (slot < 1 || slot > 48) return null;
 	const start = (slot - 1) * 30;
-	return { from: hhmm(start), to: hhmm(start + 29) };
+	return { from: timeOfDay(start), to: timeOfDay(start + 29) };
 }
 
 /**
@@ -204,13 +201,6 @@ export const LIKELY_SERVICES: Record<number, string> = {
 	25: 'national long-distance',
 	34: 'regional'
 };
-
-/**
- * The travel day in words, with no year: "July 15th" where the two readings
- * agree, and the common year's day first with the leap year's after it where
- * they do not, as in "March 20th (March 19th on leap years)".
- */
-export const describeTravelDay = describeYearlessDay;
 
 export function isTrenitalia(data: Uint8Array): boolean {
 	if (data.length !== 67) return false;

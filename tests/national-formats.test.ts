@@ -15,10 +15,7 @@ import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts'
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
 import { parseSsb1, SSB1_TICKET_TYPES } from '../src/lib/tickets/ssb/ssb1.ts';
 import { describeYearlessDay } from '../src/lib/tickets/dates.ts';
-import {
-	describeTravelDay,
-	parseTrenitalia
-} from '../src/lib/tickets/trenitalia/trenitalia.ts';
+import { parseTrenitalia } from '../src/lib/tickets/trenitalia/trenitalia.ts';
 import { BitWriter, ascii } from './helpers/build.ts';
 
 describe('TCDD tickets', () => {
@@ -298,7 +295,7 @@ describe('Trenitalia tickets', () => {
 
 	it('gives the travel day without a year', () => {
 		const day = (dayOfYear: number) =>
-			describeTravelDay(parseTrenitalia(trenitalia({ dayOfYear })).travelDay);
+			describeYearlessDay(parseTrenitalia(trenitalia({ dayOfYear })).travelDay);
 		// before 1 March a leap year changes nothing
 		expect(day(46)).toBe('February 15th');
 		// day 60 is 29 February in a leap year and 1 March otherwise

@@ -2,11 +2,8 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import {
-		LIKELY_SERVICES,
-		describeTravelDay,
-		type TrenitaliaTicket
-	} from '../tickets/trenitalia/trenitalia.ts';
+	import { LIKELY_SERVICES, type TrenitaliaTicket } from '../tickets/trenitalia/trenitalia.ts';
+	import { describeYearlessDay } from '../tickets/dates.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadUicStations, uicStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -32,9 +29,11 @@
 	});
 
 	const rows = $derived<Row[]>([
-		['Travel day', describeTravelDay(ticket.travelDay)],
+		['Travel day', describeYearlessDay(ticket.travelDay)],
 		[
-			ticket.trainNumber ? 'Departs between' : 'Issued between',
+			// a named train's slot is most likely its departure, a reading of
+			// the tickets seen; an open ticket's is when it was sold
+			ticket.trainNumber ? 'Probably departs between' : 'Issued between',
 			ticket.timeWindow ? `${ticket.timeWindow.from} and ${ticket.timeWindow.to}` : null
 		],
 		['Place', place || (ticket.unreserved ? 'No reservation' : null)],
