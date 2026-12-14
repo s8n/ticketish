@@ -25,7 +25,8 @@ describe('a TCDD ticket', () => {
 		expect(trip.seat).toBe('21');
 		// the newer layout zeroes a time it does not give, so the date stands alone
 		expect(trip.departure).toBe('2024-05-19');
-		expect(trip.reference).toBe('24TESTPN');
+		// printed with the "S" the newer layout leaves off
+		expect(trip.reference).toBe('S24TESTPN');
 		expect(trip.price).toBe('999.0 TRY');
 	});
 

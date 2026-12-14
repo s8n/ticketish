@@ -27,7 +27,13 @@ export type TcddVariant = 'classic' | 'tcddprod';
 export interface TcddTicket {
 	variant: TcddVariant;
 	ticketNumber: string;
+	/** The PNR as the record carries it. */
 	pnr: string;
+	/**
+	 * The PNR as the ticket prints it. The newer layout leaves off the "S"
+	 * the older one and every printed ticket start with.
+	 */
+	printedPnr: string;
 	/** ISO local departure date-time; the newer layout may zero the time. */
 	departure: string | null;
 	/** ISO local purchase date-time, older layout only. */
@@ -107,6 +113,7 @@ export function parseTcdd(data: Uint8Array): TcddTicket {
 			variant,
 			ticketNumber: field(4),
 			pnr: field(5),
+			printedPnr: field(5),
 			departure: toIso(field(6)),
 			purchased: toIso(field(20)),
 			booked: null,
@@ -129,6 +136,7 @@ export function parseTcdd(data: Uint8Array): TcddTicket {
 		variant,
 		ticketNumber: field(2),
 		pnr: field(3),
+		printedPnr: field(3) ? `S${field(3)}` : '',
 		departure: toIso(field(4), true),
 		purchased: null,
 		booked: toInstant(field(15)),

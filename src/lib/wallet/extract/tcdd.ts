@@ -34,7 +34,7 @@ export function tcddTrip(ticket: TcddTicket, tables: Tables): TripSummary | null
 		coach: ticket.coach || undefined,
 		seat: ticket.seat || undefined,
 		ticketId: ticket.ticketNumber || undefined,
-		reference: ticket.pnr || undefined,
+		reference: ticket.printedPnr || undefined,
 		price: ticket.price ? `${ticket.price} TRY` : undefined,
 		details
 	};

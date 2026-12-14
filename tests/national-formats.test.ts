@@ -29,6 +29,7 @@ describe('TCDD tickets', () => {
 		expect(c.ticket.variant).toBe('classic');
 		expect(c.ticket.ticketNumber).toBe('240010TESTTKT1');
 		expect(c.ticket.pnr).toBe('TESTPNR01');
+		expect(c.ticket.printedPnr).toBe('TESTPNR01');
 		expect(c.ticket.departure).toBe('2024-05-19T10:30');
 		expect(c.ticket.purchased).toBe('2024-05-01T12:15');
 		expect(c.ticket.booked).toBeNull();
@@ -52,6 +53,8 @@ describe('TCDD tickets', () => {
 		expect(c.ticket.variant).toBe('tcddprod');
 		expect(c.ticket.ticketNumber).toBe('T24TESTPNR000000000001');
 		expect(c.ticket.pnr).toBe('24TESTPN');
+		// the ticket prints it with an "S" in front, as the older layout carries it
+		expect(c.ticket.printedPnr).toBe('S24TESTPN');
 		expect(c.ticket.trainNumber).toBe('54321');
 		expect(c.ticket.originCode).toBe('5');
 		expect(c.ticket.destinationCode).toBe('345');

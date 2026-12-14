@@ -31,7 +31,7 @@
 			'Full fare',
 			ticket.fullPrice && ticket.fullPrice !== ticket.price ? `${ticket.fullPrice} TRY` : null
 		],
-		['PNR', ticket.pnr],
+		['PNR', ticket.printedPnr],
 		['Ticket number', ticket.ticketNumber],
 		['Purchased', fmtDateOrNull(ticket.purchased)],
 		// written in UTC, shown at the time the ticket was read in
