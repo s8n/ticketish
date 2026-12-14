@@ -17,6 +17,7 @@
  * width text and fields for the delimited ones.
  */
 import type { Bits } from './bits.ts';
+import { beUint, spacedHex } from './bytes.ts';
 
 export type Unit = 'bit' | 'byte' | 'char' | 'field';
 
@@ -54,12 +55,8 @@ export function unidentifiedBits(d: Bits, ranges: readonly Range[]): Unidentifie
 export function unidentifiedBytes(data: Uint8Array, ranges: readonly Range[]): UnidentifiedField[] {
 	return byStart(ranges).map(([start, end, hint]) => {
 		const bytes = data.subarray(start, end);
-		const raw = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ');
-		let value: number | null = null;
-		if (end - start <= 4) {
-			value = 0;
-			for (const b of bytes) value = value * 256 + b;
-		}
+		const raw = spacedHex(bytes);
+		const value = end - start <= 4 ? beUint(bytes, 0, bytes.length) : null;
 		return { unit: 'byte', start, end, raw, value, hint };
 	});
 }

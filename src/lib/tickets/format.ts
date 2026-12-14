@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT OR EUPL-1.2
 
 /** Display formatting helpers (German locale conventions, de-DE dates). */
+import { spacedHex } from './bytes.ts';
 
 export function fmtDate(iso: string | null | undefined): string {
 	if (!iso) return '–';
@@ -194,9 +195,9 @@ export const meaningful = (value: string) => (/^[0\s]*$/.test(value) ? null : va
 export function hexDump(bytes: Uint8Array): string {
 	const lines: string[] = [];
 	for (let off = 0; off < bytes.length; off += 16) {
-		const chunk = [...bytes.subarray(off, off + 16)];
-		const hex = chunk.map((b) => b.toString(16).padStart(2, '0')).join(' ');
-		const asc = chunk.map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '·')).join('');
+		const chunk = bytes.subarray(off, off + 16);
+		const hex = spacedHex(chunk);
+		const asc = [...chunk].map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '·')).join('');
 		lines.push(`${off.toString(16).padStart(4, '0')}  ${hex.padEnd(47)}  ${asc}`);
 	}
 	return lines.join('\n');

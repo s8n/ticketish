@@ -6,6 +6,9 @@
 /** Lower case hex, no separators. */
 export const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 
+/** The same with a space between bytes, for bytes a reader counts off. */
+export const spacedHex = (b: Uint8Array) => hex(b).replace(/(..)(?=.)/g, '$1 ');
+
 /** Space through tilde: a byte that prints as itself and needs no encoding. */
 export const isPrintableAsciiByte = (b: number) => b >= 0x20 && b <= 0x7e;
 
