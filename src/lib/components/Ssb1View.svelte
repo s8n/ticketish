@@ -4,6 +4,7 @@
 
 	import { SSB1_TICKET_TYPES, type Ssb1Ticket } from '../tickets/ssb/ssb1.ts';
 	import { describeYearlessDay } from '../tickets/dates.ts';
+	import { fmtSequence } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
 
@@ -44,9 +45,7 @@
 		['Segments', ticket.biSegment ? 'Bi-segment' : 'Single segment'],
 		[
 			'Ticket',
-			ticket.numberOfTickets
-				? `${ticket.numberOfTickets.index} of ${ticket.numberOfTickets.total}`
-				: null
+			fmtSequence(ticket.numberOfTickets?.index, ticket.numberOfTickets?.total)
 		],
 		['Overbooked', ticket.overbooked ? 'Yes' : null],
 		['Reference', ticket.pnr || null],

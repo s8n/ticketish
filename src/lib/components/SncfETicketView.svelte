@@ -3,7 +3,7 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { SncfETicket } from '../tickets/sncf/eticket.ts';
-	import { fmtDateOrNull } from '../tickets/format.ts';
+	import { fmtDateOrNull, fmtSequence } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -33,11 +33,7 @@
 		ticket.travelDate ? `${pad(ticket.travelDate.day)}.${pad(ticket.travelDate.month)}.` : null
 	);
 
-	const sequence = $derived(
-		ticket.ticketInSequence && ticket.ticketsInSequence && ticket.ticketsInSequence > 1
-			? `${ticket.ticketInSequence} of ${ticket.ticketsInSequence}`
-			: null
-	);
+	const sequence = $derived(fmtSequence(ticket.ticketInSequence, ticket.ticketsInSequence));
 
 	const passenger = $derived([ticket.forename, ticket.surname].filter(Boolean).join(' '));
 

@@ -9,7 +9,7 @@
 		type ElbTicket
 	} from '../tickets/elb/elb.ts';
 	import { hex } from '../tickets/bytes.ts';
-	import { fmtDate, fmtDateOrNull } from '../tickets/format.ts';
+	import { fmtDate, fmtDateOrNull, fmtSequence } from '../tickets/format.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadBenerailStations, benerailStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
@@ -54,11 +54,7 @@
 			.join(', ')
 	);
 
-	const sequence = $derived(
-		ticket.ticketInSequence && ticket.ticketsInSequence && ticket.ticketsInSequence > 1
-			? `${ticket.ticketInSequence} of ${ticket.ticketsInSequence}`
-			: null
-	);
+	const sequence = $derived(fmtSequence(ticket.ticketInSequence, ticket.ticketsInSequence));
 
 	/** The return leg, named the same way as the outward one. */
 	const returnLeg = $derived(

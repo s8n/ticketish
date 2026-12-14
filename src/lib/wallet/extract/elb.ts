@@ -10,7 +10,7 @@ import {
 	type ElbTicket
 } from '../../tickets/elb/elb.ts';
 import { benerailStationName } from '../../tickets/stations.ts';
-import { fmtDateOrNull } from '../../tickets/format.ts';
+import { fmtDateOrNull, fmtSequence } from '../../tickets/format.ts';
 import { fullName, ricsOperator, type TripField, type TripSummary, type Tables } from '../summary.ts';
 
 /**
@@ -55,9 +55,8 @@ export function elbTrip(ticket: ElbTicket, tables: Tables): TripSummary | null {
 		ticket.numChildren ? `${ticket.numChildren} child${ticket.numChildren > 1 ? 'ren' : ''}` : null
 	);
 	if (passengers) details.push({ label: 'Passengers', value: passengers });
-	if (ticket.ticketInSequence && ticket.ticketsInSequence && ticket.ticketsInSequence > 1) {
-		details.push({ label: 'Ticket', value: `${ticket.ticketInSequence} of ${ticket.ticketsInSequence}` });
-	}
+	const sequence = fmtSequence(ticket.ticketInSequence, ticket.ticketsInSequence);
+	if (sequence) details.push({ label: 'Ticket', value: sequence });
 	if (outward.tariffCode) details.push({ label: 'Tariff', value: outward.tariffCode });
 	if (outward.classOfService) details.push({ label: 'Service', value: outward.classOfService });
 

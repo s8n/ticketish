@@ -128,6 +128,18 @@ export const withCode = (
 	unnamed: string = String(code)
 ): string => (name ? `${name} (${code})` : unnamed);
 
+/**
+ * "2 of 3", for a ticket that is one of several issued together, or null
+ * where the count is missing or the ticket is the only one, since "1 of 1"
+ * says nothing the card does not.
+ */
+export function fmtSequence(
+	index: number | null | undefined,
+	total: number | null | undefined
+): string | null {
+	return index && total && total > 1 ? `${index} of ${total}` : null;
+}
+
 /** A length of time in units, each part optional. */
 export interface DurationParts {
 	years?: number;

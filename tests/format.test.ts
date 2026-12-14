@@ -3,7 +3,7 @@
 
 /** Display formatting shared by the views. */
 import { describe, expect, it } from 'vitest';
-import { fmtDuration, fmtStamp, withCode } from '../src/lib/tickets/format.ts';
+import { fmtDuration, fmtSequence, fmtStamp, withCode } from '../src/lib/tickets/format.ts';
 
 describe('fmtStamp', () => {
 	it('shows an instant as the wall clock in the zone given', () => {
@@ -45,5 +45,18 @@ describe('fmtDuration', () => {
 	it('shows parts as given', () => {
 		expect(fmtDuration({ minutes: 90 })).toBe('90 minutes');
 		expect(fmtDuration({ months: 1, days: 2 })).toBe('1 month 2 days');
+	});
+});
+
+describe('fmtSequence', () => {
+	it('places a ticket among several', () => {
+		expect(fmtSequence(2, 3)).toBe('2 of 3');
+	});
+
+	it('says nothing for a lone ticket or a missing count', () => {
+		expect(fmtSequence(1, 1)).toBeNull();
+		expect(fmtSequence(0, 3)).toBeNull();
+		expect(fmtSequence(null, 3)).toBeNull();
+		expect(fmtSequence(1, undefined)).toBeNull();
 	});
 });
