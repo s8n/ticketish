@@ -21,11 +21,11 @@
  * what the block counters make checkable: an offset that is wrong anywhere
  * leaves the reader short or long at the end.
  *
- * Two things stay unresolved. The 32 bit identifiers for ticket names,
- * discounts and passes are opaque, with no published mapping, so they are
- * shown as hex. And the station numbering changes: up to version 4 the codes
- * are seven digit UIC ones, which the bundled station table names, while from
- * version 5 they are MÁV's own numbering, for which no table is bundled.
+ * The 32 bit identifiers for ticket names, discounts and passes are opaque,
+ * with no published mapping, so they are shown as hex. The station numbering
+ * changes at version 5: up to 4 the codes are seven digit UIC ones, which the
+ * bundled UIC table names, and from 5 they are MÁV's own numbering, the
+ * utas.hu station id, which stations.ts names from Wikidata.
  *
  * The pre-2020 MÁV format is a different thing entirely, a zlib compressed
  * pipe delimited text QR. No sample of it is available here, so it is not
@@ -34,6 +34,7 @@
 import { inflateSync } from 'fflate';
 import { calendarDate, isoInstant } from '../dates.ts';
 import { uicStationName, type StationTable } from '../stations.ts';
+import { mavStationName, type MavStationTable } from './stations.ts';
 
 /** Seconds between the Unix epoch and 2017-01-01T00:00:00+01:00. */
 const MAV_EPOCH = 1483225200;
@@ -118,8 +119,8 @@ export interface MavTicket {
 	/** The record says 1 for a production ticket and 0 for a specimen. */
 	specimen: boolean;
 	/**
-	 * Which numbering the station ids use. UIC codes can be named from the
-	 * bundled table; MÁV's own numbering cannot.
+	 * Which numbering the station ids use: UIC codes, or from version 5
+	 * MÁV's own, the utas.hu station id. Each has its own table.
 	 */
 	stationNumbering: 'uic' | 'mav';
 	person: MavPerson | null;
@@ -367,16 +368,25 @@ export function parseMav(data: Uint8Array): MavTicket {
 	};
 }
 
+/** The station tables a MÁV ticket can be named from, null until loaded. */
+export interface MavStationTables {
+	uic: StationTable | null;
+	mav: MavStationTable | null;
+}
+
 /**
- * Name a station id when it can be named. Only the UIC numbering has a table
- * here; MÁV's own is shown as the raw code.
+ * Name a station id from the table for the ticket's numbering, the UIC one
+ * or MÁV's own, falling back to the raw code.
  */
 export function mavStationLabel(
 	ticket: MavTicket,
-	names: StationTable | null,
+	tables: MavStationTables,
 	id: number
 ): string | null {
 	if (!id) return null;
-	if (ticket.stationNumbering !== 'uic') return String(id);
-	return uicStationName(names, id) ?? String(id);
+	const name =
+		ticket.stationNumbering === 'uic'
+			? uicStationName(tables.uic, id)
+			: mavStationName(tables.mav, id);
+	return name ?? String(id);
 }

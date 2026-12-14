@@ -47,6 +47,10 @@ moving. Several of them are written down nowhere else.
   `scripts/build-vdv-keys.py`; a monthly GitHub Action refreshes them. VDV
   product names are vendored from zuegli's tariff data (see
   `scripts/vdv-products/`) and merged by `scripts/build-vdv-products.py`.
+- MÁV station names for version 5 and later barcodes, which number stations
+  by their utas.hu id, come from **Wikidata** (property P11451, "utas.hu
+  ID") via `scripts/build-mav-stations.py`, needing no credentials. Wikidata
+  is CC0, so nothing travels with the table but the credit in its `_note`.
 - HŽPP route numbers are named by the stations they run via from zuegli's
   `main/hzpp/codes/routes.json` (EUPL-1.2), built into
   `src/lib/tickets/hzpp/routes.json` by `scripts/build-hzpp-routes.py`. The

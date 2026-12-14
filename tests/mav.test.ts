@@ -10,7 +10,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
-import { isMav, parseMav } from '../src/lib/tickets/mav/mav.ts';
+import { isMav, mavStationLabel, parseMav } from '../src/lib/tickets/mav/mav.ts';
+import { loadMavStations } from '../src/lib/tickets/mav/stations.ts';
+import { loadUicStations } from '../src/lib/tickets/stations.ts';
 import { buildMav, mavSeconds } from './helpers/mav.ts';
 
 describe('MÁV records', () => {
@@ -28,8 +30,8 @@ describe('MÁV records', () => {
 		expect(c.ticket.ticketMedium).toBe('Paper from a vending machine');
 
 		expect(c.ticket.trip).not.toBeNull();
-		expect(c.ticket.trip?.departureStation).toBe(5501016);
-		expect(c.ticket.trip?.destinationStation).toBe(5510025);
+		expect(c.ticket.trip?.departureStation).toBe(5500018);
+		expect(c.ticket.trip?.destinationStation).toBe(5512001);
 		expect(c.ticket.trip?.travelClass).toBe('2');
 		expect(c.ticket.trip?.departureTime).toBe('2024-06-02T09:30:00Z');
 		expect(c.ticket.trip?.validityMinutes).toBe(240);
@@ -67,8 +69,24 @@ describe('MÁV records', () => {
 	it('changes station numbering at version 5, and says which is in use', () => {
 		// up to 4 the ids are UIC codes the bundled table can name
 		expect(parseMav(buildMav({ version: 4 })).stationNumbering).toBe('uic');
-		// from 5 they are MÁV's own, for which no table is bundled
+		// from 5 they are MÁV's own, the utas.hu ids
 		expect(parseMav(buildMav({ version: 5 })).stationNumbering).toBe('mav');
+	});
+
+	it('names stations from the table for the ticket\'s numbering', async () => {
+		const [uic, mav] = await Promise.all([loadUicStations(), loadMavStations()]);
+		const tables = { uic, mav };
+		const v4 = parseMav(buildMav({ version: 4 }));
+		const v5 = parseMav(buildMav({ version: 5 }));
+		// 5510017 is Budapest-Keleti as a UIC code, 267 as a utas.hu id
+		expect(mavStationLabel(v4, tables, 5510017)).toMatch(/Keleti/);
+		expect(mavStationLabel(v5, tables, 267)).toMatch(/Keleti/);
+		// an id is only read in its own numbering, and shown as issued
+		// where its table does not know it
+		expect(mavStationLabel(v5, tables, 5510017)).toBe('5510017');
+		expect(mavStationLabel(v4, tables, 267)).toBe('267');
+		expect(mavStationLabel(v5, { uic, mav: null }, 267)).toBe('267');
+		expect(mavStationLabel(v5, tables, 0)).toBeNull();
 	});
 
 	it('reads the specimen flag, which is 1 for a real ticket', () => {
@@ -106,8 +124,8 @@ describe('MÁV records', () => {
 	});
 
 	it('drops empty route slots rather than showing fifteen zeros', () => {
-		const t = parseMav(buildMav({ trip: { via: [5501016, 5510025] } }));
-		expect(t.trip?.via).toEqual([5501016, 5510025]);
+		const t = parseMav(buildMav({ trip: { via: [5500018, 5512001] } }));
+		expect(t.trip?.via).toEqual([5500018, 5512001]);
 		expect(t.trip?.viaReturn).toEqual([]);
 	});
 
@@ -132,7 +150,7 @@ describe('MÁV records', () => {
 		// so the length must come from the deflate stream itself
 		for (const signatureLength of [0, 56, 256]) {
 			const t = parseMav(buildMav({ signatureLength }));
-			expect(t.trip?.departureStation, `signature of ${signatureLength}`).toBe(5501016);
+			expect(t.trip?.departureStation, `signature of ${signatureLength}`).toBe(5500018);
 		}
 	});
 

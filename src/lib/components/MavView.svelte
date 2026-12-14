@@ -8,19 +8,23 @@
 	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
 	import SimpleTicketView, { type Row } from './SimpleTicketView.svelte';
 	import { loadUicStations } from '../tickets/stations.ts';
+	import { loadMavStations } from '../tickets/mav/stations.ts';
 	import { table } from './table.svelte.ts';
 
 	let { ticket }: { ticket: MavTicket } = $props();
 
-	// Only the UIC numbering, which versions up to 4 use, can be named. Loads
-	// on demand, so the raw codes show until it lands.
-	const stations = table(loadUicStations, () => ticket.stationNumbering === 'uic');
+	// Versions up to 4 number stations by UIC code and later ones by MÁV's
+	// own; only the table for the ticket's numbering loads, and the raw codes
+	// show until it lands.
+	const uicStations = table(loadUicStations, () => ticket.stationNumbering === 'uic');
+	const mavStations = table(loadMavStations, () => ticket.stationNumbering === 'mav');
+
 
 	// The operator of each leg is a company code, so it needs the same tables
 	// the card header resolves its issuer against.
 	const issuerNames = table(loadIssuerNames);
 
-	const station = (id: number) => mavStationLabel(ticket, stations.value, id);
+	const station = (id: number) => mavStationLabel(ticket, { uic: uicStations.value, mav: mavStations.value }, id);
 
 	const trip = $derived(ticket.trip);
 
@@ -135,18 +139,3 @@
 		</dl>
 	</section>
 {/each}
-
-{#if ticket.stationNumbering === 'mav'}
-	<p class="note">
-		From version 5 the stations are MÁV's own numbering rather than UIC codes, and no table for
-		it is bundled, so they are shown as issued.
-	</p>
-{/if}
-
-<style>
-	.note {
-		margin-top: 0.7rem;
-		border-top: 1px dashed var(--paper-edge);
-		padding-top: 0.5rem;
-	}
-</style>

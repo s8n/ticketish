@@ -51,6 +51,10 @@ them under EUPL-1.2.
   [trainline-eu/stations](https://github.com/trainline-eu/stations), which is
   published under the Open Database License (ODbL) 1.0. They are derived
   databases: keep the attribution and keep them under ODbL.
+- `src/lib/tickets/mav/stations.json` holds MÁV's station names by utas.hu
+  id, built by `scripts/build-mav-stations.py` from
+  [Wikidata](https://www.wikidata.org/wiki/Property:P11451), which is CC0.
+  Nothing has to travel with it; the `_note` names the source anyway.
 - `src/lib/tickets/rsp/keys.json` holds the UK RSP6 public keys, vendored from
   [eta's rsp6-decoder](https://git.eta.st/eta/rsp6-decoder), which is MIT.
 - `scripts/vdv-products/productids_*.json` are vendored from zuegli

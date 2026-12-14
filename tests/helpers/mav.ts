@@ -131,8 +131,8 @@ export function buildMav(parts: MavParts = {}): Uint8Array {
 	if (p.trip) {
 		const t = {
 			ticketName: 0x11223344,
-			departureStation: 5501016,
-			destinationStation: 5510025,
+			departureStation: 5500018,
+			destinationStation: 5512001,
 			via: [] as number[],
 			viaReturn: [] as number[],
 			travelClass: '2',
@@ -155,8 +155,8 @@ export function buildMav(parts: MavParts = {}): Uint8Array {
 
 	for (const raw of p.reservations) {
 		const res = {
-			departureStation: 5501016,
-			destinationStation: 5510025,
+			departureStation: 5500018,
+			destinationStation: 5512001,
 			ticketName: 0x99aabbcc,
 			departureTime: '2024-06-02T09:30:00Z',
 			operatorRics: 1155,
