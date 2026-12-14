@@ -44,6 +44,13 @@ export interface Rsp6PurchaseData {
 	discounted: boolean;
 	restriction: string;
 	purchaseReference: string;
+	/**
+	 * The field as it stands. The two references disagree on what it means:
+	 * zuegli reads it as the days less one, so 0 is one day and 1 is two,
+	 * while rsp6-decoder reads it as the days themselves and maps only 0 to
+	 * one day. Where it is not 0 the ticket may be valid a day longer than
+	 * the number says, and nothing here settles which.
+	 */
 	daysOfValidity: number;
 	additionalAdults: number;
 	additionalChildren: number;

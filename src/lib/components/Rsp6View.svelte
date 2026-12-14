@@ -69,9 +69,19 @@
 				{fmtDate(t.startDate)}
 				{#if t.departTimeFlag !== 'notSet'}<span class="soft">({t.departTimeFlag})</span>{/if}
 			</dd>
-			{#if t.purchase?.daysOfValidity}
+			{#if t.purchase}
+				{@const days = t.purchase.daysOfValidity}
 				<dt>Validity</dt>
-				<dd>{t.purchase.daysOfValidity} day{t.purchase.daysOfValidity > 1 ? 's' : ''}</dd>
+				<!-- zuegli reads the field as the days less one and rsp6-decoder as
+				     the days, both with 0 as one day, so past 0 it is either -->
+				{#if days === 0}
+					<dd>1 day</dd>
+				{:else}
+					<dd>
+						{days} or {days + 1} days
+						<span class="soft">(zuegli reads it as {days + 1}, rsp6-decoder as {days})</span>
+					</dd>
+				{/if}
 			{/if}
 			{#if t.routeCode}<dt>Route code</dt>
 				<dd>{t.routeCode}</dd>{/if}
