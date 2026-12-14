@@ -20,7 +20,7 @@ interface EParts {
 	magic?: string;
 	pnr?: string;
 	ticketNumber?: string;
-	blockA?: string;
+	header?: string;
 	dob?: string;
 	origin?: string;
 	destination?: string;
@@ -40,7 +40,7 @@ function buildE(parts: EParts = {}): Uint8Array {
 		magic: 'i0CV',
 		pnr: 'TESTPN',
 		ticketNumber: '123456789',
-		blockA: '0011',
+		header: '1911',
 		dob: '01/02/1970',
 		origin: 'FRAAA',
 		destination: 'FRZZZ',
@@ -59,7 +59,7 @@ function buildE(parts: EParts = {}): Uint8Array {
 		p.magic + // 0
 		p.pnr + // 4
 		p.ticketNumber + // 10
-		p.blockA + // 19
+		p.header + // 19
 		p.dob + // 23
 		p.origin + // 33
 		p.destination + // 38
@@ -137,12 +137,16 @@ describe('SNCF e-billet records', () => {
 		});
 	});
 
-	it('keeps the block at offset 19 out of the way unless it is unexpected', () => {
-		// both published reverse engineerings have it as a constant "1211"
-		expect(parseSncfETicket(buildE({ blockA: '1211' })).extraFields).toEqual([]);
-		expect(parseSncfETicket(buildE({ blockA: '0000' })).extraFields).toEqual([]);
-		// anything else is worth showing, since nothing explains it
-		expect(parseSncfETicket(buildE({ blockA: '0011' })).extraFields).toEqual(['0011']);
+	it('reads the specimen flag, barcode version and sequence at offset 19', () => {
+		// the same four characters, in the same order, that ELB has there
+		const t = parseSncfETicket(buildE({ header: '1323' }));
+		expect(t.specimen).toBe(false);
+		expect(t.barcodeVersion).toBe('3');
+		expect(t.ticketInSequence).toBe(2);
+		expect(t.ticketsInSequence).toBe(3);
+
+		// 0 is the specimen value
+		expect(parseSncfETicket(buildE({ header: '0911' })).specimen).toBe(true);
 	});
 
 	it('decodes names as ISO-8859-1 rather than rejecting the accents', () => {

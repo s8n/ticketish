@@ -33,6 +33,12 @@
 		ticket.travelDate ? `${pad(ticket.travelDate.day)}.${pad(ticket.travelDate.month)}.` : null
 	);
 
+	const sequence = $derived(
+		ticket.ticketInSequence && ticket.ticketsInSequence && ticket.ticketsInSequence > 1
+			? `${ticket.ticketInSequence} of ${ticket.ticketsInSequence}`
+			: null
+	);
+
 	const passenger = $derived([ticket.forename, ticket.surname].filter(Boolean).join(' '));
 
 	const returnLeg = $derived(
@@ -57,7 +63,9 @@
 		['Tariff', ticket.tariffCode],
 		['Station codes', codes],
 		['Return', returnLeg],
-		['Undecoded', ticket.extraFields.length ? ticket.extraFields.join(' · ') : null]
+		['Ticket', sequence],
+		['Barcode version', ticket.barcodeVersion.trim() || null],
+		['Specimen', ticket.specimen ? 'Yes, not valid for travel' : null]
 	]);
 </script>
 

@@ -28,8 +28,8 @@
  *
  * From those: the record is ISO-8859-1 rather than ASCII, so an accented
  * passenger name decodes rather than failing the record; the four characters
- * at offset 19 are the constant "1211" and are only surfaced when a ticket
- * disagrees; and the stations are Benerail ids, the same five character space
+ * at offset 19 are a specimen flag, the barcode version and the ticket
+ * sequence, the same four fields ELB has at the same offset; and the stations are Benerail ids, the same five character space
  * ELB uses. The return leg block is still blank or zero on every sample seen
  * here, so it is read as zuegli reads it but has never been observed
  * populated.
@@ -69,15 +69,17 @@ export interface SncfETicket {
 	tariffCode: string | null;
 	/** Never seen populated; null unless the block carries something. */
 	returnLeg: SncfReturnLeg | null;
-	/** Blocks whose meaning is not established, blank and all-zero ones dropped. */
-	extraFields: string[];
+	/** The kaitai spec reads 0 as a specimen and 1 as a production ticket. */
+	specimen: boolean;
+	/** Which layout the record uses, as one character. */
+	barcodeVersion: string;
+	/** Ticket x of y, from the two digit sequence field. */
+	ticketInSequence: number | null;
+	ticketsInSequence: number | null;
 }
 
 /** The record is a fixed 131 characters; zuegli rejects any other length. */
 const LENGTH = 131;
-
-/** The constant that sits between the ticket number and the date of birth. */
-const MARKER = '1211';
 
 // isLatin1Text keeps C1 out, so this is the accented names and nothing else
 const decode = latin1;
@@ -88,6 +90,8 @@ export function isSncfETicket(data: Uint8Array): boolean {
 	return decode(data).startsWith('i0CV');
 }
 
+
+const digit = (value: string) => (/^\d$/.test(value) ? Number(value) : null);
 
 function parseDob(value: string): string | null {
 	const m = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -134,10 +138,9 @@ export function parseSncfETicket(data: Uint8Array): SncfETicket {
 		travelClass: s.slice(110, 111),
 		tariffCode: s.slice(111, 115).trim() || null,
 		returnLeg,
-		// Only worth showing when a ticket disagrees with the constant.
-		extraFields: [s.slice(19, 23)]
-			.filter((v) => v !== MARKER)
-			.map(meaningful)
-			.filter((v): v is string => v !== null)
+		specimen: s[19] === '0',
+		barcodeVersion: s[20],
+		ticketInSequence: digit(s[21]),
+		ticketsInSequence: digit(s[22])
 	};
 }
