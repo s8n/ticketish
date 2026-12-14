@@ -10,6 +10,7 @@ import type { TicketContainer } from '../tickets/types.ts';
 import type { NovaOrgTable } from '../tickets/swisspass/orgs.ts';
 import type { RenfeStationTable } from '../tickets/renfe/stations.ts';
 import type { IssuerTables } from '../tickets/uic/rics.ts';
+import type { HzppRouteTable } from '../tickets/hzpp/routes.ts';
 import type { StationTable } from '../tickets/stations.ts';
 import type { NlcEntry } from '../tickets/rsp/nlc.ts';
 import type { OperatorCode } from './colors.ts';
@@ -90,6 +91,8 @@ export interface Tables {
 	benerailStations: StationTable | null;
 	/** TCDD's station ids, for the newer TCDD layout. */
 	tcddStations: Record<string, string> | null;
+	/** The stations each HŽPP route number runs via. */
+	hzppRoutes: HzppRouteTable | null;
 }
 
 export type Kind = TicketContainer['kind'];

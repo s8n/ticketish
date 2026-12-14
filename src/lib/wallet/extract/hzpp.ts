@@ -3,7 +3,8 @@
 
 /** The wallet mapping for HŽPP tickets. */
 import type { HzppSegment, HzppTicket } from '../../tickets/hzpp/hzpp.ts';
-import { uicStationLabel } from '../../tickets/stations.ts';
+import { hzppVia } from '../../tickets/hzpp/routes.ts';
+import { uicStationName } from '../../tickets/stations.ts';
 import { localInZone } from '../../tickets/format.ts';
 import type { TripField, TripSummary, Tables } from '../summary.ts';
 
@@ -24,7 +25,7 @@ export function hzppTrip(ticket: HzppTicket, tables: Tables): TripSummary | null
 	if (ticket.encrypted) return null;
 	const [outward, inward] = ticket.segments;
 
-	const station = (id: number) => uicStationLabel(tables.stations, id) ?? String(id);
+	const station = (id: number) => uicStationName(tables.stations, id) ?? String(id);
 	const local = (iso: string | null) => (iso ? localInZone(Date.parse(iso), HZPP_ZONE) : null);
 	const validFrom = local(ticket.validFrom);
 	const validUntil = local(ticket.validUntil);
@@ -40,7 +41,8 @@ export function hzppTrip(ticket: HzppTicket, tables: Tables): TripSummary | null
 	if (outward && outward.trains.length > 1) {
 		details.push({ label: 'Trains', value: trainLine(outward) });
 	}
-	if (outward?.routeNumber) details.push({ label: 'Via route', value: String(outward.routeNumber) });
+	const via = outward ? hzppVia(tables.hzppRoutes, tables.stations, outward.routeNumber) : null;
+	if (via) details.push({ label: 'Via', value: via });
 	if (inward) {
 		const leg = [
 			`${station(inward.originStation)} to ${station(inward.destinationStation)}`,

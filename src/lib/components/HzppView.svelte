@@ -8,7 +8,7 @@
 	import RouteLine from './RouteLine.svelte';
 	import { loadUicStations, uicStationLabel } from '../tickets/stations.ts';
 	import { table } from './table.svelte.ts';
-	import { hzppRouteStations, loadHzppRoutes } from '../tickets/hzpp/routes.ts';
+	import { hzppVia, loadHzppRoutes } from '../tickets/hzpp/routes.ts';
 
 	let { ticket }: { ticket: HzppTicket } = $props();
 
@@ -24,12 +24,7 @@
 	);
 
 	/** The stations a route runs via, with its number beside them. */
-	function via(seg: HzppSegment): string | null {
-		if (!seg.routeNumber) return null;
-		const stops = hzppRouteStations(routes.value, seg.routeNumber);
-		if (!stops?.length) return `route ${seg.routeNumber}`;
-		return `${stops.map((id) => station(id) ?? String(id)).join(' · ')} (route ${seg.routeNumber})`;
-	}
+	const via = (seg: HzppSegment) => hzppVia(routes.value, stations.value, seg.routeNumber);
 
 	const outward = $derived(ticket.encrypted ? null : (ticket.segments[0] ?? null));
 	const inward = $derived(ticket.encrypted ? null : (ticket.segments[1] ?? null));
@@ -61,7 +56,7 @@
 	const returnLeg = $derived(
 		inward
 			? [
-					`${station(inward.originStation) ?? '–'} - ${station(inward.destinationStation) ?? '–'}`,
+					`${station(inward.originStation)} - ${station(inward.destinationStation)}`,
 					inward.routeNumber ? `via ${via(inward)}` : null,
 					trains(inward),
 					inward.travelClassName

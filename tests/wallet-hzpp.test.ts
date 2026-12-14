@@ -47,6 +47,15 @@ describe('an HŽPP ticket', () => {
 		expect(back.value).toContain('Split to Zagreb');
 	});
 
+	it('names the stations the outward route runs via, with its number', async () => {
+		const trip = (await tripFor(ticket({ out: [72480, 76660, 2046, 2, 100] })))!;
+		const via = previewFields(trip).find((f) => f.label === 'Via')!;
+		expect(via.value).toMatch(/^\D.* \(route 2046\)$/);
+		// a route the table does not hold keeps its number
+		const unknown = (await tripFor(ticket({ out: [72480, 76660, 999999, 2, 100] })))!;
+		expect(previewFields(unknown)).toContainEqual({ label: 'Via', value: 'route 999999' });
+	});
+
 	it('offers no pass for the encrypted form, which cannot be read', async () => {
 		const sealed = makeTicket(latin1('A1' + 'ab'.repeat(39 * 16) + 'cd'.repeat(16)), { kind: 'raw' });
 		expect(sealed.container.kind).toBe('hzpp');

@@ -37,7 +37,8 @@ NOTE = (
     "from zuegli (https://github.com/TheEnbyperor/zuegli, "
     "main/hzpp/codes/routes.json), which is EUPL-1.2, so this table is "
     "EUPL-1.2 as well; see LICENSE.md. Rebuilt by "
-    "scripts/build-hzpp-routes.py; do not edit by hand."
+    "scripts/build-hzpp-routes.py; do not edit by hand, put corrections in "
+    "src/lib/tickets/hzpp/routes.ts."
 )
 
 

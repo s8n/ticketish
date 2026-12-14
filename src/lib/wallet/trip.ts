@@ -32,6 +32,7 @@ import { loadVdvProducts } from '../tickets/vdv/products.ts';
 import { loadBenerailStations, loadUicStations } from '../tickets/stations.ts';
 import { loadNlcNames } from '../tickets/rsp/nlc.ts';
 import { loadTcddStations } from '../tickets/tcdd/stations.ts';
+import { loadHzppRoutes } from '../tickets/hzpp/routes.ts';
 import type { TripField, TripSummary, Kind, Extractor, Tables } from './summary.ts';
 import { uicTrip } from './extract/uic.ts';
 import { vdvTrip } from './extract/vdv.ts';
@@ -94,7 +95,7 @@ const EXTRACTORS: { [K in Kind]: Extractor<K> | null } = {
 		map: (c, tables) => ssb1Trip(c.ticket, tables)
 	},
 	hzpp: {
-		needs: ['stations'],
+		needs: ['stations', 'hzppRoutes'],
 		map: (c, tables) => hzppTrip(c.ticket, tables)
 	},
 	viarail: {
@@ -134,7 +135,8 @@ const LOADERS: { [K in keyof Tables]: () => Promise<NonNullable<Tables[K]>> } = 
 	novaOrgs: loadNovaOrgs,
 	nlcNames: loadNlcNames,
 	benerailStations: loadBenerailStations,
-	tcddStations: loadTcddStations
+	tcddStations: loadTcddStations,
+	hzppRoutes: loadHzppRoutes
 };
 
 /** Whether this format has a mapping at all, without running it. */

@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { isHzpp, parseHzpp } from '../src/lib/tickets/hzpp/hzpp.ts';
-import { hzppRouteStations, loadHzppRoutes } from '../src/lib/tickets/hzpp/routes.ts';
+import { hzppRouteStations, hzppVia, loadHzppRoutes } from '../src/lib/tickets/hzpp/routes.ts';
 import { loadUicStations, uicStationName } from '../src/lib/tickets/stations.ts';
 import { latin1 } from './helpers/build.ts';
 import { buildHzpp as build, hzppMinutes as minutes } from './helpers/hzpp.ts';
@@ -186,6 +186,14 @@ describe('HŽPP route numbers', () => {
 			expect(Math.floor(id / 100000), String(id)).toBe(78);
 			expect(uicStationName(names, id), String(id)).not.toBeNull();
 		}
+	});
+
+	it('read as the stations by name, with the number beside them', async () => {
+		const [routes, names] = await Promise.all([loadHzppRoutes(), loadUicStations()]);
+		const first = uicStationName(names, hzppRouteStations(routes, 2046)![0]);
+		expect(hzppVia(routes, names, 2046)).toMatch(new RegExp(`^${first} .*\\(route 2046\\)$`));
+		expect(hzppVia(routes, names, 999999)).toBe('route 999999');
+		expect(hzppVia(routes, names, 0)).toBeNull();
 	});
 
 	it('leave a route the table does not hold, or none, unnamed', async () => {
