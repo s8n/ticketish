@@ -39,7 +39,7 @@
 		['Place', place || (ticket.unreserved ? 'No reservation' : null)],
 		['PNR', ticket.pnr || null],
 		['CP', ticket.cp || null],
-		['Entitlement number', String(ticket.entitlementNumber)],
+		['Ticket number', String(ticket.ticketNumber)],
 		['CartaFRECCIA', ticket.cartaFreccia === null ? null : String(ticket.cartaFreccia)],
 		['Service code', service],
 		[

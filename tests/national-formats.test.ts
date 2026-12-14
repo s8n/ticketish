@@ -183,7 +183,7 @@ describe('Trenitalia tickets', () => {
 		pnr = 'ABCDEF',
 		cp = '314159',
 		unreserved = 0,
-		entitlement = 1234567890,
+		ticketNumber = 1234567890,
 		office = 0,
 		terminal = 0
 	} = {}) {
@@ -205,8 +205,8 @@ describe('Trenitalia tickets', () => {
 		w.padTo(367).strAlpha(cp, 6); // bits 367..403
 		w.padTo(408).int(unreserved, 1); // bit 408
 		w.padTo(468);
-		// the entitlement number is 32 bits, so write it in two halves
-		w.int(Math.floor(entitlement / 0x10000), 16).int(entitlement % 0x10000, 16);
+		// the ticket number is 32 bits, so write it in two halves
+		w.int(Math.floor(ticketNumber / 0x10000), 16).int(ticketNumber % 0x10000, 16);
 		w.int(0, 1).int(office, 16).int(terminal, 10); // bits 500..527
 		return w.padTo(67 * 8).bytes(67);
 	}
@@ -227,7 +227,7 @@ describe('Trenitalia tickets', () => {
 		expect(t.cp).toBe('314159');
 		// a zero at the end is part of the PNR, not padding
 		expect(parseTrenitalia(trenitalia({ pnr: 'XY1200' })).pnr).toBe('XY1200');
-		expect(t.entitlementNumber).toBe(1234567890);
+		expect(t.ticketNumber).toBe(1234567890);
 	});
 
 	it('gives the travel day without a year', () => {

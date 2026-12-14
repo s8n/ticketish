@@ -102,7 +102,12 @@ export interface TrenitaliaTicket {
 	pnr: string;
 	/** The code printed as CP, empty where the field is zero. */
 	cp: string;
-	entitlementNumber: number;
+	/**
+	 * The ticket's own number, one per passenger. Printed as N° on paper,
+	 * Codice Biglietto or Numero Titolo on app and PDF tickets, and Carnet
+	 * Code on pass reservations.
+	 */
+	ticketNumber: number;
 	/** The office and terminal a counter ticket was sold at, or null for the app. */
 	salesPoint: { office: number; terminal: number } | null;
 	/** Every bit no field above reads, in ranges, with what is known of each. */
@@ -292,7 +297,7 @@ export function parseTrenitalia(data: Uint8Array): TrenitaliaTicket {
 		seat: seatOf(d),
 		pnr: pnr(d, 270),
 		cp: pnr(d, 367),
-		entitlementNumber: d.int(468, 500),
+		ticketNumber: d.int(468, 500),
 		salesPoint: d.int(501, 527) ? { office: d.int(501, 517), terminal: d.int(517, 527) } : null,
 		unidentified: unidentified(d)
 	};
