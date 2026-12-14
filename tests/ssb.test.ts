@@ -56,8 +56,9 @@ function keycard({
 
 /**
  * ČD OneTicket body, ticket type 24. Bits run adults, children, specimen,
- * class, SJT number, year, issuing day, return flag, validity, then a gap
- * this parser does not place, the inspection flags and the free text.
+ * class, SJT number, year, issuing day, return flag, validity, the station
+ * flag, two stations as ČD numbers with a check digit, the inspection flags
+ * and the free text.
  */
 function oneTicket({
 	adults = 1,
@@ -70,6 +71,8 @@ function oneTicket({
 	returnIncluded = false,
 	startOffset = 0,
 	endOffset = 1,
+	from = 123450,
+	to = 678904,
 	flags = 0x0080,
 	extra = 'V=1C=100',
 	sjtTimestamp = 0
@@ -85,7 +88,9 @@ function oneTicket({
 		w.bool(returnIncluded); // bit 118
 		w.int(startOffset, 9); // bits 119..128
 		w.int(endOffset, 9); // bits 128..137
-		w.int(0, 61); // bits 137..198, not placed by this parser
+		w.bool(false); // bit 137
+		w.int(from, 30); // bits 138..168
+		w.int(to, 30); // bits 168..198
 		w.int(flags, 14); // bits 198..212
 		w.str6(extra, 35); // bits 212..422
 		w.int(sjtTimestamp, 12); // bits 422..434
@@ -241,6 +246,20 @@ describe('ČD OneTicket record (SSB type 24)', () => {
 		if (r?.kind !== 'cd-oneticket') return;
 		expect(r.validityStart).toBe('2024-06-01');
 		expect(r.validityEnd).toBe('2024-06-02');
+	});
+
+	it('reads the stations as ČD numbers, which are UIC codes under 54', () => {
+		// a five digit station number and a check digit
+		const e = parseSsb(ssb(CD_RICS, 24, oneTicket({ from: 123450, to: 678904 })), REFERENCE);
+		const r = e.data;
+		expect(r?.kind).toBe('cd-oneticket');
+		if (r?.kind !== 'cd-oneticket') return;
+		expect(r.departureStation).toEqual({ value: '5412345', type: 'uic' });
+		expect(r.arrivalStation).toEqual({ value: '5467890', type: 'uic' });
+
+		const none = parseSsb(ssb(CD_RICS, 24, oneTicket({ from: 0, to: 0 })), REFERENCE);
+		if (none.data?.kind !== 'cd-oneticket') return;
+		expect(none.data.departureStation).toBeNull();
 	});
 
 	it('reads the inspection flags, which say what has to be checked', () => {

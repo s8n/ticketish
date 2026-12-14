@@ -79,7 +79,7 @@
 			{#if r.specimen}<span class="chip specimen">Specimen</span>{/if}
 		</header>
 
-		{#if r.kind !== 'ns-keycard' && r.kind !== 'pass' && r.kind !== 'cd-oneticket'}
+		{#if r.kind !== 'ns-keycard' && r.kind !== 'pass' && r.departureStation && r.arrivalStation}
 			<RouteLine
 				from={stationLabel(r.departureStation)}
 				to={stationLabel(r.arrivalStation)}
@@ -154,12 +154,6 @@
 			{/if}
 		</dl>
 
-		{#if r.kind === 'cd-oneticket'}
-			<p class="note">
-				The OneTicket record carries no station codes this parser can place, so the route is on
-				the ticket face only.
-			</p>
-		{/if}
 	{:else}
 		<p class="note">{envelope.unsupported ?? 'This SSB ticket type is not decoded yet.'}</p>
 		<details class="readout">

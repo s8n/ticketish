@@ -115,6 +115,8 @@ export interface SsbCdOneTicket extends SsbCommon {
 	returnIncluded: boolean;
 	validityStart: string;
 	validityEnd: string;
+	departureStation: SsbStation | null;
+	arrivalStation: SsbStation | null;
 	flags: SsbOneTicketFlags;
 	/** Twelve bits after the free text, zero on every sample seen. */
 	sjtTimestamp: number;
@@ -360,6 +362,11 @@ function oneTicketFlags(value: number): SsbOneTicketFlags {
 	};
 }
 
+/** A ČD station number with its check digit, as the UIC code it stands for. */
+function cdStation(value: number): SsbStation | null {
+	return value ? { value: String(5400000 + Math.floor(value / 10)), type: 'uic' } : null;
+}
+
 /**
  * ČD's OneTicket (jedna jízdenka), the Czech integrated tariff, ticket type
  * 24. Issued by České dráhy and by the other carriers in the scheme, which
@@ -370,10 +377,12 @@ function oneTicketFlags(value: number): SsbOneTicketFlags {
  * dates, validity, passenger count and class all match, and the one flag set
  * is the fare discount bit on tickets that print a discount.
  *
- * Stations are deliberately not read. zuegli takes them from bits 121 to 181,
- * which overlaps the validity fields the same tickets confirm, so that cannot
- * be right for this record. Both samples here are the same journey, so there
- * is nothing to pin an alternative layout against.
+ * The stations sit where the non-reservation record has them, two 30 bit
+ * numbers from bit 138, but each holds ČD's own five digit station number
+ * followed by a check digit rather than a UIC code. ČD's UIC codes are that
+ * number under country code 54, which a ticket whose face prints both bears
+ * out. zuegli reads them from bits 121 to 181, which overlaps the validity
+ * fields the same tickets confirm.
  */
 function parseCdOneTicket(d: Bits, now: Date): SsbCdOneTicket {
 	const issuing = issuingDateOf(d, now);
@@ -383,6 +392,8 @@ function parseCdOneTicket(d: Bits, now: Date): SsbCdOneTicket {
 		returnIncluded: d.bool(118),
 		validityStart: isoDate(plusDays(issuing, d.int(119, 128))),
 		validityEnd: isoDate(plusDays(issuing, d.int(128, 137))),
+		departureStation: cdStation(d.int(138, 168)),
+		arrivalStation: cdStation(d.int(168, 198)),
 		flags: oneTicketFlags(d.int(198, 212)),
 		sjtTimestamp: d.int(422, 434)
 	};
