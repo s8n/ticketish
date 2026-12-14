@@ -76,8 +76,11 @@ so many fields wrong.
   ZSSK (Slovakia) writes the SSB header with the version reserved for
   domestic use over a body of its own: the header is read and the body is
   listed as unidentified
-- **Renfe** - Spanish tickets, in their own fixed-width ASCII format rather
-  than a UIC one
+- **Renfe** - Spanish tickets: the common fixed-width ASCII barcode ADIF
+  specifies for every operator, whose head (ticket number, issuer, train,
+  date, time, stations, coach and seat) is read whoever issued it, and
+  Renfe's own block inside it, which Renfe also prints on its own as a short
+  QR with the stations, train, seat and localizador
 - **ELB (Element List Barcode)** - the fixed-width record of ERA TAP TSI
   technical document B.12 section 8, on Eurostar home print (`eRIV`, `eRIZ`)
   and SNCF card stock (`eEDV`). 85 characters for one leg, 121 for an out and
@@ -90,7 +93,8 @@ so many fields wrong.
 - **MÁV** - Hungarian tickets, versions 2 to 6: a short plaintext head, a gzip
   compressed body of counted blocks (traveler, trip, supplements, seats,
   passes) and an appended signature. Station ids are UIC codes up to version 4,
-  which the bundled table names, and MÁV's own numbering from version 5
+  which the bundled table names, and MÁV's own numbering from version 5,
+  named from a table built off Wikidata
 - **VIA Rail** - Canadian boarding passes, a 124 character fixed-width ASCII
   Aztec with VIA's own four letter station codes and bare local times
 - **IATA BCBP** - airline boarding passes, format M, whichever symbology the
@@ -112,8 +116,9 @@ so many fields wrong.
   automation dates, with the stations, ticket number, point of sale and sale
   counter beside them; the bytes left over are listed as unidentified
 - **TCDD** - Turkish e-tickets, a "$"-delimited ASCII record
-- **Trenitalia** - departure date, train, coach, seat, PNR and entitlement
-  number; the payload appears to carry no time or station codes
+- **Trenitalia** - the travel day, as a month and day since the barcode
+  holds no year, a half hour time slot, the origin and destination as UIC
+  codes, train, coach, seat, PNR and ticket number
 - **UZ (Укрзалізниця)** - Ukrainian boarding documents, a plain text QR with
   one field per line, matched by shape rather than counted
 - **EAV / UNICO Campania** - a plain text QR, one field per line
