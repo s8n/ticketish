@@ -3,7 +3,15 @@
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
 	import type { FlexData } from '../../tickets/records/uflex.ts';
-	import { summarizeFcb, type FcbTicket, type Traveler } from '../../tickets/model.ts';
+	import {
+		addOnValidity,
+		summarizeFcb,
+		type FcbTicket,
+		type Traveler
+	} from '../../tickets/model.ts';
+	import type { Choice } from '../../tickets/asn1/index.ts';
+	import { timeOfDay } from '../../tickets/dates.ts';
+	import { hex, utf8OrNull } from '../../tickets/bytes.ts';
 	import { docTypeLabel, fmtClass, fmtDate, fmtPrice } from '../../tickets/format.ts';
 	import { loadIssuerNames, ricsName } from '../../tickets/uic/rics.ts';
 	import { parseDbVia } from '../../tickets/via.ts';
@@ -36,6 +44,9 @@
 	const control = $derived(ticket.controlDetail as Record<string, unknown> | undefined);
 	const currency = $derived((issuing.currency as string) ?? 'EUR');
 	const fract = $derived((issuing.currencyFract as number) ?? 2);
+	// Hellenic Train, which writes its issuing time off UTC (see the note)
+	const hellenic = $derived(issuing.issuerNum === 1073 || issuing.securityProviderNum === 1073);
+	const ticketExtensions = $derived(extensionsOf(ticket.extension));
 
 	function travelerName(t: Traveler): string {
 		const name = [t.firstName, t.secondName, t.lastName].filter(Boolean).join(' ');
@@ -139,13 +150,133 @@
 		return (d.countries as number[]) ?? [];
 	}
 
+	/** A company code, named where the tables know it. */
+	const carrierName = (num: unknown, ia5: unknown): string | null =>
+		typeof num === 'number'
+			? (ricsName(num, issuerNames.value) ?? `RICS ${num}`)
+			: typeof ia5 === 'string'
+				? ia5
+				: null;
+
+	/**
+	 * An open ticket names the carriers it is good on as included carriers,
+	 * a reservation and some open tickets as plain carriers; both are lists.
+	 */
 	function carrierList(d: Record<string, unknown>): string[] {
-		const nums = (d.includedCarrierNum as number[]) ?? [];
-		const ia5 = (d.includedCarrierIA5 as string[]) ?? [];
-		return [
-			...nums.map((n) => ricsName(n, issuerNames.value) ?? `RICS ${n}`),
-			...ia5
+		const nums = [
+			...((d.includedCarrierNum as number[]) ?? []),
+			...((d.carrierNum as number[]) ?? [])
 		];
+		const ia5 = [
+			...((d.includedCarrierIA5 as string[]) ?? []),
+			...((d.carrierIA5 as string[]) ?? [])
+		];
+		return [
+			...new Set([...nums.map((n) => carrierName(n, undefined) ?? String(n)), ...ia5])
+		];
+	}
+
+	/** A station in a region entry, named where its code table is UIC. */
+	function regionStation(r: Record<string, unknown>, side: 'entry' | 'terminating'): string | null {
+		const ia5 = r[`${side}StationIA5`] as string | undefined;
+		if (ia5) return ia5;
+		const num = r[`${side}StationNum`] as number | undefined;
+		if (num === undefined) return null;
+		return isUicCodeTable(r.stationCodeTable as string | undefined)
+			? uicStationLabel(uicStations.value, num)
+			: String(num);
+	}
+
+	/**
+	 * The parts of a valid region that are not a train: zones, lines and the
+	 * rest, one line each. Train links are the Zugbindung, shown on their own.
+	 */
+	function regionsOf(list: unknown): string[] {
+		return ((list as Choice[] | undefined) ?? [])
+			.filter((r) => r.__choice__ !== 'trainLink')
+			.map((r) => {
+				const v = (r.value ?? {}) as Record<string, unknown>;
+				const entry = regionStation(v, 'entry');
+				const exit = regionStation(v, 'terminating');
+				const ids = (key: string) => ((v[key] as number[]) ?? []).join(', ');
+				const parts = [
+					carrierName(v.carrierNum, v.carrierIA5),
+					r.__choice__ === 'zones' && ids('zoneId') ? `zone ${ids('zoneId')}` : null,
+					r.__choice__ === 'lines' && ids('lineId') ? `line ${ids('lineId')}` : null,
+					v.city !== undefined ? `city ${v.city}` : null,
+					v.nutsCode ? `NUTS ${v.nutsCode}` : null,
+					v.binaryZoneId instanceof Uint8Array ? `zones ${hex(v.binaryZoneId)}` : null,
+					entry ? `entering at ${entry}` : null,
+					exit ? `leaving at ${exit}` : null
+				].filter(Boolean);
+				const label =
+					{ zones: 'Zone', lines: 'Line', viaStations: 'Via stations', polygone: 'Area' }[
+						r.__choice__
+					] ?? r.__choice__;
+				return parts.length ? `${label}: ${parts.join(', ')}` : label;
+			});
+	}
+
+	interface Extension {
+		extensionId: string;
+		extensionData: Uint8Array;
+	}
+
+	/**
+	 * A bilateral extension: an id, and bytes the issuer defines. DB's
+	 * EXTENSION-1080 is a line of JSON, so text is shown as text.
+	 */
+	function extensionsOf(value: unknown): { id: string; text: string }[] {
+		const list = Array.isArray(value) ? value : value ? [value] : [];
+		return (list as Extension[]).map((e) => {
+			const text = utf8OrNull(e.extensionData);
+			const readable = text !== null && !/[\x00-\x08\x0e-\x1f]/.test(text);
+			return { id: e.extensionId, text: readable ? text : hex(e.extensionData) };
+		});
+	}
+
+	/** Eurail's company code, the owner of the pass types below. */
+	const EURAIL_RICS = 9901;
+
+	/** Eurail's pass types, which only apply where Eurail owns the product. */
+	const EURAIL_PASS_TYPES: Record<number, string> = {
+		1: 'Eurail Global Pass',
+		2: 'Interrail Global Pass',
+		3: 'Interrail One Country Pass',
+		4: 'Eurail One Country Pass',
+		5: 'Eurail/Interrail Global Pass emergency ticket'
+	};
+
+	function passType(d: Record<string, unknown>): string | null {
+		const code = d.passType as number | undefined;
+		if (code === undefined) return null;
+		const named = d.productOwnerNum === EURAIL_RICS ? EURAIL_PASS_TYPES[code] : undefined;
+		return named ? `${named} (${code})` : `type ${code}`;
+	}
+
+	function addOnsOf(d: Record<string, unknown>): Record<string, unknown>[] {
+		return (d.includedAddOns as Record<string, unknown>[]) ?? [];
+	}
+
+	function productOf(d: Record<string, unknown>): string | null {
+		const owner = carrierName(d.productOwnerNum, d.productOwnerIA5);
+		const id = (d.productIdIA5 as string) ?? (d.productIdNum !== undefined ? String(d.productIdNum) : null);
+		if (!owner && !id) return null;
+		return [owner, id ? `product ${id}` : null].filter(Boolean).join(', ');
+	}
+
+	function tariffDetail(t: Record<string, unknown>): string[] {
+		return [
+			t.ageBelow !== undefined && t.ageAbove !== undefined
+				? `aged ${t.ageAbove} to ${t.ageBelow}`
+				: t.ageBelow !== undefined
+					? `under ${t.ageBelow}`
+					: t.ageAbove !== undefined
+						? `over ${t.ageAbove}`
+						: null,
+			t.tariffIdNum !== undefined ? `tariff ${t.tariffIdNum}` : null,
+			t.tariffIdIA5 ? `tariff ${t.tariffIdIA5}` : null
+		].filter((x): x is string => !!x);
 	}
 
 	const CONTROL_LABELS: Record<string, string> = {
@@ -247,9 +378,66 @@
 					<dt>Carrier{carriers.length > 1 ? 's' : ''}</dt>
 					<dd>{carriers.join(', ')}</dd>
 				{/if}
+				{#if passType(doc.data)}<dt>Pass type</dt>
+					<dd>{passType(doc.data)}</dd>{/if}
+				{#each regionsOf(doc.data.validRegion) as region, ri (ri)}
+					<dt>{ri === 0 ? 'Valid in' : ''}</dt>
+					<dd>{region}</dd>
+				{/each}
 				{#if doc.data.infoText}<dt>Info</dt>
 					<dd class="small">{doc.data.infoText}</dd>{/if}
+				{#each extensionsOf(doc.data.extension) as ext, ei (ei)}
+					<dt>{ext.id}</dt>
+					<dd class="small"><code>{ext.text}</code></dd>
+				{/each}
 			</dl>
+
+			{#each addOnsOf(doc.data) as addOn, ai (ai)}
+				{@const span = addOnValidity(addOn, issuing)}
+				{@const addOnCarriers = carrierList(addOn)}
+				<div class="addon">
+					<h4 class="block-title">Included add-on</h4>
+					<dl class="fields">
+						{#if productOf(addOn)}<dt>Product</dt>
+							<dd>{productOf(addOn)}</dd>{/if}
+						{#if addOn.externalIssuerId !== undefined}<dt>Issuer</dt>
+							<dd>{addOn.externalIssuerId}</dd>{/if}
+						{#if addOn.issuerAuthorizationId !== undefined}<dt>Authorisation</dt>
+							<dd><code>{addOn.issuerAuthorizationId}</code></dd>{/if}
+						{#if span.validFrom}<dt>Valid from</dt>
+							<dd>{fmtDate(span.validFrom)}</dd>{/if}
+						{#if span.validUntil}<dt>Valid until</dt>
+							<dd>{fmtDate(span.validUntil)}</dd>{/if}
+						{#if fmtClass(addOn.classCode as string)}<dt>Class</dt>
+							<dd>{fmtClass(addOn.classCode as string)}</dd>{/if}
+						{#if addOn.validRegionDesc}<dt>Route</dt>
+							<dd class="small">{addOn.validRegionDesc}</dd>{/if}
+						{#each regionsOf(addOn.validRegion) as region, ri (ri)}
+							<dt>{ri === 0 ? 'Valid in' : ''}</dt>
+							<dd>{region}</dd>
+						{/each}
+						{#if addOnCarriers.length}
+							<dt>Carrier{addOnCarriers.length > 1 ? 's' : ''}</dt>
+							<dd>{addOnCarriers.join(', ')}</dd>
+						{/if}
+						{#each tariffsOf(addOn) as tariff, ti (ti)}
+							<dt>{ti === 0 ? 'Tariff' : ''}</dt>
+							<dd>
+								{tariff.numberOfPassengers ?? 1}× {tariff.tariffDesc ?? tariff.passengerType ?? 'tariff'}
+								{#each tariffDetail(tariff) as detail (detail)}
+									· {detail}
+								{/each}
+							</dd>
+						{/each}
+						{#if addOn.infoText}<dt>Info</dt>
+							<dd class="small">{addOn.infoText}</dd>{/if}
+						{#each extensionsOf(addOn.extension) as ext, ei (ei)}
+							<dt>{ext.id}</dt>
+							<dd class="small"><code>{ext.text}</code></dd>
+						{/each}
+					</dl>
+				</div>
+			{/each}
 
 			{#if countriesOf(doc.data).length}
 				<div class="countries">
@@ -264,6 +452,9 @@
 					{#each tariffsOf(doc.data) as tariff, ti (ti)}
 						<li>
 							{tariff.numberOfPassengers ?? 1}× {tariff.tariffDesc ?? tariff.passengerType ?? 'tariff'}
+							{#each tariffDetail(tariff) as detail (detail)}
+								· {detail}
+							{/each}
 							{#each cardsOf(tariff) as card, ci (ci)}
 								· {card.cardName ?? 'reduction card'}
 							{/each}
@@ -333,9 +524,27 @@
 			{fmtDate(
 				new Date(Date.UTC(issuing.issuingYear, 0, issuing.issuingDay)).toISOString().slice(0, 10)
 			)}
+			{#if issuing.issuingTime !== undefined}
+				{timeOfDay(issuing.issuingTime)} <span class="soft">UTC</span>
+			{/if}
 		</dd>
+		{#if issuing.issuingTime !== undefined && hellenic}
+			<!-- One Hellenic Train ticket printed its issue two hours after the
+			     time in the barcode, in summer, where UTC would be three hours
+			     behind. One ticket cannot say what offset the issuer uses in
+			     winter, so the time is not corrected, only flagged. -->
+			<dt>Note</dt>
+			<dd class="small">
+				Hellenic Train does not write this time in UTC: one ticket printed its time of issue two
+				hours after this, in summer, when local time is three hours ahead of UTC.
+			</dd>
+		{/if}
 		{#if issuing.securePaperTicket}<dt>Medium</dt>
 			<dd>Secure paper ticket</dd>{/if}
+		{#each ticketExtensions as ext, ei (ei)}
+			<dt>{ext.id}</dt>
+			<dd class="small"><code>{ext.text}</code></dd>
+		{/each}
 	</dl>
 
 	<details class="alldata readout">
@@ -414,6 +623,11 @@
 		padding-left: 1.1rem;
 		font-size: 0.85rem;
 	}
+	.soft {
+		color: var(--ink-soft);
+		font-size: 0.8rem;
+	}
+	.addon,
 	.return {
 		display: flex;
 		flex-direction: column;

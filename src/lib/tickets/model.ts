@@ -294,6 +294,28 @@ export function summarizeFcb(
 	});
 }
 
+/**
+ * The validity of an add-on included in an open ticket, such as a City-Ticket
+ * or the Deutschland-Ticket inside a DB ticket. It counts its days from the
+ * issuing date the way the ticket it rides on does.
+ */
+export function addOnValidity(
+	addOn: Record<string, unknown>,
+	issuing: FcbIssuingDetail
+): { validFrom?: string; validUntil?: string } {
+	const issued = issuingDate(issuing);
+	const fromDay = addOn.validFromDay as number | undefined;
+	const untilDay = addOn.validUntilDay as number | undefined;
+	const untilTime = addOn.validUntilTime as number | undefined;
+	return {
+		validFrom: dateTime(issued, fromDay, addOn.validFromTime as number | undefined),
+		validUntil:
+			untilDay !== undefined || untilTime !== undefined
+				? dateTime(issued, (fromDay ?? 0) + (untilDay ?? 0), untilTime)
+				: undefined
+	};
+}
+
 /** All train bindings (Zugbindung) across a ticket's documents, outbound then return. */
 export function zugbindung(
 	ticket: FcbTicket,
