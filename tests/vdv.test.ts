@@ -106,6 +106,37 @@ describe('VDV tickets', () => {
 		expect(result.tickets[0].productData.find((e) => e.tag === 0xd7)?.text).toBeUndefined();
 	});
 
+	it('reads the line and line trip elements', () => {
+		const line = tlv(0xdd, new Uint8Array([0x18, 0x94, 0x00, 0x2a, 0x00, 0x64, 0x01, 0x02, 0x03]));
+		const trip = tlv(0xd8, new Uint8Array([0x00, 0x2a, 0x00, 0x64, 0x00, 0x01, 0x00]));
+		const withLine = buildVdv({ header: HEADER, productData: concat(tlv(0xda, BASIC_DATA), line, trip) });
+		const elements = parseVdv(withLine.barcode, withLine.caKeys).tickets[0].productData;
+
+		const dd = elements.find((e) => e.tag === 0xdd);
+		expect(dd?.name).toBe('Line');
+		expect(dd?.line).toEqual({ pvOrgId: 6292, dlOrgId: 42, lineNumber: 100, destinationStop: 0x010203 });
+
+		const d8 = elements.find((e) => e.tag === 0xd8);
+		expect(d8?.name).toBe('Line trip');
+		expect(d8?.lineTrip).toEqual({ dlOrgId: 42, lineNumber: 100, tripNumber: 256 });
+	});
+
+	it('leaves a line element of another length raw', () => {
+		const line = tlv(0xdd, new Uint8Array([0x01, 0x02, 0x03]));
+		const built = buildVdv({ header: HEADER, productData: concat(tlv(0xda, BASIC_DATA), line) });
+		const dd = parseVdv(built.barcode, built.caKeys).tickets[0].productData.find((e) => e.tag === 0xdd);
+		expect(dd?.line).toBeUndefined();
+		expect(dd?.hex).toBe('010203');
+	});
+
+	it('shows the info text as text', () => {
+		const info = tlv(0xc7, new Uint8Array([...'Gültig'].map((c) => c.charCodeAt(0))));
+		const built = buildVdv({ header: HEADER, productData: concat(tlv(0xda, BASIC_DATA), info) });
+		const c7 = parseVdv(built.barcode, built.caKeys).tickets[0].productData.find((e) => e.tag === 0xc7);
+		expect(c7?.name).toBe('Info text');
+		expect(c7?.text).toBe('Gültig');
+	});
+
 	it('reports an unknown CA instead of throwing', () => {
 		const result = parseVdv(built.barcode, {});
 		expect(result.recovered).toBe(false);

@@ -20,7 +20,7 @@ import { parseFirstTlv, parseTlv, tlvMap } from './tlv.ts';
 import { sha1 } from './sha1.ts';
 import { vdvDateTime } from './datetime.ts';
 import { bigIntToBytes, bytesToBigInt, modPow } from '../bigint.ts';
-import { ascii, beUint, hex, isPrintableAscii } from '../bytes.ts';
+import { ascii, beUint, hex, isLatin1Text, isPrintableAscii } from '../bytes.ts';
 import { pad } from '../dates.ts';
 
 export interface CaKey {
@@ -58,10 +58,12 @@ export interface VdvProductDataElement {
 	data: Record<string, unknown> | null;
 	/** Set for the passenger element, which gets its own presentation. */
 	passenger?: VdvPassenger;
+	line?: VdvLine;
+	lineTrip?: VdvLineTrip;
 	/**
-	 * Readable form of an element whose bytes are ASCII text. Only filled in
-	 * for the identification medium inside a MOTICS container, where the
-	 * value is the secure element's identifier written out as characters.
+	 * Readable form of an element whose bytes are text: the info text, and
+	 * the identification medium inside a MOTICS container, where the value is
+	 * the secure element's identifier written out as characters.
 	 */
 	text?: string;
 	hex: string;
@@ -175,15 +177,59 @@ function versionNumber(d: Uint8Array): string {
 
 const int = beUint;
 
+// Tag names from the VDV-KA spec table as reproduced in KCD eTicketinfo,
+// whose German names are given beside each.
 const PRODUCT_ELEMENT_NAMES: Record<number, string> = {
-	0xda: 'Basic data',
-	0xdb: 'Passenger data',
-	0xdc: 'Spatial validity',
-	0xdd: 'Efm product',
-	0xde: 'Private data',
-	0xd6: 'Secure element ID',
-	0xd7: 'Identification medium'
+	0xc7: 'Info text', // Infotext
+	0xd6: 'Secure element ID', // ID_MG
+	0xd7: 'Identification medium', // Identifikationsmedium
+	0xd8: 'Line trip', // Linienfahrtnummer
+	0xd9: 'Alternative spatial validity', // Liste_alternativer_Geltungsbereich
+	0xda: 'Basic data', // Grundlegende_Daten
+	0xdb: 'Passenger data', // Fahrgast
+	0xdc: 'Spatial validity', // Liste_originaerer_Geltungsbereich
+	0xdd: 'Line', // Linie
+	0xde: 'Product owner data' // PV_Container
 };
+
+/** A line the product is bound to (0xDD, Linie). */
+export interface VdvLine {
+	/** Organisation_ID_PV */
+	pvOrgId: number;
+	/** Organisation_ID_DL, the operator */
+	dlOrgId: number;
+	lineNumber: number;
+	/** Zielhaltestelle */
+	destinationStop: number;
+}
+
+/** A single trip on a line (0xD8, Linienfahrtnummer). */
+export interface VdvLineTrip {
+	/** Organisation_ID_DL, the operator */
+	dlOrgId: number;
+	lineNumber: number;
+	tripNumber: number;
+}
+
+// KCD names the fields of both elements and gives their total lengths, nine
+// and seven bytes, but not each field's width. The widths here are the only
+// split that matches those lengths with two byte organisation IDs like
+// everywhere else in VDV-KA and a three byte stop like the location number,
+// so they are inferred; anything of another length stays raw.
+function parseLine(d: Uint8Array): VdvLine | undefined {
+	if (d.length !== 9) return undefined;
+	return {
+		pvOrgId: int(d, 0, 2),
+		dlOrgId: int(d, 2, 4),
+		lineNumber: int(d, 4, 6),
+		destinationStop: int(d, 6, 9)
+	};
+}
+
+function parseLineTrip(d: Uint8Array): VdvLineTrip | undefined {
+	if (d.length !== 7) return undefined;
+	return { dlOrgId: int(d, 0, 2), lineNumber: int(d, 2, 4), tripNumber: int(d, 4, 7) };
+}
 
 const GENDERS: Record<number, string> = { 1: 'male', 2: 'female', 3: 'diverse' };
 
@@ -279,6 +325,11 @@ function parseBasicData(d: Uint8Array): Record<string, unknown> {
 	};
 }
 
+/** ISO 8859-15 text, the character set VDV-KA strings are in, or null when it does not print. */
+function latin1Text(data: Uint8Array): string | null {
+	return data.length && isLatin1Text(data) ? new TextDecoder('iso-8859-15').decode(data) : null;
+}
+
 /** ASCII text, or null when the bytes are not printable. */
 function asAsciiText(data: Uint8Array): string | null {
 	return data.length && isPrintableAscii(data) ? ascii(data) : null;
@@ -301,8 +352,14 @@ function parseProductData(
 			name: PRODUCT_ELEMENT_NAMES[i.tag] ?? `Element 0x${i.tag.toString(16)}`,
 			data: i.tag === 0xda && i.value.length >= 17 ? parseBasicData(i.value) : null,
 			passenger: i.tag === 0xdb ? (parsePassengerData(i.value) ?? undefined) : undefined,
+			line: i.tag === 0xdd ? parseLine(i.value) : undefined,
+			lineTrip: i.tag === 0xd8 ? parseLineTrip(i.value) : undefined,
 			text:
-				i.tag === 0xd7 && container === 'motics' ? (asAsciiText(i.value) ?? undefined) : undefined,
+				i.tag === 0xd7 && container === 'motics'
+					? (asAsciiText(i.value) ?? undefined)
+					: i.tag === 0xc7
+						? (latin1Text(i.value) ?? undefined)
+						: undefined,
 			hex: hex(i.value)
 		}));
 }

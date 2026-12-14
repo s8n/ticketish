@@ -78,6 +78,34 @@
 							{/if}
 						</dl>
 					</div>
+				{:else if el.line}
+					{@const l = el.line}
+					<div class="element">
+						<span class="element-name">{el.name}</span>
+						<dl class="fields">
+							<dt>Line</dt>
+							<dd>{l.lineNumber}</dd>
+							<dt>Destination stop</dt>
+							<dd>{l.destinationStop}</dd>
+							<dt>Operator</dt>
+							<dd>{orgLabel(l.dlOrgId)}</dd>
+							<dt>Product owner</dt>
+							<dd>{orgLabel(l.pvOrgId)}</dd>
+						</dl>
+					</div>
+				{:else if el.lineTrip}
+					{@const l = el.lineTrip}
+					<div class="element">
+						<span class="element-name">{el.name}</span>
+						<dl class="fields">
+							<dt>Line</dt>
+							<dd>{l.lineNumber}</dd>
+							<dt>Trip</dt>
+							<dd>{l.tripNumber}</dd>
+							<dt>Operator</dt>
+							<dd>{orgLabel(l.dlOrgId)}</dd>
+						</dl>
+					</div>
 				{:else if el.data}
 					<div class="element">
 						<span class="element-name">{el.name}</span>
