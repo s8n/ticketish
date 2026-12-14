@@ -13,26 +13,31 @@
  * The barcode is an Aztec symbol holding zlib compressed CBOR:
  *
  *   {"v": h'6131', "p": <bytes>}          the container, v is the CBOR text "1"
- *     p -> [protected, payload, signature]   the device signature
- *       protected: {alg, did, kid, t, app}
+ *     p -> [protected, payload, signature]   the device signature, optional
+ *       protected: {alg, did, kid, t, app, prx, loc, ua}
  *       payload -> [protected, payload, signature]   the issuer signature
- *         protected: {alg, iid, kid, miv, exp, dsp, dsi}
+ *         protected: {alg, iid, kid, miv, exp, nbf, dsp, dsi, tpk}
  *         payload:   {"<iid>": [ {c_vn, c_vm, c_vt, c_md, c_tc}, … ]}
  *
  * Both layers are JWS (RFC 7515) adapted to CBOR, which is why each nested
  * structure is carried as a byte string: the signature covers the encoded
  * bytes, so they have to survive decoding unchanged.
  *
- * The two layers do different jobs, and the outer one is the reason a BoB
- * ticket cannot be treated as a static payload. The issuer signs the ticket
- * once with ES256 and that signature lasts until `exp`, a month or so out. The
- * app then re-signs the whole thing every few seconds with a truncated HMAC
- * (the "HS256-128" the header names), stamping the moment into `t`. An
- * inspector's reader checks that stamp is recent, so a screenshot of the
- * barcode stops validating almost immediately even though the ticket inside it
- * is still perfectly good. Three photographs of one ticket taken seconds apart
- * differ in `t` and in the outer signature, and are byte identical from the
- * issuer signature inwards.
+ * The device layer is optional (MTS1 2.5 and 2.6). The container holds either
+ * the issuer signed bundle itself or the device signed one wrapped around it,
+ * and the first layer's header says which: an `iid` makes it the issuer's, a
+ * `did` the device's.
+ *
+ * Where the device layer is there, it is the reason a BoB ticket cannot be
+ * treated as a static payload. The issuer signs the ticket once with ES256 and
+ * that signature lasts until `exp`, a month or so out. The app then re-signs
+ * the whole thing every few seconds with a truncated HMAC (the "HS256-128"
+ * the header names), stamping the moment into `t`. An inspector's reader
+ * checks that stamp is recent, so a screenshot of the barcode stops validating
+ * almost immediately even though the ticket inside it is still perfectly
+ * good. Three photographs of one ticket taken seconds apart differ in `t` and
+ * in the outer signature, and are byte identical from the issuer signature
+ * inwards.
  *
  * Nothing here verifies either signature. The keys live in Samtrafiken's
  * participant registry, which is not public and would be a network round trip
@@ -139,7 +144,8 @@ export interface BobClaim {
 export interface BobTicket {
 	/** The container version, MTS1's major version: "1" so far. */
 	containerVersion: string;
-	device: BobDeviceSignature;
+	/** The rotating device signature, null when the issuer's is the outer layer. */
+	device: BobDeviceSignature | null;
 	issuer: BobIssuerSignature;
 	claims: BobClaim[];
 }
@@ -160,8 +166,10 @@ function expandTimestamp(value: string | null): string | null {
 	return `${y}-${mo}-${d}T${h}:${mi}${s ? `:${s}` : ''}${offset}`;
 }
 
+type Layer = [{ [key: string]: CborValue }, Uint8Array, Uint8Array];
+
 /** A JWS layer: the three byte strings a CBOR signature array holds. */
-function signatureLayer(value: CborValue): [CborValue, Uint8Array, Uint8Array] {
+function signatureLayer(value: CborValue): Layer {
 	if (!Array.isArray(value) || value.length !== 3) throw new Error('not a BoB signature array');
 	const [protectedHeader, payload, signature] = value;
 	if (!(protectedHeader instanceof Uint8Array)) throw new Error('BoB header is not bytes');
@@ -170,6 +178,26 @@ function signatureLayer(value: CborValue): [CborValue, Uint8Array, Uint8Array] {
 	const header = decodeCbor(protectedHeader);
 	if (!isCborMap(header)) throw new Error('BoB header is not a map');
 	return [header, payload, signature];
+}
+
+/**
+ * The device and issuer layers out of the container's payload. The first
+ * layer is the issuer's when its header has an `iid` and the device's when it
+ * has a `did`, and MTS1 forbids either header from carrying the other's key,
+ * so one with both or neither is not a BoB bundle.
+ */
+function layers(payload: Uint8Array): { device: Layer | null; issuer: Layer } {
+	const first = signatureLayer(decodeCbor(payload));
+	const [header] = first;
+	const isIssuer = 'iid' in header;
+	const isDevice = 'did' in header;
+	if (isIssuer === isDevice) throw new Error('BoB layer is neither issuer nor device signed');
+	if (isIssuer) return { device: null, issuer: first };
+	const issuer = signatureLayer(decodeCbor(first[1]));
+	if (!('iid' in issuer[0]) || 'did' in issuer[0]) {
+		throw new Error("BoB inner layer is not the issuer's");
+	}
+	return { device: first, issuer };
 }
 
 /**
@@ -278,9 +306,9 @@ export function isBob(data: Uint8Array): boolean {
 	try {
 		const { version, payload } = unwrap(data);
 		if (version !== CONTAINER_VERSION) return false;
-		// the two nested signature layers are the shape nothing else shares
-		const [, inner] = signatureLayer(decodeCbor(payload));
-		signatureLayer(decodeCbor(inner));
+		// a signature layer whose header names an issuer is the shape nothing
+		// else shares
+		layers(payload);
 		return true;
 	} catch {
 		return false;
@@ -289,8 +317,8 @@ export function isBob(data: Uint8Array): boolean {
 
 export function parseBob(data: Uint8Array): BobTicket {
 	const { version, payload } = unwrap(data);
-	const [deviceHeader, issuerLayer, deviceSig] = signatureLayer(decodeCbor(payload));
-	const [issuerHeader, claimBytes, issuerSig] = signatureLayer(decodeCbor(issuerLayer));
+	const { device, issuer } = layers(payload);
+	const [issuerHeader, claimBytes, issuerSig] = issuer;
 
 	const claims: BobClaim[] = [];
 	const body = decodeCbor(claimBytes);
@@ -304,13 +332,13 @@ export function parseBob(data: Uint8Array): BobTicket {
 
 	return {
 		containerVersion: version,
-		device: {
-			algorithm: cborText(deviceHeader, 'alg'),
-			deviceId: cborText(deviceHeader, 'did'),
-			keyId: cborText(deviceHeader, 'kid'),
-			signedAt: expandTimestamp(cborText(deviceHeader, 't')),
-			appId: cborText(deviceHeader, 'app'),
-			signature: hex(deviceSig)
+		device: device && {
+			algorithm: cborText(device[0], 'alg'),
+			deviceId: cborText(device[0], 'did'),
+			keyId: cborText(device[0], 'kid'),
+			signedAt: expandTimestamp(cborText(device[0], 't')),
+			appId: cborText(device[0], 'app'),
+			signature: hex(device[2])
 		},
 		issuer: {
 			algorithm: cborText(issuerHeader, 'alg'),

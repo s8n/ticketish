@@ -63,10 +63,13 @@ export interface BobParts {
 	containerVersion?: string;
 	/** Carry the version as plain text instead of the byte string. */
 	versionAsText?: boolean;
-	/** The device signature header, the layer that rotates in the wild. */
-	device?: Record<string, string>;
+	/**
+	 * The device signature header, the layer that rotates in the wild. Null
+	 * leaves the layer out, so the container holds the issuer signed bundle.
+	 */
+	device?: Record<string, Encodable> | null;
 	/** The issuer signature header. */
-	issuer?: Record<string, string>;
+	issuer?: Record<string, Encodable>;
 	/** Participant id the claims are written under. */
 	participantId?: string;
 	/** One entry per ticket in the barcode. */
@@ -107,6 +110,7 @@ export function buildBob(parts: BobParts = {}): Uint8Array {
 	});
 	// ES256 is r and s, thirty-two bytes each
 	const issuerLayer = encodeCbor([issuerHeader, claimBytes, filler(64, 7)]);
+	if (parts.device === null) return wrap(parts, issuerLayer);
 
 	const deviceHeader = encodeCbor({
 		alg: 'HS256-128',
@@ -117,8 +121,11 @@ export function buildBob(parts: BobParts = {}): Uint8Array {
 		...parts.device
 	});
 	// HS256-128 is SHA-256 truncated to its first sixteen bytes
-	const outer = encodeCbor([deviceHeader, issuerLayer, filler(16, 3)]);
+	return wrap(parts, encodeCbor([deviceHeader, issuerLayer, filler(16, 3)]));
+}
 
+/** The MTB container around whichever layer is outermost. */
+function wrap(parts: BobParts, outer: Uint8Array): Uint8Array {
 	const container = encodeCbor({
 		v: parts.versionAsText
 			? (parts.containerVersion ?? '1')

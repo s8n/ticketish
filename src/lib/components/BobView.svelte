@@ -8,7 +8,7 @@
 	 * The rotating device signature gets its own line rather than being folded
 	 * in with the issuer's. It is the field that explains why a saved copy of
 	 * one of these stops working, so it is worth showing rather than hiding as
-	 * a detail of the envelope.
+	 * a detail of the envelope, and its absence is worth saying too.
 	 */
 	import type { BobTicket } from '../tickets/bob/bob.ts';
 	import { bobParticipantLabel } from '../tickets/bob/participants.ts';
@@ -66,9 +66,13 @@
 			{ticket.issuer.algorithm ?? '–'}, expires {stamp(ticket.issuer.expires)}
 		</dd>
 		<dt>Device signature</dt>
-		<dd>
-			{ticket.device.algorithm ?? '–'}, stamped {stamp(ticket.device.signedAt)}
-		</dd>
+		{#if ticket.device}
+			<dd>
+				{ticket.device.algorithm ?? '–'}, stamped {stamp(ticket.device.signedAt)}
+			</dd>
+		{:else}
+			<dd>None, the issuer signature is the outer layer</dd>
+		{/if}
 	</dl>
 </div>
 

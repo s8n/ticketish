@@ -73,12 +73,21 @@ describe('BoB detection', () => {
 		expect(isBob(zlibSync(new Uint8Array(64)))).toBe(false);
 	});
 
-	it('rejects a container with only one signature layer', () => {
+	it('accepts a ticket with no device signature layer', () => {
+		expect(isBob(buildBob({ device: null }))).toBe(true);
+	});
+
+	it('rejects a layer whose header names neither an issuer nor a device', () => {
 		const single = encodeCbor({
 			v: encodeCbor('1'),
 			p: encodeCbor([encodeCbor({ alg: 'ES256' }), encodeCbor({ x: 1 }), new Uint8Array(64)])
 		});
 		expect(isBob(zlibSync(single))).toBe(false);
+	});
+
+	it('rejects a header that claims to be both layers', () => {
+		expect(isBob(buildBob({ device: null, issuer: { did: 'VEVTVA' } }))).toBe(false);
+		expect(isBob(buildBob({ device: { iid: '99' } }))).toBe(false);
 	});
 
 	it('rejects short and empty payloads', () => {
@@ -94,11 +103,19 @@ describe('BoB parsing', () => {
 		expect(ticket.issuer.algorithm).toBe('ES256');
 		expect(ticket.issuer.issuerId).toBe('99');
 		expect(ticket.issuer.expires).toBe('2030-04-01T00:00:00Z');
-		expect(ticket.device.algorithm).toBe('HS256-128');
-		expect(ticket.device.signedAt).toBe('2030-01-01T09:00:00Z');
+		expect(ticket.device?.algorithm).toBe('HS256-128');
+		expect(ticket.device?.signedAt).toBe('2030-01-01T09:00:00Z');
 		// sixteen bytes of HMAC against sixty-four of ECDSA
-		expect(ticket.device.signature).toHaveLength(32);
+		expect(ticket.device?.signature).toHaveLength(32);
 		expect(ticket.issuer.signature).toHaveLength(128);
+	});
+
+	it('reads a ticket whose outer layer is the issuer signature', () => {
+		const ticket = parseBob(buildBob({ device: null }));
+		expect(ticket.device).toBeNull();
+		expect(ticket.issuer.algorithm).toBe('ES256');
+		expect(ticket.issuer.issuerId).toBe('99');
+		expect(ticket.claims[0].ticketId).toBe('TEST001');
 	});
 
 	it('widens an offset along with the rest of the timestamp', () => {
