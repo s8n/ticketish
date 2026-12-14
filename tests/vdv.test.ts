@@ -10,8 +10,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	parseVdv,
 	isVdv,
+	vdvLocationTypeName,
+	vdvPassengerTypeName,
 	vdvPaymentTypeName,
-	vdvServiceClassName
+	vdvServiceClassName,
+	vdvTerminalTypeName,
+	vdvTransportCategoryName
 } from '../src/lib/tickets/vdv/vdv.ts';
 import { tlv, concat } from './helpers/build.ts';
 import { buildVdv, vdvHeader, vdvDateTime, wrapMotics } from './helpers/vdv.ts';
@@ -89,6 +93,18 @@ describe('VDV tickets', () => {
 
 		const own = buildVdv({ header: HEADER, productData: tlv(0xda, BASIC_DATA) });
 		expect(parseVdv(own.barcode, own.caKeys).tickets[0].productData[0].basic?.coTravellers).toEqual([]);
+	});
+
+	it('names passenger types, transport categories, terminals and locations', () => {
+		expect(vdvPassengerTypeName(1)).toBe('Erwachsener');
+		expect(vdvPassengerTypeName(9)).toBe('Personal');
+		expect(vdvPassengerTypeName(0)).toBeUndefined();
+		expect(vdvTransportCategoryName(3)).toBe('S-Bahn');
+		// a cell the reproduced table runs together with its neighbour
+		expect(vdvTransportCategoryName(10)).toBeUndefined();
+		expect(vdvTerminalTypeName(17)).toBe('eOnline Ticketserver');
+		expect(vdvLocationTypeName(255)).toBe('keine Angabe');
+		expect(vdvLocationTypeName(212)).toBe('HAFAS-ID');
 	});
 
 	it('names payment types by the VDV-KA code table', () => {

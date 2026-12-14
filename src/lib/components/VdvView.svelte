@@ -2,7 +2,16 @@
 	// SPDX-FileCopyrightText: 2026 ave
 	// SPDX-License-Identifier: MIT OR EUPL-1.2
 
-	import { vdvPaymentTypeName, vdvServiceClassName, type VdvBarcode } from '../tickets/vdv/vdv.ts';
+	import {
+		VDV_NO_LOCATION,
+		vdvLocationTypeName,
+		vdvPassengerTypeName,
+		vdvPaymentTypeName,
+		vdvServiceClassName,
+		vdvTerminalTypeName,
+		vdvTransportCategoryName,
+		type VdvBarcode
+	} from '../tickets/vdv/vdv.ts';
 	import { fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadVdvProducts, vdvProductName } from '../tickets/vdv/products.ts';
 	import { loadVdvOrgs, vdvOrgLabel, vdvOrgName } from '../tickets/vdv/orgs.ts';
@@ -50,9 +59,20 @@
 					<dt>Sold</dt>
 					<dd>{fmtDate(t.transactionTime)} <span class="soft">via {orgLabel(t.kvpOrgId)}</span></dd>
 				{/if}
-				{#if t.locationNumber}
+				<dt>Terminal</dt>
+				<dd>
+					{@render coded(vdvTerminalTypeName(t.terminalType), t.terminalType)} · no. {t.terminalNumber}
+					<span class="soft">{orgLabel(t.terminalOwnerId)}</span>
+				</dd>
+				{#if t.locationType !== VDV_NO_LOCATION && (t.locationNumber || t.locationOrgId)}
 					<dt>Sale location</dt>
-					<dd>{t.locationNumber} <span class="soft">{orgLabel(t.locationOrgId)}</span></dd>
+					<dd>
+						{t.locationNumber}
+						<span class="soft">
+							{vdvLocationTypeName(t.locationType) ?? `location type ${t.locationType}`} ·
+							{orgLabel(t.locationOrgId)}
+						</span>
+					</dd>
 				{/if}
 				<dt>SAM</dt>
 				<dd><code>{t.samId}</code> <span class="soft">v{t.samVersion}</span></dd>
@@ -151,13 +171,14 @@
 							{/if}
 							{#if b.passengerType}
 								<dt>Passenger type</dt>
-								<dd>{b.passengerType}</dd>
+								<dd>{@render coded(vdvPassengerTypeName(b.passengerType), b.passengerType)}</dd>
 							{/if}
 							{#if b.coTravellers.length}
 								<dt>Also travelling</dt>
 								<dd>
 									{#each b.coTravellers as c, ci (ci)}
-										{#if ci}, {/if}{c.count} × passenger type {c.passengerType}
+										{#if ci}, {/if}{c.count} ×
+										{vdvPassengerTypeName(c.passengerType) ?? `passenger type ${c.passengerType}`}
 									{/each}
 								</dd>
 							{/if}
@@ -167,7 +188,9 @@
 							{/if}
 							{#if b.transportCategory}
 								<dt>Transport category</dt>
-								<dd>{b.transportCategory}</dd>
+								<dd>
+									{@render coded(vdvTransportCategoryName(b.transportCategory), b.transportCategory)}
+								</dd>
 							{/if}
 							{#if b.internalProductNumber}
 								<dt>Internal product</dt>

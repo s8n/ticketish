@@ -327,6 +327,107 @@ const PAYMENT_TYPES: Record<number, string> = {
 // unbestimmt, which the view leaves out.
 const SERVICE_CLASSES: Record<number, string> = { 1: '1. Klasse', 2: '2. Klasse' };
 
+// KundenTyp_CODE, VDV-KA table 6-49 as reproduced in KCD eTicketinfo; zuegli
+// has the same list. 0 is unspecified.
+const PASSENGER_TYPES: Record<number, string> = {
+	1: 'Erwachsener',
+	2: 'Kind',
+	3: 'Student',
+	5: 'Behinderter',
+	6: 'Sehbehinderter',
+	7: 'Hörgeschädigter',
+	8: 'Arbeitsloser/Sozialhilfeempfänger',
+	9: 'Personal',
+	10: 'Militärangehöriger',
+	17: 'Kostenpflichtiges Tier',
+	19: 'Schüler',
+	20: 'Azubi',
+	25: 'Senior',
+	64: 'Ermäßigt',
+	65: 'Fahrrad',
+	66: 'Hund'
+};
+
+// TransportmittelKategorie_CODE, VDV-KA table 6-71 as reproduced in KCD
+// eTicketinfo. Its copy of the table runs some cells together (1, 10, 21 and
+// 32 carry part of a neighbouring row), so those codes are left as numbers
+// rather than labelled from a guess.
+const TRANSPORT_CATEGORIES: Record<number, string> = {
+	3: 'S-Bahn',
+	4: 'Straßenbahn/Tram',
+	6: 'Schiff',
+	11: 'Regionalbus',
+	19: 'Regionalzug',
+	20: 'IC',
+	29: 'Regionalexpress',
+	30: 'Expressbus',
+	31: 'Flughafenzubringer',
+	33: 'Verbundnahverkehr ohne Kurzstrecke',
+	34: 'SPNV',
+	35: 'Verbundnahverkehr ohne Sonderverkehrsmittel',
+	36: 'Fähre',
+	37: 'Bergbahn'
+};
+
+// TerminalTyp_CODE, VDV-KA table 6-70 as reproduced in KCD eTicketinfo, with
+// zuegli's reading of 13. That copy runs 5, 8 and 9 into their neighbours,
+// so those stay numbers.
+const TERMINAL_TYPES: Record<number, string> = {
+	0: 'Unbestimmt',
+	1: 'Erfassungsterminal für CICO/BIBO',
+	2: 'Verkaufsautomat (z. B. Berechtigungen)',
+	3: 'Kontrollterminal (mobil, personalbedient)',
+	4: 'Kartenausgabeterminal',
+	6: 'Entwerter',
+	7: 'Multifunktionsterminal (kundenbedient)',
+	13: 'Terminal beim Massenpersonalisierer',
+	14: 'Servicestelle (personalbedient)',
+	15: 'Fahrerterminal (Verkauf und Kontrolle)',
+	16: 'HandyTicketserver',
+	17: 'eOnline Ticketserver',
+	18: 'Verkaufsautomat mobil (kundenbedient)',
+	19: 'Kontrollterminal mobil (personalbedient)'
+};
+
+// OrtsTyp_CODE, VDV-KA table 6-55 as reproduced in KCD eTicketinfo, plus 212
+// from zuegli.
+const LOCATION_TYPES: Record<number, string> = {
+	0: 'Bushaltestelle',
+	1: 'U-Bahn-Station',
+	2: 'Bahnhof (Eisenbahn)',
+	3: 'Straßenbahnhaltestelle',
+	11: 'Verkaufsstelle',
+	16: 'Gebiet (auch für Zone)',
+	17: 'Korridor',
+	200: 'Haltestelle (unabhängig vom Verkehrsmittel)',
+	201: 'Massenpersonalisierer',
+	202: 'areaList_ID',
+	203: 'im Fahrzeug/Zug',
+	204: 'TouchPoint',
+	205: 'im Fahrzeug der Linie',
+	206: 'im Fahrzeug der Zugnummer',
+	207: 'Teilzone',
+	208: 'neutrale Zone',
+	212: 'HAFAS-ID',
+	213: 'im Fahrzeug an Haltestelle',
+	214: 'Ereignisort',
+	215: 'Ticketserver',
+	251: 'Ortsteil',
+	252: 'Gemeinde (Gemeindekennziffer)',
+	253: 'Kreis',
+	254: 'Land',
+	255: 'keine Angabe'
+};
+
+/** The location type that says no location is given. */
+export const VDV_NO_LOCATION = 255;
+
+export const vdvPassengerTypeName = (code: number): string | undefined => PASSENGER_TYPES[code];
+export const vdvTransportCategoryName = (code: number): string | undefined =>
+	TRANSPORT_CATEGORIES[code];
+export const vdvTerminalTypeName = (code: number): string | undefined => TERMINAL_TYPES[code];
+export const vdvLocationTypeName = (code: number): string | undefined => LOCATION_TYPES[code];
+
 /** Grundlegende_Daten (0xDA). Codes stay numbers; the name functions below label them. */
 export interface VdvBasicData {
 	paymentType: number;
