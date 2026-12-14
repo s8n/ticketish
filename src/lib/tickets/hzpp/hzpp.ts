@@ -25,8 +25,9 @@
  * reads as ticket type 10003, "return trip 2nd class", with the two segments
  * that implies running opposite ways over the same route number, one
  * passenger of type 12, "adult return", and a validity window opening on the
- * day the ticket was sold. Its price is in euro, the record having been
- * issued after Croatia changed currency, which is the only way to know.
+ * day of travel, which was not the day the ticket was sold. Its price is in
+ * euro, the ticket being valid after Croatia changed currency, which is the
+ * only way to know.
  *
  * Stations are Croatia's UIC codes with the country prefix left off, so
  * 7800000 goes back on and the bundled station table can name the larger
@@ -258,7 +259,8 @@ export function parseHzpp(data: Uint8Array): HzppTicket {
 	const p = s.slice(2).split('|');
 	const validFrom = minutesSince(int(p[13]));
 	const validUntil = minutesSince(int(p[14]));
-	const issued = validFrom ? Date.parse(validFrom) / 1000 : null;
+	// the record has no sale date, so the start of validity stands in for it
+	const opens = validFrom ? Date.parse(validFrom) / 1000 : null;
 
 	return {
 		encrypted: false,
@@ -268,7 +270,7 @@ export function parseHzpp(data: Uint8Array): HzppTicket {
 		price: int(p[2]),
 		// The kuna gave way to the euro partway through this format's life, and
 		// nothing in the record says which a price is in.
-		currency: issued !== null && issued >= EURO_SWITCHOVER ? 'EUR' : 'HRK',
+		currency: opens !== null && opens >= EURO_SWITCHOVER ? 'EUR' : 'HRK',
 		validFrom,
 		validUntil,
 		extendedValidity: p[19] === '1',
