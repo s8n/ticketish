@@ -67,7 +67,8 @@ export interface RenfeTicket {
 /** Renfe's UIC company code, the issuer whose block this parser reads. */
 export const RENFE = '1071';
 
-/** Where the operator's block and the signature sit in the long form. */
+/** Where ADIF's reserved run, the operator's block and the signature sit in the long form. */
+const RESERVED = 67;
 const OPERATOR_BLOCK = 100;
 const SIGNATURE = 416;
 
@@ -160,6 +161,7 @@ export function parseRenfe(data: Uint8Array): RenfeTicket {
 	// another operator's block, Ouigo's, is laid out differently
 	const block =
 		companyCode === RENFE ? parseBlockB(s.slice(OPERATOR_BLOCK, OPERATOR_BLOCK + SHORT_WITH_CODE)) : null;
+	const operator: Operator = block ? 'renfe' : companyCode === RENFE ? 'unreadable' : 'other';
 
 	return {
 		variant: 'aztec',
@@ -177,30 +179,49 @@ export function parseRenfe(data: Uint8Array): RenfeTicket {
 		bookingReference: block?.bookingReference ?? '',
 		combinadoCercanias: block?.combinadoCercanias ?? '',
 		signature: s.slice(SIGNATURE).replace(/~+$/, '') || undefined,
-		unidentified: unidentifiedChars(s, operatorRanges(s, block !== null))
+		unidentified: unidentifiedChars(s, [...reservedRange(s), ...operatorRanges(s, operator)])
 	};
 }
 
+/** The run from `start` to `end`, where it holds anything but "0" filling. */
+function filling(s: string, start: number, end: number, hint: string): Range[] {
+	return end > start && /[^0]/.test(s.slice(start, end)) ? [[start, end, hint]] : [];
+}
+
+/** ADIF's reserved characters, listed only where they are not its "0" filling. */
+const reservedRange = (s: string): Range[] =>
+	filling(
+		s,
+		RESERVED,
+		Math.min(s.length, OPERATOR_BLOCK),
+		'Reserved for ADIF, where the specification has "0" filling and every other ticket seen has.'
+	);
+
+/** Whose block the long form carries, and whether it could be read. */
+type Operator = 'renfe' | 'unreadable' | 'other';
+
 /**
- * The long form's ranges no field reads, all inside the operator's block:
- * everything ADIF specifies around it is read. Renfe's block leaves its three
- * unread characters, and the "0" filling after it is listed only where it
- * holds something else. Any other operator's block is not read at all.
+ * The ranges no field reads inside the operator's block. Renfe's block
+ * leaves its three unread characters, and the "0" filling after it is listed
+ * only where it holds something else. A block under Renfe's code that is not
+ * laid out as Renfe's, and any other operator's block, is not read at all.
  */
-function operatorRanges(s: string, renfe: boolean): Range[] {
+function operatorRanges(s: string, operator: Operator): Range[] {
 	const end = Math.min(s.length, SIGNATURE);
 	if (end <= OPERATOR_BLOCK) return [];
-	if (!renfe) {
-		return [[OPERATOR_BLOCK, end, "The operator's block, which is read only where it is Renfe's."]];
+	if (operator === 'unreadable') {
+		return [[OPERATOR_BLOCK, end, "The operator's block, under Renfe's code but not laid out as Renfe's block is."]];
 	}
-	const ranges = shifted(SHORT_UNIDENTIFIED, OPERATOR_BLOCK);
-	const fill = OPERATOR_BLOCK + SHORT_WITH_CODE;
-	if (end > fill && /[^0]/.test(s.slice(fill, end))) {
-		ranges.push([
-			fill,
+	if (operator === 'other') {
+		return [[OPERATOR_BLOCK, end, "Another operator's block, whose layout is not known here."]];
+	}
+	return [
+		...shifted(SHORT_UNIDENTIFIED, OPERATOR_BLOCK),
+		...filling(
+			s,
+			OPERATOR_BLOCK + SHORT_WITH_CODE,
 			end,
 			'After Renfe\'s block, where the specification has "0" filling and every other ticket seen has.'
-		]);
-	}
-	return ranges;
+		)
+	];
 }

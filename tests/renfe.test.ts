@@ -105,20 +105,23 @@ describe('Renfe tickets', () => {
 	});
 
 	it('lists every character no field reads, exactly once', () => {
-		// what the parser reads of the long form: the common head, ADIF's
-		// reserved zeros, Renfe's block, its "0" filling and the signature
+		// what the parser reads of the long form: the common head, Renfe's
+		// block and the signature
 		const long: [number, number][] = [
 			[0, 13], [13, 18], [18, 23], [23, 33], [33, 38], [38, 45], [45, 52], [52, 55],
-			[55, 58], [58, 60], [60, 67], [67, 100],
+			[55, 58], [58, 60], [60, 67],
 			[100, 113], [113, 118], [118, 123], [123, 129], [129, 134], [134, 137], [137, 140],
-			[143, 149], [149, 151], [151, 156], [156, 416], [416, 516]
+			[143, 149], [149, 151], [151, 156], [416, 516]
 		];
+		// "0" filling, ADIF's reserved run and the rest of the operator's
+		// block, which is listed where it holds anything else
+		const filling: [number, number][] = [[67, 100], [156, 416]];
 		const short: [number, number][] = [
 			[0, 13], [13, 18], [18, 23], [23, 29], [29, 34], [34, 37], [37, 40], [43, 49],
 			[49, 51], [51, 56]
 		];
 		for (const [payload, read] of [
-			[aztec(), long],
+			[aztec(), [...long, ...filling]],
 			[ascii(blockB()), short]
 		] as const) {
 			const t = parseRenfe(payload);
@@ -141,6 +144,24 @@ describe('Renfe tickets', () => {
 		payload[300] = 0x31;
 		const t = parseRenfe(payload);
 		expect(t.unidentified.map((f) => [f.start, f.end])).toEqual([[140, 143], [156, 416]]);
+	});
+
+	it('lists ADIF\'s reserved run only where it is not filling', () => {
+		const payload = aztec();
+		payload[80] = 0x31;
+		const t = parseRenfe(payload);
+		expect(t.unidentified.map((f) => [f.start, f.end])).toEqual([[67, 100], [140, 143]]);
+		expect(t.unidentified[0].hint).toMatch(/Reserved for ADIF/);
+	});
+
+	it('says why a block under Renfe\'s code is not read', () => {
+		const payload = aztec();
+		// a date Renfe's block cannot hold
+		payload.set(new TextEncoder().encode('999999'), 123);
+		const t = parseRenfe(payload);
+		expect(t.bookingReference).toBe('');
+		expect(t.unidentified.map((f) => [f.start, f.end])).toEqual([[100, 416]]);
+		expect(t.unidentified[0].hint).toMatch(/under Renfe's code but not laid out/);
 	});
 
 	it('lists another operator\'s whole block as unread', () => {
