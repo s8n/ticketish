@@ -3128,7 +3128,7 @@
 ],
 "BEB": [
 "Benbecula",
-"Balivanich",
+"Balivanich, Eilean Siar",
 "GB"
 ],
 "BEC": [
@@ -3807,7 +3807,7 @@
 "BO"
 ],
 "BJP": [
-"Estadual Arthur Siqueira",
+"Arthur Siqueira State",
 "Bragança Paulista",
 "BR"
 ],
@@ -4718,7 +4718,7 @@
 ],
 "BRR": [
 "Barra",
-"Eoligarry",
+"Eoligarry, Eilean Siar",
 "GB"
 ],
 "BRS": [
@@ -7352,7 +7352,7 @@
 "AR"
 ],
 "COS": [
-"City of Colorado Springs Municipal",
+"Colorado Springs",
 "Colorado Springs",
 "US"
 ],
@@ -8183,7 +8183,7 @@
 ],
 "CXJ": [
 "Hugo Cantergiani Regional",
-"Caxias Do Sul",
+"Caxias do Sul",
 "BR"
 ],
 "CXL": [
@@ -8977,7 +8977,7 @@
 "BF"
 ],
 "DIQ": [
-"Brigadeiro Cabral",
+"Brigadeiro Antônio Cabral",
 "Divinópolis",
 "BR"
 ],
@@ -9657,7 +9657,7 @@
 "US"
 ],
 "DTI": [
-"Diamantina",
+"Juscelino Kubitschek",
 "Diamantina",
 "BR"
 ],
@@ -14482,7 +14482,7 @@
 "US"
 ],
 "HET": [
-"Hohhot Baita International",
+"Hohhot Shengle International",
 "Hohhot",
 "CN"
 ],
@@ -27168,7 +27168,7 @@
 ],
 "NQY": [
 "Cornwall Airport Newquay",
-"Newquay",
+"Newquay, Cornwall",
 "GB"
 ],
 "NQZ": [
@@ -28537,8 +28537,8 @@
 "US"
 ],
 "OOD": [
-"Koodaideri Mine",
-"Koodaideri Mine",
+"Gudai Darri Mine",
+"Gudai Darri Mine",
 "AU"
 ],
 "OOK": [
@@ -28787,7 +28787,7 @@
 "SE"
 ],
 "OSL": [
-"Oslo-Gardermoen International",
+"Oslo",
 "Oslo (Gardermoen)",
 "NO"
 ],
@@ -31182,8 +31182,8 @@
 "CL"
 ],
 "PUR": [
-"Puerto Rico",
-"Puerto Rico/Manuripi",
+"Parai(Puerto Rico)",
+"Parai, Santa Cruz",
 "BO"
 ],
 "PUS": [
@@ -44527,7 +44527,7 @@
 "CA"
 ],
 "YYF": [
-"Penticton",
+"Penticton Regional",
 "Penticton",
 "CA"
 ],
@@ -45250,6 +45250,11 @@
 "Zangilan International",
 "Zangilan",
 "AZ"
+],
+"ZZH": [
+"Zaozhuang Yiyun",
+"Zaozhuang",
+"CN"
 ],
 "ZZO": [
 "Zonalnoye",
