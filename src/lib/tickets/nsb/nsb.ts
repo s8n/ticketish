@@ -31,7 +31,7 @@
  * faces are not placed.
  */
 import { Bits } from '../bits.ts';
-import { fromBase64, hex, isPrintableAscii, startsWith } from '../bytes.ts';
+import { fromBase64, isPrintableAscii, startsWith } from '../bytes.ts';
 import { isoDate, plusDays, timeOfDay } from '../dates.ts';
 import { unidentifiedBits, type Range, type UnidentifiedField } from '../unidentified.ts';
 
@@ -108,8 +108,6 @@ export interface NsbTicket {
 	arrival: string | null;
 	/** Every bit no field above reads, in ranges, with what is known of each. */
 	unidentified: UnidentifiedField[];
-	/** The decoded payload, for anyone taking the format further. */
-	bodyHex: string;
 	byteLength: number;
 }
 
@@ -157,7 +155,6 @@ export function parseNsb(data: Uint8Array): NsbTicket {
 		arrivalDate: day(d, ARRIVAL_BIT),
 		arrival: time(d, ARRIVAL_BIT),
 		unidentified: unidentifiedBits(d, [...UNIDENTIFIED, [FIXED_END, body.length * 8, REST]]),
-		byteLength: body.length,
-		bodyHex: hex(body)
+		byteLength: body.length
 	};
 }

@@ -89,11 +89,9 @@ describe('NSB tickets', () => {
 		expect(t.arrival).toBe('23:59');
 	});
 
-	it('keeps the payload it cannot read', () => {
+	it('counts the decoded payload\'s bytes', () => {
 		const t = parseNsb(build({ bytes: 123 }));
 		expect(t.byteLength).toBe(123);
-		expect(t.bodyHex).toHaveLength(123 * 2);
-		expect(t.bodyHex.startsWith('e00080015f')).toBe(true);
 	});
 
 	it('rejects anything without the signature', () => {

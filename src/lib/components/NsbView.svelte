@@ -22,7 +22,6 @@
 	title="NSB ticket"
 	{rows}
 	note={'Partly decoded. No specification for this format is published, and only the departure and arrival are placed: they cover everything this symbol does, one leg or the whole journey, and its stations, fare and reference number have not been found in it.'}
-	undecoded={{ label: 'Undecoded payload', hex: ticket.bodyHex }}
 />
 
 <UnidentifiedFields fields={ticket.unidentified} />
