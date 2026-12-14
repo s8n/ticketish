@@ -24,6 +24,13 @@
 			<dt>Valid until</dt>
 			<dd>{fmtVienna(data.validUntil)} <span class="soft">bis</span></dd>
 		{/if}
+		{#each data.trains as t, i (i)}
+			<dt>{i === 0 ? `Train${data.trains.length > 1 ? 's' : ''}` : ''}</dt>
+			<dd>
+				{t.train}{#if t.carriage}, carriage {t.carriage}{/if}{#if t.rest}
+					<span class="soft">{t.rest}</span>{/if}
+			</dd>
+		{/each}
 		{#each Object.entries(data.extra) as [key, value] (key)}
 			<dt>{key}</dt>
 			<dd>{value}</dd>

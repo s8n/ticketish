@@ -8,15 +8,27 @@
  * keys: V for "von" and B for "bis", each YYMMDDHHMM. The timestamps are UTC,
  * which was established by comparing one against the local time printed on
  * the same ticket: an hour apart, Austria in winter.
+ *
+ * Z lists the trains the ticket is for, separated by semicolons, each a
+ * train number with the carriage after a colon where there is one. That
+ * layout is zuegli's reading (main/uic/oebb.py); the code here is our own.
  */
 import { registerRecordParser } from '../registry.ts';
 import type { RawRecord } from '../types.ts';
 import { fmtZoned } from '../format.ts';
 
+export interface OebbTrain {
+	train: string;
+	carriage: string | null;
+	/** Anything after a second colon, which no reading names yet. */
+	rest: string | null;
+}
+
 export interface OebbRecord {
 	/** ISO UTC timestamps */
 	validFrom: string | null;
 	validUntil: string | null;
+	trains: OebbTrain[];
 	/** Anything else the record carried, so nothing is silently dropped. */
 	extra: Record<string, string>;
 }
@@ -27,7 +39,12 @@ export interface OebbRecord {
  * record, reading as a parser that gave up rather than an empty record.
  */
 export function isEmptyOebb(data: OebbRecord): boolean {
-	return !data.validFrom && !data.validUntil && Object.keys(data.extra).length === 0;
+	return (
+		!data.validFrom &&
+		!data.validUntil &&
+		data.trains.length === 0 &&
+		Object.keys(data.extra).length === 0
+	);
 }
 
 /** YYMMDDHHMM to an ISO UTC timestamp. */
@@ -38,6 +55,16 @@ function parseTimestamp(value: string): string | null {
 	return `20${yy}-${month}-${day}T${hour}:${minute}:00Z`;
 }
 
+function parseTrains(value: string): OebbTrain[] {
+	return value
+		.split(';')
+		.filter((t) => t.trim() !== '')
+		.map((t) => {
+			const [train, carriage, ...rest] = t.split(':');
+			return { train, carriage: carriage || null, rest: rest.length ? rest.join(':') : null };
+		});
+}
+
 function parseOebb(record: RawRecord): OebbRecord {
 	const text = new TextDecoder('utf-8').decode(record.data).replace(/\0+$/, '').trim();
 	const raw = JSON.parse(text) as Record<string, unknown>;
@@ -45,12 +72,14 @@ function parseOebb(record: RawRecord): OebbRecord {
 	const extra: Record<string, string> = {};
 	for (const [key, value] of Object.entries(raw)) {
 		if (key === 'V' || key === 'B') continue;
+		if (key === 'Z' && typeof value === 'string') continue;
 		extra[key] = String(value);
 	}
 
 	return {
 		validFrom: typeof raw.V === 'string' ? parseTimestamp(raw.V) : null,
 		validUntil: typeof raw.B === 'string' ? parseTimestamp(raw.B) : null,
+		trains: typeof raw.Z === 'string' ? parseTrains(raw.Z) : [],
 		extra
 	};
 }

@@ -47,6 +47,22 @@ describe('OeBB validity record', () => {
 		expect(data.extra).toEqual({ X: '7' });
 	});
 
+	it('splits Z into trains and carriages', () => {
+		const withTrains = parsePayload(
+			uicEnvelope(1181, uicRecord('118199', 1, '{"V":"2405110730","Z":"123:45;678"}'))
+		);
+		if (withTrains.kind !== 'uic9183') throw new Error('not a 918.3 envelope');
+		const data = withTrains.envelope.records.find((r) => r.kind === 'oebb')?.data as OebbRecord;
+		expect(data.trains).toEqual([
+			{ train: '123', carriage: '45', rest: null },
+			{ train: '678', carriage: null, rest: null }
+		]);
+		expect(data.extra).toEqual({});
+		expect(isEmptyOebb({ validFrom: null, validUntil: null, trains: data.trains, extra: {} })).toBe(
+			false
+		);
+	});
+
 	it('parses a bare "{}" as an empty record rather than failing', () => {
 		const bare = parsePayload(uicEnvelope(1181, uicRecord('118199', 1, '{}')));
 		expect(bare.kind).toBe('uic9183');
@@ -55,20 +71,20 @@ describe('OeBB validity record', () => {
 		expect(parsed?.error).toBeUndefined();
 
 		const data = parsed?.data as OebbRecord;
-		expect(data).toEqual({ validFrom: null, validUntil: null, extra: {} });
+		expect(data).toEqual({ validFrom: null, validUntil: null, trains: [], extra: {} });
 		// the view says so instead of leaving a gap above the raw record
 		expect(isEmptyOebb(data)).toBe(true);
 	});
 
 	it('does not call a record empty when it carried anything at all', () => {
-		expect(isEmptyOebb({ validFrom: '2024-05-11T07:30:00Z', validUntil: null, extra: {} })).toBe(
+		expect(isEmptyOebb({ validFrom: '2024-05-11T07:30:00Z', validUntil: null, trains: [], extra: {} })).toBe(
 			false
 		);
-		expect(isEmptyOebb({ validFrom: null, validUntil: '2024-05-12T07:30:00Z', extra: {} })).toBe(
+		expect(isEmptyOebb({ validFrom: null, validUntil: '2024-05-12T07:30:00Z', trains: [], extra: {} })).toBe(
 			false
 		);
 		// an unknown key is still something worth showing
-		expect(isEmptyOebb({ validFrom: null, validUntil: null, extra: { X: '7' } })).toBe(false);
+		expect(isEmptyOebb({ validFrom: null, validUntil: null, trains: [], extra: { X: '7' } })).toBe(false);
 	});
 
 	it('shows Austrian local time, an hour ahead of stored UTC in winter', () => {
