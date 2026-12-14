@@ -74,6 +74,11 @@ interface ContainerEntry<K extends Kind> {
 	/** The same for the airline designators. */
 	needsAirlines?: boolean;
 	/**
+	 * Facts about the envelope rather than the ticket, such as which key
+	 * signed it, shown as chips in the card header beside the format.
+	 */
+	chips?: (c: Of<K>) => string[];
+	/**
 	 * The component that draws this container's data, with its props. Absent
 	 * for the envelope formats, whose records each get their own view, and for
 	 * the two that the card renders inline because they have no data to lay
@@ -110,7 +115,8 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 	uic9183: {
 		label: (c) => `UIC 918.3 v${c.envelope.envelopeVersion}`,
 		issuer: (c, ctx) => rics(c.envelope.issuerRics || null, 'Unknown issuer', ctx),
-		needsIssuerNames: true
+		needsIssuerNames: true,
+		chips: (c) => (c.envelope.keyId ? [`key ${c.envelope.keyId}`] : [])
 	},
 	dosipas: {
 		label: (c) => `DOSIPAS U${c.envelope.headerVersion}`,
@@ -118,7 +124,14 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 			const sp = c.envelope.securityProvider;
 			return ricsName(sp, issuerNames) ?? (sp !== null ? `Provider ${sp}` : 'Unknown issuer');
 		},
-		needsIssuerNames: true
+		needsIssuerNames: true,
+		chips: ({ envelope }) => [
+			...(envelope.keyId !== null && envelope.keyId !== undefined ? [`key ${envelope.keyId}`] : []),
+			// counted from the timestamp in the dynamic data the issuer's app writes
+			...(envelope.validityDuration
+				? [`barcode valid ${envelope.validityDuration} s from its timestamp`]
+				: [])
+		]
 	},
 	rsp6: {
 		label: (c) => (c.ticket.ticketType === '08' ? 'RSP6 railcard' : 'RSP6'),

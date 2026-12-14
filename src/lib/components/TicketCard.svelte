@@ -90,6 +90,7 @@
 	);
 
 	const envelopeLabel = $derived(info.label(container));
+	const envelopeChips = $derived(info.chips?.(container) ?? []);
 
 	// The barcode tab needs to know how the payload was encoded, so it is only
 	// offered for tickets that came from a symbol this app can also write.
@@ -134,6 +135,7 @@
 			{#if ticket.symbology}<span class="chip">{ticket.symbology.format}</span>{/if}
 			<span class="chip src">{sourceLabel}{ticket.source.fileName ? ` · ${ticket.source.fileName}` : ''}</span>
 			{#if validUntil}<span class="chip">barcode valid until {validUntil} UTC</span>{/if}
+			{#each envelopeChips as chip (chip)}<span class="chip">{chip}</span>{/each}
 		</div>
 		<button class="remove" onclick={() => store.remove(ticket.id)} aria-label="Remove ticket">✕</button>
 	</header>

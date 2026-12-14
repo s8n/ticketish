@@ -80,4 +80,27 @@ describe('container entries', () => {
 		const without = { kind: 'kbv-eau', certificate: { bsnr: null } } as TicketContainer;
 		expect(containerInfo(without).issuer?.(without, ctx)).toBe('Medical practice');
 	});
+
+	it('names the signing key of both UIC envelopes, and how long a DOSIPAS barcode lasts', () => {
+		const uic = {
+			kind: 'uic9183',
+			envelope: { envelopeVersion: 1, issuerRics: 1080, keyId: '00042', records: [] }
+		} as unknown as TicketContainer;
+		expect(containerInfo(uic).chips?.(uic)).toEqual(['key 00042']);
+
+		const dosipas = {
+			kind: 'dosipas',
+			envelope: { headerVersion: 2, securityProvider: 1080, keyId: 7, validityDuration: 60, records: [] }
+		} as unknown as TicketContainer;
+		expect(containerInfo(dosipas).chips?.(dosipas)).toEqual([
+			'key 7',
+			'barcode valid 60 s from its timestamp'
+		]);
+
+		const bare = {
+			kind: 'dosipas',
+			envelope: { headerVersion: 1, securityProvider: 1080, keyId: null, validityDuration: null, records: [] }
+		} as unknown as TicketContainer;
+		expect(containerInfo(bare).chips?.(bare)).toEqual([]);
+	});
 });
