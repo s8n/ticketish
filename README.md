@@ -106,7 +106,8 @@ so many fields wrong.
   times are placed, and the rest is listed as unidentified fields
 - **ČD `#CD01`** - the older Czech layout, 63 bytes with no published
   specification. The issuing stamp and both validity dates are read as OLE
-  automation dates; the rest is shown as bytes rather than guessed at
+  automation dates, with the stations, ticket number, point of sale and sale
+  counter beside them; the bytes left over are listed as unidentified
 - **TCDD** - Turkish e-tickets, a "$"-delimited ASCII record
 - **Trenitalia** - departure date, train, coach, seat, PNR and entitlement
   number; the payload appears to carry no time or station codes

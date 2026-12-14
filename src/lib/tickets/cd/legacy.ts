@@ -8,26 +8,27 @@
  * body. It predates ČD moving to SSB, and no specification for it is
  * published anywhere, zuegli included.
  *
- * Three fields are established, all of them OLE automation dates: an IEEE 754
- * double counting days since 1899-12-30, which is what Delphi's TDateTime is
- * and what a Windows point of sale of that era would have written.
+ * The dates are OLE automation dates: an IEEE 754 double counting days since
+ * 1899-12-30, which is what Delphi's TDateTime is and what a Windows point of
+ * sale of that era would have written. The integers are unsigned.
  *
- *   offset 17  issued, to the minute
- *   offset 34  validity start, always midnight on the samples
- *   offset 42  validity end, midnight or 06:00 the next day
+ *   offset  9  u32     sale counter, printed by the issuing stamp or as UPOK
+ *   offset 13  u32     ticket number, printed as *0000-000
+ *   offset 17  double  issued, to the minute
+ *   offset 25  u32     issuing station, a UIC code
+ *   offset 30  u16     point of sale, printed as POP where printed at all
+ *   offset 34  double  validity start, always midnight on the samples
+ *   offset 42  double  validity end, midnight or 06:00 the next day
+ *   offset 50  u32     from station, a UIC code
+ *   offset 54  u32     to station, a UIC code
  *
- * Those were checked against a printed ticket face: it prints "01.07.14 04:59"
- * as the issuing stamp and "Platí od: 01.07.14 do: 02.07.14", and the three
- * doubles give exactly that. All three samples decode to dates matching the
- * year they were filed under.
- *
- * The rest is not placed. The remaining bytes hold what the face prints as a
- * point of sale code, a distance in km and a fare, but none of those values
- * turn up at any offset or width, so they are left as bytes rather than
- * guessed at. Stations are printed as names and are plainly not in 63 bytes.
+ * Each was checked against printed ticket faces, three of them, which all
+ * agree. The distance and fare the faces print are not at any offset or
+ * width, and the bytes left over are listed as unidentified.
  */
-import { hex, startsWith } from '../bytes.ts';
+import { startsWith } from '../bytes.ts';
 import { isoDate, pad } from '../dates.ts';
+import { unidentifiedBytes, type Range, type UnidentifiedField } from '../unidentified.ts';
 
 /** The whole record, magic included. */
 const LENGTH = 63;
@@ -42,9 +43,29 @@ export interface CdLegacyTicket {
 	issued: string | null;
 	validFrom: string | null;
 	validUntil: string | null;
-	/** Everything the layout does not account for, for anyone digging further. */
-	bodyHex: string;
+	/** UIC codes, zero where there is none. */
+	fromStation: number;
+	toStation: number;
+	issuingStation: number;
+	/** As the face prints it, *0000-000. */
+	ticketNumber: string;
+	saleCounter: number;
+	pointOfSale: number;
+	unidentified: UnidentifiedField[];
 }
+
+/** The bytes no field reads, with what the tickets seen had there. */
+export const UNIDENTIFIED: readonly Range[] = [
+	[5, 9, 'Different on every ticket seen.'],
+	[
+		29,
+		30,
+		'One value on the single tickets seen and another on a return, which differs from it ' +
+			'in bit 2 (value 4), so that bit may mark a return.'
+	],
+	[32, 34, 'The second byte zero on every ticket seen, the first not.'],
+	[58, 63, 'The same on every ticket seen: a one, then zeroes.']
+];
 
 /**
  * An OLE automation date as a local ISO string. The record has no time zone,
@@ -72,10 +93,18 @@ export function isCdLegacy(data: Uint8Array): boolean {
 export function parseCdLegacy(data: Uint8Array): CdLegacyTicket {
 	if (!isCdLegacy(data)) throw new Error('not a #CD01 ticket');
 	const v = view(data);
+	const u32 = (at: number) => v.getUint32(at, true);
+	const ticket = String(u32(13)).padStart(7, '0');
 	return {
 		issued: oleDate(v, 17),
 		validFrom: oleDate(v, 34),
 		validUntil: oleDate(v, 42),
-		bodyHex: hex(data.subarray(MAGIC.length))
+		fromStation: u32(50),
+		toStation: u32(54),
+		issuingStation: u32(25),
+		ticketNumber: `*${ticket.slice(0, -3)}-${ticket.slice(-3)}`,
+		saleCounter: u32(9),
+		pointOfSale: v.getUint16(30, true),
+		unidentified: unidentifiedBytes(data, UNIDENTIFIED)
 	};
 }

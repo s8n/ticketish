@@ -5,8 +5,8 @@
  * The older České dráhy barcode, magic `#CD01`.
  *
  * Payloads are assembled by the `build` helper below from invented values.
- * The three timestamp offsets it writes were established from real tickets;
- * no value from one appears here.
+ * The offsets it writes were established from real tickets; no value from
+ * one appears here.
  */
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
@@ -23,7 +23,13 @@ function build({
 	validFrom = '2014-07-01T00:00',
 	validUntil = '2014-07-02T00:00',
 	magic = '#CD01',
-	length = 63
+	length = 63,
+	saleCounter = 101,
+	ticketNumber = 1234,
+	issuingStation = 5400010,
+	pointOfSale = 4321,
+	fromStation = 5400020,
+	toStation = 5400030
 } = {}): Uint8Array {
 	const out = new Uint8Array(length);
 	for (let i = 0; i < magic.length; i++) out[i] = magic.charCodeAt(i);
@@ -33,6 +39,13 @@ function build({
 	if (issued) v.setFloat64(17, ole(issued), true);
 	if (validFrom) v.setFloat64(34, ole(validFrom), true);
 	if (validUntil) v.setFloat64(42, ole(validUntil), true);
+	if (length < 63) return out;
+	v.setUint32(9, saleCounter, true);
+	v.setUint32(13, ticketNumber, true);
+	v.setUint32(25, issuingStation, true);
+	v.setUint16(30, pointOfSale, true);
+	v.setUint32(50, fromStation, true);
+	v.setUint32(54, toStation, true);
 	return out;
 }
 
@@ -54,11 +67,31 @@ describe('#CD01 tickets', () => {
 		expect(t.validUntil).toBe('2013-02-04T06:00');
 	});
 
-	it('keeps the bytes it cannot place, rather than dropping them', () => {
+	it('reads the stations, ticket number and point of sale, little-endian', () => {
 		const t = parseCdLegacy(build());
-		// everything after the five character magic
-		expect(t.bodyHex).toHaveLength((63 - 5) * 2);
-		expect(t.bodyHex).toMatch(/^[0-9a-f]+$/);
+		expect(t.fromStation).toBe(5400020);
+		expect(t.toStation).toBe(5400030);
+		expect(t.issuingStation).toBe(5400010);
+		expect(t.pointOfSale).toBe(4321);
+		expect(t.saleCounter).toBe(101);
+		// printed as seven digits, split four and three
+		expect(t.ticketNumber).toBe('*0001-234');
+		expect(parseCdLegacy(build({ ticketNumber: 7654321 })).ticketNumber).toBe('*7654-321');
+	});
+
+	it('lists every byte no field reads, exactly once', () => {
+		const t = parseCdLegacy(build());
+		// magic, counter, ticket number, issued, issuing station, point of
+		// sale, validity and the two stations
+		const read: [number, number][] = [
+			[0, 5], [9, 13], [13, 17], [17, 25], [25, 29], [30, 32], [34, 42], [42, 50],
+			[50, 54], [54, 58]
+		];
+		const seen = new Array(63).fill(0);
+		for (const [s, e] of [...read, ...t.unidentified.map((f) => [f.start, f.end] as const)])
+			for (let i = s; i < e; i++) seen[i]++;
+		expect(seen.every((n) => n === 1)).toBe(true);
+		expect(t.unidentified.find((f) => f.start === 5)!.raw).toBe('23 2a 31 38');
 	});
 
 	it('rejects anything that is not this record', () => {
