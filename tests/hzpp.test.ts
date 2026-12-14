@@ -11,6 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { isHzpp, parseHzpp } from '../src/lib/tickets/hzpp/hzpp.ts';
+import { hzppRouteStations, loadHzppRoutes } from '../src/lib/tickets/hzpp/routes.ts';
+import { loadUicStations, uicStationName } from '../src/lib/tickets/stations.ts';
 import { latin1 } from './helpers/build.ts';
 import { buildHzpp as build, hzppMinutes as minutes } from './helpers/hzpp.ts';
 
@@ -169,5 +171,28 @@ describe('HŽPP detection', () => {
 	it('does not swallow the other pipe or hex shaped formats', () => {
 		expect(isHzpp(latin1('eRIV' + '0'.repeat(120)))).toBe(false);
 		expect(isHzpp(latin1(['TCDD_B', '6', '3', '0'].join('$').padEnd(120, '$')))).toBe(false);
+	});
+});
+
+describe('HŽPP route numbers', () => {
+	it('name the stations a route runs via, from the bundled table', async () => {
+		const [routes, names] = await Promise.all([loadHzppRoutes(), loadUicStations()]);
+		const stops = hzppRouteStations(routes, 2046);
+		expect(stops).not.toBeNull();
+		expect(stops!.length).toBeGreaterThan(0);
+		// every station a route names is a Croatian UIC code the station
+		// table can name
+		for (const id of new Set(Object.values(routes).flat())) {
+			expect(Math.floor(id / 100000), String(id)).toBe(78);
+			expect(uicStationName(names, id), String(id)).not.toBeNull();
+		}
+	});
+
+	it('leave a route the table does not hold, or none, unnamed', async () => {
+		const routes = await loadHzppRoutes();
+		expect(hzppRouteStations(routes, 0)).toBeNull();
+		expect(hzppRouteStations(routes, null)).toBeNull();
+		expect(hzppRouteStations(routes, 999999)).toBeNull();
+		expect(hzppRouteStations(null, 2046)).toBeNull();
 	});
 });

@@ -47,6 +47,10 @@ moving. Several of them are written down nowhere else.
   `scripts/build-vdv-keys.py`; a monthly GitHub Action refreshes them. VDV
   product names are vendored from zuegli's tariff data (see
   `scripts/vdv-products/`) and merged by `scripts/build-vdv-products.py`.
+- HŽPP route numbers are named by the stations they run via from zuegli's
+  `main/hzpp/codes/routes.json` (EUPL-1.2), built into
+  `src/lib/tickets/hzpp/routes.json` by `scripts/build-hzpp-routes.py`. The
+  table is EUPL-1.2 like its source, which its `_note` says.
 - UK station names come from the RDG/National Rail fares feed via
   `scripts/build-nlc-names.py`, refreshed twice a month. That feed needs a free
   National Rail Open Data account; the workflow reads the `NR_USERNAME` and

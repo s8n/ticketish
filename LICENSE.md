@@ -59,6 +59,9 @@ them under EUPL-1.2.
   merged `src/lib/tickets/vdv/products.json` is EUPL-1.2 for the same reason.
   The one exception is `scripts/vdv-products/productids_ticketish.json`, which
   is ours: MIT or ODbL, at your option.
+- `src/lib/tickets/hzpp/routes.json` maps HŽPP route numbers to the stations
+  each runs via. It is built by `scripts/build-hzpp-routes.py` from zuegli's
+  `main/hzpp/codes/routes.json` (EUPL-1.2), so it is EUPL-1.2 as well.
 - `src/lib/tickets/swisspass/orgs.json` holds the Swiss Geschäftsorganisation
   numbers, built from the business organisations dataset published as Open Data
   on [opentransportdata.swiss](https://opentransportdata.swiss/) by the

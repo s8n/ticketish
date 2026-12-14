@@ -31,8 +31,8 @@
  *
  * Stations are Croatia's UIC codes with the country prefix left off, so
  * 7800000 goes back on and the bundled station table can name the larger
- * ones. Route numbers identify a list of stations a ticket is valid via;
- * that table is not bundled, so the number is shown as issued.
+ * ones. Route numbers identify a list of stations a ticket is valid via,
+ * which routes.ts looks up in a table built from zuegli's.
  */
 import { meaningful } from '../format.ts';
 import { isoInstant } from '../dates.ts';
