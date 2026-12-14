@@ -4,13 +4,13 @@
 
 	import {
 		SNCF_RETAIL_CHANNELS,
+		passCountryName,
 		type SsbEnvelope,
 		type SsbOneTicketFlags,
 		type SsbStation
 	} from '../tickets/ssb/ssb.ts';
 	import { fmtDate, fmtPrice } from '../tickets/format.ts';
 	import { loadIssuerNames, ricsName } from '../tickets/uic/rics.ts';
-	import { uicCountryName } from '../tickets/countries.ts';
 	import { loadUicStations, uicStationName } from '../tickets/stations.ts';
 	import RouteLine from './RouteLine.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
@@ -131,7 +131,7 @@
 						<dd>{r.travelDays}</dd>{/if}
 					{#if r.countries.length}
 						<dt>Countries</dt>
-						<dd>{r.countries.map((c) => uicCountryName(c)).join(', ')}</dd>
+						<dd>{r.countries.map((c) => passCountryName(c)).join('; ')}</dd>
 					{/if}
 				{/if}
 				{#if r.kind === 'non-reservation' && r.sncf}

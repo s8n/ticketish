@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
-import { parseSsb, isSsb } from '../src/lib/tickets/ssb/ssb.ts';
+import { parseSsb, isSsb, passCountryName } from '../src/lib/tickets/ssb/ssb.ts';
 import { BitWriter } from './helpers/build.ts';
 
 /** Envelope: version, issuer, key id, ticket type, then the body. */
@@ -438,5 +438,15 @@ describe('ČD non-reservation tickets', () => {
 			['field', 4, 'Q9']
 		]);
 		expect(u[2].hint).toMatch(/not known/);
+	});
+});
+
+describe('pass countries', () => {
+	it('names the zone codes above 99 and countries below', () => {
+		expect(passCountryName(101)).toMatch(/Benelux/);
+		expect(passCountryName(100)).toMatch(/All countries/);
+		expect(passCountryName(108)).toMatch(/Minoan/);
+		expect(passCountryName(150)).toBe('zone 150');
+		expect(passCountryName(80)).not.toMatch(/zone/);
 	});
 });

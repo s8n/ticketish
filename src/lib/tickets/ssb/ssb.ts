@@ -11,6 +11,7 @@
  */
 import { Bits } from '../bits.ts';
 import { hex } from '../bytes.ts';
+import { uicCountryName } from '../countries.ts';
 import { dayOfYearUtc, isoDate, lastDigitYear, plusDays, timeOfDay } from '../dates.ts';
 import { unidentifiedFields, type UnidentifiedField } from '../unidentified.ts';
 
@@ -439,6 +440,27 @@ function parseGroup(d: Bits, issuerRics: number, now: Date): SsbGroupTicket {
 		groupLeader: d.str(198, 270),
 		countermark: d.int(270, 278)
 	};
+}
+
+/**
+ * The zone codes a pass can carry in place of a country, B.12 7.2.2. Codes
+ * below 100 are UIC country codes.
+ */
+export const PASS_ZONES: Record<number, string> = {
+	100: 'All countries participating in Eurail/InterRail Pass',
+	101: 'Belgium, Luxembourg, Netherlands (Benelux)',
+	102: 'Denmark, Finland, Norway, Sweden (Scandinavia)',
+	103: 'Croatia, Slovenia',
+	104: 'Montenegro, Serbia',
+	105: 'Italy, Superfast (Italy Plus)',
+	106: 'Greece, Superfast (Greece Plus)',
+	107: 'Superfast (Italy, Greece)',
+	108: 'Minoan Lines (Italy, Greece)'
+};
+
+/** A pass's country code, or the zone it stands for above 99. */
+export function passCountryName(code: number): string {
+	return code > 99 ? (PASS_ZONES[code] ?? `zone ${code}`) : uicCountryName(code);
 }
 
 function parsePass(d: Bits, now: Date): SsbPass {
