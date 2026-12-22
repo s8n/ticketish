@@ -10,17 +10,18 @@ import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import { ingestFile } from '../src/lib/input/ingest.ts';
 
+const passFile = (json: unknown) =>
+	new File([zipSync({ 'pass.json': strToU8(JSON.stringify(json)) })], 'test.pkpass');
+
 /** A pass file whose barcodes carry these messages, one each. */
 function pass(...messages: string[]): File {
-	const json = {
+	return passFile({
 		barcodes: messages.map((message) => ({
 			format: 'PKBarcodeFormatQR',
 			message,
 			messageEncoding: 'iso-8859-1'
 		}))
-	};
-	const zip = zipSync({ 'pass.json': strToU8(JSON.stringify(json)) });
-	return new File([zip], 'test.pkpass');
+	});
 }
 
 describe('ingesting a file', () => {
@@ -37,5 +38,12 @@ describe('ingesting a file', () => {
 		const { tickets, errors } = await ingestFile(file);
 		expect(tickets).toEqual([]);
 		expect(errors[0]).toMatch(/^broken\.bin: /);
+	});
+
+	it('reads the older barcode key where the barcodes list is empty', async () => {
+		const barcode = { format: 'PKBarcodeFormatQR', message: 'hello' };
+		const { tickets, errors } = await ingestFile(passFile({ barcodes: [], barcode }));
+		expect(errors).toEqual([]);
+		expect(tickets).toHaveLength(1);
 	});
 });

@@ -70,7 +70,8 @@ export function readPkpass(data: Uint8Array): PkpassResult {
 	if (!passFile) throw new Error('pkpass has no pass.json');
 	const pass = JSON.parse(strFromU8(passFile)) as PassJson;
 
-	const barcodes = pass.barcodes ?? (pass.barcode ? [pass.barcode] : []);
+	// `barcode` is the older key, which a pass may carry beside an empty list
+	const barcodes = pass.barcodes?.length ? pass.barcodes : pass.barcode ? [pass.barcode] : [];
 	const hits = barcodes.map((b) => ({
 		format: (b.format && PASS_FORMATS[b.format]) ?? b.format ?? 'unknown',
 		bytes: encodeMessage(b.message, b.messageEncoding)
