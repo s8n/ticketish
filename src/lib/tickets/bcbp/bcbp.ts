@@ -47,7 +47,10 @@ import { ascii, isPrintableAscii } from '../bytes.ts';
 import { meaningful } from '../format.ts';
 import {
 	dayOfYearDate,
+	dayOfYearOnOrAfter,
+	dayOfYearUtc,
 	isDayOfYear,
+	isoDate,
 	lastDigitYear,
 	yearlessDay,
 	type YearlessDay
@@ -375,11 +378,13 @@ function issuingDate(value: string, now: Date): { year: number; day: number } | 
  *
  * A pass is issued before the flight, so the issuing date fixes the year: the
  * same one when the flight falls later in it, the next one when it falls
- * earlier. Without an issuing date there is nothing in the record to count
+ * earlier. The flight may still be dated the day before, since its day is
+ * local and the issuing day need not be: an evening departure west of UTC is
+ * already tomorrow there. Without an issuing date there is nothing in the record to count
  * from, and the caller keeps the day without a year.
  */
 function flightDate(day: number, issued: { year: number; day: number }): string | null {
-	return dayOfYearDate(day >= issued.day ? issued.year : issued.year + 1, day);
+	return dayOfYearOnOrAfter(day, isoDate(dayOfYearUtc(issued.year, issued.day - 1)));
 }
 
 /** Leading zeros are padding here, not part of the number. */

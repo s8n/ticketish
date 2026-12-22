@@ -224,6 +224,17 @@ describe('BCBP boarding passes', () => {
 		expect(t.legs[0].flightDate).toBe('2027-01-10');
 	});
 
+	it('allows a flight dated the day before its issue', () => {
+		// the flight day is local and the issuing day may be UTC's, so a pass
+		// for an evening departure west of it can be issued "tomorrow"
+		const on = (day: string, dateOfIssue: string) =>
+			parseBcbp(full({ day }, { dateOfIssue }), NOW).legs[0].flightDate;
+		expect(on('199', '6200')).toBe('2026-07-18');
+		// issued on 1 January for a flight on 31 December
+		expect(on('365', '6001')).toBe('2025-12-31');
+		expect(on('198', '6200')).toBe('2027-07-17');
+	});
+
 	it('drops the year when the pass does not say when it was issued', () => {
 		const t = parseBcbp(full({ day: '070' }, { dateOfIssue: '    ' }), NOW);
 		expect(t.issueDate).toBeNull();
