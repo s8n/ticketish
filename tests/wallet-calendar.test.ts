@@ -177,7 +177,9 @@ describe('the time zone, where the ticket carries one', () => {
 
 	it('names a zone of its own where no Etc zone fits', () => {
 		const text = zoned(330);
-		expect(text).toContain('TZID:UTC+05:30');
+		expect(lines(text)).toContain('TZID:UTC+0530');
+		// a colon in an unquoted parameter would end the property name there
+		expect(lines(text)).toContain('DTSTART;TZID=UTC+0530:20260901T081500');
 		expect(text).toContain('TZOFFSETTO:+0530');
 	});
 

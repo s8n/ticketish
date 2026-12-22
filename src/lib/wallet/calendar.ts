@@ -29,15 +29,17 @@ import { localParts, utcOffsetLabel } from './time.ts';
  * Whole hours get an Etc/GMT name, which every client's zone database
  * already has, and which inverts its sign: Etc/GMT-2 is UTC+2. Anything else
  * gets a name of its own. Either way the file carries a VTIMEZONE defining
- * it, because a TZID pointing at nothing is a time nobody has to honour.
+ * it, because a TZID pointing at nothing is a time nobody has to honour. The
+ * name has no colon in it, since DTSTART takes it as a parameter and a colon
+ * is where the parameters end.
  */
 function timeZone(offsetMinutes: number): { id: string; lines: string[] } {
 	const label = utcOffsetLabel(offsetMinutes);
 	const hours = offsetMinutes / 60;
+	const compact = label.replace(':', '');
 	const id = Number.isInteger(hours)
 		? `Etc/GMT${hours === 0 ? '' : hours > 0 ? `-${hours}` : `+${-hours}`}`
-		: `UTC${label}`;
-	const compact = label.replace(':', '');
+		: `UTC${compact}`;
 	return {
 		id,
 		lines: [
