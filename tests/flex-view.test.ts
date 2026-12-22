@@ -80,4 +80,12 @@ describe('the FCB view of a built ticket', () => {
 		expect(born({ yearOfBirth: 1990, dayOfBirth: 32 })).toContain('Born 01.02.1990');
 		expect(born({ yearOfBirth: 1990 })).toContain('Born 1990');
 	});
+
+	it("counts an FCB 1 open ticket's activated days from one", () => {
+		const days = { validFromDay: 0, validUntilDay: 5, activatedDay: [1, 3] };
+		expect(view('openTicket', days, 13)).toContain('Activated days 10.04.2026, 12.04.2026');
+		// FCB 1 counts a pass from zero, and later versions count everything so
+		expect(view('pass', days, 13)).toContain('Activated days 11.04.2026, 13.04.2026');
+		expect(view('openTicket', days, 3)).toContain('Activated days 11.04.2026, 13.04.2026');
+	});
 });

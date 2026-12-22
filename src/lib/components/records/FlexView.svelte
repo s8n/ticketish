@@ -4,6 +4,7 @@
 
 	import type { FlexData } from '../../tickets/records/uflex.ts';
 	import {
+		activatedDates,
 		addOnValidity,
 		placeText,
 		summarizeFcb,
@@ -133,17 +134,6 @@
 		if (!customer) return null;
 		const name = travelerName(customer);
 		return travelers.some((t) => travelerName(t) === name) ? null : name;
-	}
-
-	function activatedDays(d: Record<string, unknown>, validFrom?: string): string[] {
-		const days = d.activatedDay as number[] | undefined;
-		if (!days?.length || !validFrom) return [];
-		const base = new Date(`${validFrom.slice(0, 10)}T00:00:00Z`);
-		return days.map((offset) => {
-			const day = new Date(base);
-			day.setUTCDate(day.getUTCDate() + offset);
-			return fmtDate(day.toISOString().slice(0, 10));
-		});
 	}
 
 	function countriesOf(d: Record<string, unknown>): number[] {
@@ -318,7 +308,7 @@
 	{#each docs as doc, i (i)}
 		{@const st = stations(doc.data)}
 		{@const via = parseDbVia((doc.data.validRegionDesc as string) ?? '', issuerNames.value)}
-		{@const activated = activatedDays(doc.data, doc.validFrom)}
+		{@const activated = activatedDates(doc, data.fcbVersion).map((day) => fmtDate(day))}
 		{@const carriers = carrierList(doc.data)}
 		<section class="doc">
 			<header>

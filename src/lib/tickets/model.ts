@@ -356,3 +356,22 @@ export function placeText(places: FcbPlaces | undefined): string | undefined {
 	if (places?.placeString) return places.placeString;
 	return [...(places?.placeIA5 ?? []), ...(places?.placeNum ?? [])].join(', ') || undefined;
 }
+
+/**
+ * The days a ticket has been activated for, as ISO dates counted from its
+ * first day of validity.
+ *
+ * That day is 0, except on an FCB 1 open ticket, where the specification
+ * makes it 1. A list with a 0 in it was counted from 0 whatever it says.
+ */
+export function activatedDates(
+	{ type, data, validFrom }: DocumentSummary,
+	fcbVersion: number
+): string[] {
+	const days = data.activatedDay as number[] | undefined;
+	if (!days?.length || !validFrom) return [];
+	const fcb1 = fcbVersion === 1 || fcbVersion === 13;
+	const first = fcb1 && type === 'openTicket' && !days.includes(0) ? 1 : 0;
+	const base = new Date(`${validFrom.slice(0, 10)}T00:00:00Z`);
+	return days.map((day) => offsetDate(base, day - first));
+}
