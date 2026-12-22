@@ -36,6 +36,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -77,15 +78,20 @@ KEEP_UPPER = {
 
 
 def title_case(name: str) -> str:
-    """Title case each word, and each part of a hyphenated one: "OFF-PEAK"
-    becomes "Off-Peak" while "HS1" and "DLR" stay as they are."""
+    """Title case each word, and each part of one joined by punctuation:
+    "OFF-PEAK" becomes "Off-Peak" and "ST MARY'S" "St Mary's". Words with a
+    digit in them are codes, and stay as they are with the KEEP_UPPER ones."""
 
-    def part(word: str) -> str:
-        if word in KEEP_UPPER or not word.isalpha():
-            return word
-        return word.capitalize()
+    def run(match: re.Match) -> str:
+        return match[0] if match[0] in KEEP_UPPER else match[0].capitalize()
 
-    return " ".join("-".join(part(p) for p in word.split("-")) for word in name.split())
+    def word(text: str) -> str:
+        if any(ch.isdigit() for ch in text):
+            return text
+        # a possessive S belongs to the word before it, O'Hare is two
+        return re.sub(r"[A-Z]+(?:'S\b)?", run, text)
+
+    return " ".join(word(w) for w in name.split())
 
 
 def fetch_fares() -> bytes:
