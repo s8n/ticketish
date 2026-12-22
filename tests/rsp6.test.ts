@@ -22,6 +22,7 @@ import {
 	type Rsp6RailcardFields,
 	type Rsp6Purchase
 } from './helpers/rsp6.ts';
+import { testKey } from './helpers/build.ts';
 import { expectCoveredOnce } from './helpers/coverage.ts';
 
 const FIELDS: Rsp6Fields = {
@@ -80,6 +81,22 @@ describe('RSP6 tickets', () => {
 		expect(d.startDate).toBe('2024-05-19T09:45');
 		expect(d.specVersion).toBe(FIELDS.specVersion);
 		expect(d.purchase).toBeNull();
+	});
+
+	it('recovers a signature that ends in a zero byte', () => {
+		// base26 is written from the signature's bytes back to front, so its
+		// last byte leads the number and a zero there is not in the digits
+		const key = testKey();
+		for (let i = 0; i < 5000; i++) {
+			const fields = { ...FIELDS, startDay: 10000 + i };
+			const { barcode, keys, signature } = buildRsp6(rsp6TicketBody(fields), { key });
+			if (signature[signature.length - 1] !== 0) continue;
+			const t = parseRsp6(barcode, keys);
+			expect(t.error).toBeUndefined();
+			expect((t.data as Rsp6TicketData).fareLabel).toBe(FIELDS.fareLabel);
+			return;
+		}
+		throw new Error('no signature ended in a zero byte');
 	});
 
 	it('pads the retail service id number to four digits', () => {

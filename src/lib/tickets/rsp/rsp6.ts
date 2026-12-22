@@ -166,24 +166,30 @@ function asciiOrNull(data: Uint8Array): string | null {
 	return isPrintableAscii(data) ? new TextDecoder().decode(data) : null;
 }
 
-/** eta-style base26: digits read back to front, then the bytes reversed. */
-function base26ToBigInt(s: string): bigint {
+/**
+ * eta-style base26: digits read back to front, giving the signature's bytes
+ * last to first. A signature that ends in zero bytes leaves the number short
+ * by them, since they lead it, so the bytes are laid out at the key's width
+ * before they are turned round. Null for a number too wide for the key.
+ */
+function base26ToBigInt(s: string, width: number): bigint | null {
 	let num = 0n;
 	for (let i = s.length - 1; i >= 0; i--) {
 		num = num * 26n + BigInt(s.charCodeAt(i) - 65);
 	}
-	const bytes = bigIntToBytes(num);
-	bytes.reverse();
-	return bytesToBigInt(bytes);
+	if (num >> BigInt(width * 8)) return null;
+	return bytesToBigInt(bigIntToBytes(num, width).reverse());
 }
 
 /** Recover the signed message; returns null if padding or hash don't check out. */
 function recoverPayload(b26: string, issuerId: string, keys_: RspKeyStore): Uint8Array | null {
 	const keys = keys_[issuerId];
 	if (!keys) return null;
-	const num = base26ToBigInt(b26);
 	for (const key of keys) {
-		const recovered = modPow(num, BigInt('0x' + key.public_exponent_hex), BigInt('0x' + key.modulus_hex));
+		const modulus = BigInt('0x' + key.modulus_hex);
+		const num = base26ToBigInt(b26, bigIntToBytes(modulus).length);
+		if (num === null) continue;
+		const recovered = modPow(num, BigInt('0x' + key.public_exponent_hex), modulus);
 		const rb = bigIntToBytes(recovered);
 		let data: Uint8Array;
 		if (rb[0] === 1) {

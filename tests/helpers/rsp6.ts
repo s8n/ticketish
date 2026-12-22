@@ -9,11 +9,8 @@
 import { BitWriter, modPow, sha256, testKey, toBigInt, toBytes, type TestKey } from './build.ts';
 import type { RspKeyStore } from '../../src/lib/tickets/rsp/rsp6.ts';
 
-/** As few bytes as hold the number, which is how the signature is written. */
-const minimalBytes = (n: bigint) => toBytes(n, Math.ceil(n.toString(16).length / 2));
-
 /** PKCS#1 v1.5 style block: 00 01 FF.. 00 || body || SHA-256(body)[0..8]. */
-function sign(body: Uint8Array, key: TestKey): bigint {
+function sign(body: Uint8Array, key: TestKey): Uint8Array {
 	const check = sha256(body).subarray(0, 8);
 	const data = new Uint8Array(body.length + check.length);
 	data.set(body);
@@ -27,17 +24,12 @@ function sign(body: Uint8Array, key: TestKey): bigint {
 	block.fill(0xff, 2, 2 + padLength);
 	block[2 + padLength] = 0x00;
 	block.set(data, 3 + padLength);
-	return modPow(toBigInt(block), key.d, key.n);
+	return toBytes(modPow(toBigInt(block), key.d, key.n), key.length);
 }
 
 /** Inverse of the reader's base26: least significant digit first, bytes reversed. */
-function toBase26(signature: bigint): string | null {
-	const be = minimalBytes(signature);
-	const reversed = new Uint8Array(be).reverse();
-	// the reader drops leading zeros when it converts back, so refuse a
-	// signature whose last byte is zero rather than emit something lossy
-	if (reversed[0] === 0) return null;
-	let num = toBigInt(reversed);
+function toBase26(signature: Uint8Array): string {
+	let num = toBigInt(new Uint8Array(signature).reverse());
 	let out = '';
 	while (num > 0n) {
 		out += String.fromCharCode(65 + Number(num % 26n));
@@ -63,33 +55,39 @@ export function utnRef(dayOfIssue: number, machine: number, transaction: number)
 
 export interface BuiltRsp6 {
 	barcode: Uint8Array;
+	/** The signature inside it, as wide as the key. */
+	signature: Uint8Array;
 	keys: RspKeyStore;
 	issuerId: string;
 	ticketRef: string;
 }
 
-/** Assemble a barcode around an already bit-packed ticket body. */
+/**
+ * Assemble a barcode around an already bit-packed ticket body. Pass a
+ * key to sign several bodies with the same one.
+ */
 export function buildRsp6(
 	body: Uint8Array,
-	{ issuerId = 'ZZ', ticketRef = 'TESTREF01', ticketType = '06' } = {}
+	{
+		issuerId = 'ZZ',
+		ticketRef = 'TESTREF01',
+		ticketType = '06',
+		key = testKey()
+	}: { issuerId?: string; ticketRef?: string; ticketType?: string; key?: TestKey } = {}
 ): BuiltRsp6 {
-	for (let attempt = 0; attempt < 20; attempt++) {
-		const key = testKey();
-		const base26 = toBase26(sign(body, key));
-		if (!base26) continue;
-		const text = `${ticketType}${ticketRef}00${issuerId}${base26}`;
-		return {
-			barcode: new Uint8Array([...text].map((c) => c.charCodeAt(0))),
-			issuerId,
-			ticketRef,
-			keys: {
-				[issuerId]: [
-					{ issuer_id: issuerId, modulus_hex: key.modulusHex, public_exponent_hex: key.exponentHex }
-				]
-			}
-		};
-	}
-	throw new Error('could not build an RSP6 barcode');
+	const signature = sign(body, key);
+	const text = `${ticketType}${ticketRef}00${issuerId}${toBase26(signature)}`;
+	return {
+		barcode: new Uint8Array([...text].map((c) => c.charCodeAt(0))),
+		signature,
+		issuerId,
+		ticketRef,
+		keys: {
+			[issuerId]: [
+				{ issuer_id: issuerId, modulus_hex: key.modulusHex, public_exponent_hex: key.exponentHex }
+			]
+		}
+	};
 }
 
 /** The purchase details, present when bit 384 is set. */
