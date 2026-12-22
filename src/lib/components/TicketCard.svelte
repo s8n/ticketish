@@ -59,6 +59,8 @@
 		if (container.kind === 'mav') return container.ticket.specimen;
 		// The SNCF e-billet the same, at offset 19, and real tickets write 1.
 		if (container.kind === 'sncf-eticket') return container.ticket.specimen;
+		// and the card, which shares the e-billet's header
+		if (container.kind === 'sncf-card') return container.card.specimen;
 		if (container.kind === 'swisspass') {
 			return container.ticket.ticketData.extra?.specimen === true;
 		}

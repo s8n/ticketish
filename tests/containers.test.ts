@@ -45,6 +45,7 @@ const SAMPLES: TicketContainer[] = [
 	{ kind: 'uz', ticket: {} },
 	{ kind: 'sncf-eticket', ticket: {} },
 	{ kind: 'sncf-ter', ticket: { issuerRics: 87 } },
+	{ kind: 'sncf-card', card: {} },
 	{ kind: 'kbv-eau', certificate: { bsnr: '900000000' } },
 	{ kind: 'text', text: 'hello' },
 	{ kind: 'unknown' }

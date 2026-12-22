@@ -38,6 +38,7 @@ import NsbView from './NsbView.svelte';
 import UzView from './UzView.svelte';
 import SncfETicketView from './SncfETicketView.svelte';
 import SncfTerView from './SncfTerView.svelte';
+import SncfCardView from './SncfCardView.svelte';
 import BobView from './BobView.svelte';
 import EauView from './EauView.svelte';
 import { elbIssuer } from '../tickets/elb/elb.ts';
@@ -274,6 +275,11 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 			c.ticket.issuerRics === 87 ? 'SNCF' : (ricsLabel(c.ticket.issuerRics, issuerNames) ?? 'SNCF'),
 		needsIssuerNames: true,
 		render: (c) => draw(SncfTerView, { ticket: c.ticket })
+	},
+	'sncf-card': {
+		label: () => 'SNCF card',
+		issuer: () => 'SNCF',
+		render: (c) => draw(SncfCardView, { card: c.card })
 	},
 	elb: {
 		label: () => 'ELB (Element List Barcode)',

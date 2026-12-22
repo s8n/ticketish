@@ -93,6 +93,9 @@ so many fields wrong.
 - **SNCF TER** - the 686 byte Aztec some French regions issue, starting `2200`:
   a signature, then fixed-width text with the stations or zone, travel date,
   validity, passenger, tariff and price. Other regions issue DOSIPAS
+- **SNCF cards** - Carte Avantage and Carte Liberté, a 125 character Aztec
+  starting `h0FV`: card number, class and which card it is. SNCF puts
+  placeholders in the holder's name and the end of validity
 - **MÁV** - Hungarian tickets, versions 2 to 6: a short plaintext head, a gzip
   compressed body of counted blocks (traveler, trip, supplements, seats,
   passes) and an appended signature. Station ids are UIC codes up to version 4,

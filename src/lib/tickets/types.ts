@@ -65,6 +65,7 @@ export type TicketContainer =
 	| { kind: 'uz'; ticket: import('./uz/uz.ts').UzTicket }
 	| { kind: 'sncf-eticket'; ticket: import('./sncf/eticket.ts').SncfETicket }
 	| { kind: 'sncf-ter'; ticket: import('./sncf/ter.ts').SncfTerTicket }
+	| { kind: 'sncf-card'; card: import('./sncf/card.ts').SncfCard }
 	| { kind: 'kbv-eau'; certificate: import('./kbv/eau.ts').EauCertificate }
 	| { kind: 'text'; text: string }
 	| { kind: 'unknown' };

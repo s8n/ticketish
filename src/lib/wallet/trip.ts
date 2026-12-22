@@ -119,6 +119,8 @@ const EXTRACTORS: { [K in Kind]: Extractor<K> | null } = {
 	uz: null,
 	'sncf-eticket': null,
 	'sncf-ter': null,
+	// A card is no journey, and the barcode does not say when it expires.
+	'sncf-card': null,
 	// An eAU is not a journey: no traveller, no operator, nowhere to be and
 	// nothing an inspector would ask for. It is in the app to be read.
 	'kbv-eau': null,

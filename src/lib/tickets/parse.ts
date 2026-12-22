@@ -26,6 +26,7 @@ import { isNsb, parseNsb } from './nsb/nsb.ts';
 import { isBob, parseBob } from './bob/bob.ts';
 import { isSncfETicket, parseSncfETicket } from './sncf/eticket.ts';
 import { isSncfTer, parseSncfTer } from './sncf/ter.ts';
+import { isSncfCard, parseSncfCard } from './sncf/card.ts';
 import { isEau, parseEau } from './kbv/eau.ts';
 
 // Record parsers register themselves on import.
@@ -90,6 +91,7 @@ const DETECTORS: Detector[] = [
 	{ matches: isBcbp, parse: (d) => ({ kind: 'bcbp', ticket: parseBcbp(d) }) },
 	{ matches: isElb, parse: (d) => ({ kind: 'elb', ticket: parseElb(d) }) },
 	{ matches: isSncfETicket, parse: (d) => ({ kind: 'sncf-eticket', ticket: parseSncfETicket(d) }) },
+	{ matches: isSncfCard, parse: (d) => ({ kind: 'sncf-card', card: parseSncfCard(d) }) },
 	{ parse: (d) => ({ kind: 'dosipas', envelope: parseDosipas(d) }) },
 	{ parse: (d) => ({ kind: 'swisspass', ticket: parseSwissPass(d) }) }
 ];

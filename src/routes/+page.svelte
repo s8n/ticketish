@@ -171,7 +171,7 @@
 				<li>
 					<span class="format">Custom formats</span>
 					Renfe (🇪🇸), MÁV (🇭🇺), HŽPP (🇭🇷), ČD (🇨🇿), VIA Rail (🇨🇦), SNCF e-billets, TER
-					tickets (🇫🇷), TCDD (🇹🇷), Trenitalia (🇮🇹) and UZ (🇺🇦)
+					tickets and cards (🇫🇷), TCDD (🇹🇷), Trenitalia (🇮🇹) and UZ (🇺🇦)
 				</li>
 				<li>
 					<span class="format">Partly supported</span>
