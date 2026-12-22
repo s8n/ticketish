@@ -3,6 +3,7 @@
 
 /** Apple Wallet .pkpass: a zip with pass.json carrying the barcode message. */
 import { unzipSync, strFromU8 } from 'fflate';
+import { hex } from '../tickets/bytes.ts';
 import type { PkpassInfo } from '../tickets/types.ts';
 import type { BarcodeHit } from './barcode.ts';
 
@@ -72,10 +73,17 @@ export function readPkpass(data: Uint8Array): PkpassResult {
 
 	// `barcode` is the older key, which a pass may carry beside an empty list
 	const barcodes = pass.barcodes?.length ? pass.barcodes : pass.barcode ? [pass.barcode] : [];
-	const hits = barcodes.map((b) => ({
-		format: (b.format && PASS_FORMATS[b.format]) ?? b.format ?? 'unknown',
-		bytes: encodeMessage(b.message, b.messageEncoding)
-	}));
+	// The list is one code in several symbologies, the issuer's preference
+	// first, so a payload already seen is the same ticket again.
+	const seen = new Set<string>();
+	const hits: BarcodeHit[] = [];
+	for (const b of barcodes) {
+		const bytes = encodeMessage(b.message, b.messageEncoding);
+		const key = hex(bytes);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		hits.push({ format: (b.format && PASS_FORMATS[b.format]) ?? b.format ?? 'unknown', bytes });
+	}
 
 	const style =
 		pass.boardingPass ?? pass.eventTicket ?? pass.coupon ?? pass.storeCard ?? pass.generic;

@@ -46,4 +46,14 @@ describe('ingesting a file', () => {
 		expect(errors).toEqual([]);
 		expect(tickets).toHaveLength(1);
 	});
+
+	it('reads one ticket from a payload a pass offers in several symbologies', async () => {
+		const barcodes = ['PKBarcodeFormatAztec', 'PKBarcodeFormatQR'].map((format) => ({
+			format,
+			message: 'hello'
+		}));
+		const { tickets } = await ingestFile(passFile({ barcodes }));
+		// the first is the one the issuer prefers
+		expect(tickets.map((t) => t.symbology?.format)).toEqual(['Aztec']);
+	});
 });
