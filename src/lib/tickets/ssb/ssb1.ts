@@ -103,8 +103,12 @@ export function parseSsb1(data: Uint8Array): Ssb1Ticket {
 	if (!isSsb1(data)) throw new Error('not an SSB1 barcode');
 	const d = new Bits(data);
 
+	// A VR station code can have an Ä in it, which VR writes as 63. Appendix B
+	// has a question mark there, and no station code has one of those.
 	const stationOrName = (flagBit: number, numStart: number, numEnd: number, nameEnd: number) =>
-		d.bool(flagBit) ? String(d.int(numStart, numEnd)) : d.strAlpha(numStart, nameEnd).trim();
+		d.bool(flagBit)
+			? String(d.int(numStart, numEnd))
+			: d.strAlpha(numStart, nameEnd).replaceAll('?', 'Ä').trim();
 
 	const slot = d.int(167, 173);
 	const individual = d.bool(57);

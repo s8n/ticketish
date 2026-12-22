@@ -172,6 +172,10 @@ describe('VR tickets (SSB1)', () => {
 		expect(t.specimen).toBe(false);
 	});
 
+	it('reads the Ä in a station code, which VR writes as 63', () => {
+		expect(parseSsb1(ssb1({ arrivalStation: 'QÄZ' })).arrivalStation).toBe('QÄZ');
+	});
+
 	it('keeps a day of the year that carries no year without one', () => {
 		// day 106 is 16 April, or 15 April in a leap year, and nothing on the
 		// ticket says which year it is

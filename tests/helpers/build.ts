@@ -212,6 +212,7 @@ export class BitWriter {
 			let value = 36;
 			if (c >= '0' && c <= '9') value = c.charCodeAt(0) - 48;
 			else if (c >= 'A' && c <= 'Z') value = c.charCodeAt(0) - 65 + 10;
+			else if (c === 'Ä') value = 63; // as VR writes it
 			this.int(value, 6);
 		}
 		return this;
