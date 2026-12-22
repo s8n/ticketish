@@ -13,7 +13,7 @@
 		type Traveler
 	} from '../../tickets/model.ts';
 	import type { Choice } from '../../tickets/asn1/index.ts';
-	import { timeOfDay } from '../../tickets/dates.ts';
+	import { dayOfYearDate, timeOfDay } from '../../tickets/dates.ts';
 	import { hex, utf8OrNull } from '../../tickets/bytes.ts';
 	import { docTypeLabel, fmtClass, fmtDate, fmtPlace, fmtPrice, withCode } from '../../tickets/format.ts';
 	import { loadIssuerNames, ricsLabel, ricsName } from '../../tickets/uic/rics.ts';
@@ -63,7 +63,9 @@
 				`${t.yearOfBirth}-${String(t.monthOfBirth).padStart(2, '0')}-${String(t.dayOfBirthInMonth).padStart(2, '0')}`
 			);
 		}
-		return String(t.yearOfBirth);
+		// FCB 1 writes the day of the year instead of a month and day
+		const day = t.dayOfBirth ? dayOfYearDate(t.yearOfBirth, t.dayOfBirth) : null;
+		return day ? fmtDate(day) : String(t.yearOfBirth);
 	}
 
 	function tariffsOf(d: Record<string, unknown>): Record<string, unknown>[] {

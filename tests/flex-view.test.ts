@@ -74,4 +74,10 @@ describe('the FCB view of a built ticket', () => {
 		expect(place({ coach: '7', placeNum: [41, 42] })).toContain('coach 7 · seat 41, 42');
 		expect(place({ coach: '7', placeIA5: ['41A'], placeNum: [42] })).toContain('seat 41A, 42');
 	});
+
+	it('reads a birth date given as a day of the year, as FCB 1 does', () => {
+		const born = (t: object) => view('openTicket', {}, 13, [{ lastName: 'Test', ...t }]);
+		expect(born({ yearOfBirth: 1990, dayOfBirth: 32 })).toContain('Born 01.02.1990');
+		expect(born({ yearOfBirth: 1990 })).toContain('Born 1990');
+	});
 });
