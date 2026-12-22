@@ -88,4 +88,12 @@ describe('the FCB view of a built ticket', () => {
 		expect(view('pass', days, 13)).toContain('Activated days 11.04.2026, 13.04.2026');
 		expect(view('openTicket', days, 3)).toContain('Activated days 11.04.2026, 13.04.2026');
 	});
+
+	it('shows a tariff id written both ways, and a country listed twice', () => {
+		const body = view('openTicket', {
+			tariffs: [{ tariffIdNum: 5, tariffIdIA5: '5' }]
+		});
+		expect(body).toContain('tariff 5');
+		expect(view('pass', { countries: [80, 80] })).toContain('Germany');
+	});
 });

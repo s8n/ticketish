@@ -408,7 +408,7 @@
 							<dt>{ti === 0 ? 'Tariff' : ''}</dt>
 							<dd>
 								{tariff.numberOfPassengers ?? 1}× {tariff.tariffDesc ?? tariff.passengerType ?? 'tariff'}
-								{#each tariffDetail(tariff) as detail (detail)}
+								{#each tariffDetail(tariff) as detail, di (di)}
 									· {detail}
 								{/each}
 							</dd>
@@ -425,7 +425,7 @@
 
 			{#if countriesOf(doc.data).length}
 				<div class="countries">
-					{#each countriesOf(doc.data) as c (c)}
+					{#each countriesOf(doc.data) as c, ci (ci)}
 						<span class="country">{uicCountryName(c)}</span>
 					{/each}
 				</div>
@@ -436,7 +436,7 @@
 					{#each tariffsOf(doc.data) as tariff, ti (ti)}
 						<li>
 							{tariff.numberOfPassengers ?? 1}× {tariff.tariffDesc ?? tariff.passengerType ?? 'tariff'}
-							{#each tariffDetail(tariff) as detail (detail)}
+							{#each tariffDetail(tariff) as detail, di (di)}
 								· {detail}
 							{/each}
 							{#each cardsOf(tariff) as card, ci (ci)}
