@@ -745,11 +745,21 @@ export function parseVdv(data: Uint8Array, caKeys_: VdvCaKeyStore = CA_KEYS): Vd
 		return { ...base, error: e instanceof Error ? e.message : String(e) };
 	}
 
+	// a later authorisation that cannot be read does not take the ones before
+	// it along: they are tickets of their own
 	const tickets: VdvTicket[] = [];
 	let payloadHex: string | undefined;
 	for (const auth of authorizations) {
 		const message = recover(auth.signature, auth.remainder, issuerKey.modulusHex, issuerKey.exponentHex);
-		if (!message) return { ...base, error: 'ticket signature recovery failed' };
+		if (!message) {
+			return {
+				...base,
+				recovered: tickets.length > 0,
+				tickets,
+				payloadHex,
+				error: 'ticket signature recovery failed'
+			};
+		}
 		payloadHex ??= hex(message);
 		try {
 			tickets.push(parseTicket(message));
@@ -757,6 +767,7 @@ export function parseVdv(data: Uint8Array, caKeys_: VdvCaKeyStore = CA_KEYS): Vd
 			return {
 				...base,
 				recovered: true,
+				tickets,
 				payloadHex,
 				error: e instanceof Error ? e.message : String(e)
 			};

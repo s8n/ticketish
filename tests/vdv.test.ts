@@ -319,6 +319,34 @@ describe('VDV tickets', () => {
 		expect(result.tickets).toHaveLength(2);
 		expect(result.tickets[0].ticketId).toBe(result.tickets[1].ticketId);
 	});
+
+	it('keeps the authorisations it read when a later one is unreadable', () => {
+		const single = buildVdv({ header: HEADER, productData: tlv(0xda, BASIC_DATA) });
+		const items = [...splitTlv(single.barcode)];
+		const value = (tag: number) => items.find((i) => i.tag === tag)!.value;
+		const damaged = new Uint8Array(value(0x9e));
+		damaged[10] ^= 0xff;
+
+		const multi = concat(
+			tlv(
+				0xef,
+				concat(
+					tlv(0x90, new Uint8Array([2])),
+					tlv(0x9e, value(0x9e)),
+					tlv(0x9a, value(0x9a)),
+					tlv(0x9e, damaged),
+					tlv(0x9a, value(0x9a))
+				)
+			),
+			tlv(0x7f21, value(0x7f21)),
+			tlv(0x42, value(0x42))
+		);
+
+		const result = parseVdv(multi, single.caKeys);
+		expect(result.tickets).toHaveLength(1);
+		expect(result.recovered).toBe(true);
+		expect(result.error).toMatch(/recovery failed/);
+	});
 });
 
 /** Minimal TLV split, only used to take an envelope apart again. */
