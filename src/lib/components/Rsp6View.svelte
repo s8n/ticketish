@@ -18,6 +18,7 @@
 		routeName,
 		ticketTypeName
 	} from '../tickets/rsp/fares.ts';
+	import HexBlock from './HexBlock.svelte';
 	import RouteLine from './RouteLine.svelte';
 	import UnidentifiedFields from './UnidentifiedFields.svelte';
 	import { table } from './table.svelte.ts';
@@ -235,6 +236,10 @@
 	{/if}
 
 	{#if data}<UnidentifiedFields fields={data.unidentified} />{/if}
+
+	{#if ticket.additionalHex}
+		<HexBlock class="raw" label="Unsigned data after the ticket" hex={ticket.additionalHex} />
+	{/if}
 
 	<dl class="fields divider">
 		<dt>Ticket ref</dt>

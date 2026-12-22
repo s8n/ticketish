@@ -17,6 +17,7 @@ import {
 	buildRsp6,
 	rsp6RailcardBody,
 	rsp6TicketBody,
+	toBase26,
 	utnRef,
 	type Rsp6Fields,
 	type Rsp6RailcardFields,
@@ -97,6 +98,17 @@ describe('RSP6 tickets', () => {
 			return;
 		}
 		throw new Error('no signature ended in a zero byte');
+	});
+
+	it('reads a ticket with data blocks after its signature', () => {
+		const { barcode, keys, signature } = buildRsp6(rsp6TicketBody(FIELDS));
+		const blocks = [0x00, 0x01, 0x03, 0x01, 0x01, 0x2a];
+		const text = new TextDecoder().decode(barcode).slice(0, 15);
+		const longer = toBase26(new Uint8Array([...signature, ...blocks]));
+		const t = parseRsp6(new TextEncoder().encode(text + longer), keys);
+		expect((t.data as Rsp6TicketData).fareLabel).toBe(FIELDS.fareLabel);
+		expect(t.additionalHex).toBe('00010301012a');
+		expect(parseRsp6(barcode, keys).additionalHex).toBeUndefined();
 	});
 
 	it('reads four reservations beside the purchase details', () => {

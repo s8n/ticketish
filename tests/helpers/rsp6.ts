@@ -28,7 +28,7 @@ function sign(body: Uint8Array, key: TestKey): Uint8Array {
 }
 
 /** Inverse of the reader's base26: least significant digit first, bytes reversed. */
-function toBase26(signature: Uint8Array): string {
+export function toBase26(signature: Uint8Array): string {
 	let num = toBigInt(new Uint8Array(signature).reverse());
 	let out = '';
 	while (num > 0n) {

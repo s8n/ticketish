@@ -152,6 +152,8 @@ export interface Rsp6Ticket {
 	error?: string;
 	data: Rsp6TicketData | Rsp6RailcardData | null;
 	payloadHex?: string;
+	/** Data blocks an issuer added after the signature, which it does not cover. */
+	additionalHex?: string;
 }
 
 export function isRsp6(data: Uint8Array): boolean {
@@ -172,23 +174,31 @@ function asciiOrNull(data: Uint8Array): string | null {
  * by them, since they lead it, so the bytes are laid out at the key's width
  * before they are turned round. Null for a number too wide for the key.
  */
-function base26ToBigInt(s: string, width: number): bigint | null {
+function base26ToBigInt(s: string): bigint {
 	let num = 0n;
 	for (let i = s.length - 1; i >= 0; i--) {
 		num = num * 26n + BigInt(s.charCodeAt(i) - 65);
 	}
-	if (num >> BigInt(width * 8)) return null;
-	return bytesToBigInt(bigIntToBytes(num, width).reverse());
+	return num;
+}
+
+/** The signed message, and what follows the signature in the barcode. */
+interface Recovered {
+	payload: Uint8Array;
+	additional: Uint8Array;
 }
 
 /** Recover the signed message; returns null if padding or hash don't check out. */
-function recoverPayload(b26: string, issuerId: string, keys_: RspKeyStore): Uint8Array | null {
+function recoverPayload(b26: string, issuerId: string, keys_: RspKeyStore): Recovered | null {
 	const keys = keys_[issuerId];
 	if (!keys) return null;
+	const all = base26ToBigInt(b26);
 	for (const key of keys) {
 		const modulus = BigInt('0x' + key.modulus_hex);
-		const num = base26ToBigInt(b26, bigIntToBytes(modulus).length);
-		if (num === null) continue;
+		// a signature that ends in zero bytes is a shorter number, so the bytes
+		// are laid out at the key's width before they are turned round
+		const width = bigIntToBytes(modulus).length;
+		const num = bytesToBigInt(bigIntToBytes(BigInt.asUintN(width * 8, all), width).reverse());
 		const recovered = modPow(num, BigInt('0x' + key.public_exponent_hex), modulus);
 		const rb = bigIntToBytes(recovered);
 		let data: Uint8Array;
@@ -207,7 +217,10 @@ function recoverPayload(b26: string, issuerId: string, keys_: RspKeyStore): Uint
 		const body = data.subarray(0, data.length - 8);
 		const hash = data.subarray(data.length - 8);
 		const digest = sha256(body).subarray(0, 8);
-		if (digest.every((x, i) => x === hash[i])) return body;
+		if (digest.every((x, i) => x === hash[i])) {
+			const rest = all >> BigInt(width * 8);
+			return { payload: body, additional: rest ? bigIntToBytes(rest).reverse() : new Uint8Array() };
+		}
 	}
 	return null;
 }
@@ -574,8 +587,8 @@ export function parseRsp6(data: Uint8Array, keys: RspKeyStore = KEYS): Rsp6Ticke
 		issuerId: s.slice(13, 15)
 	};
 
-	const payload = recoverPayload(s.slice(15), base.issuerId, keys);
-	if (!payload) {
+	const recovered = recoverPayload(s.slice(15), base.issuerId, keys);
+	if (!recovered) {
 		return {
 			...base,
 			utn: utn(base.ticketRef, base.issuerId, null),
@@ -587,6 +600,8 @@ export function parseRsp6(data: Uint8Array, keys: RspKeyStore = KEYS): Rsp6Ticke
 		};
 	}
 
+	const { payload, additional } = recovered;
+	const additionalHex = additional.length ? hex(additional) : undefined;
 	try {
 		const parsed = ticketType === '08' ? parseRailcardData(payload) : parseTicketData(payload);
 		// the purchase is the day of issue; a start date is close after it
@@ -599,7 +614,8 @@ export function parseRsp6(data: Uint8Array, keys: RspKeyStore = KEYS): Rsp6Ticke
 			utn: utn(base.ticketRef, base.issuerId, anchor),
 			keyRecovered: true,
 			data: parsed,
-			payloadHex: hex(payload)
+			payloadHex: hex(payload),
+			additionalHex
 		};
 	} catch (e) {
 		return {
@@ -608,7 +624,8 @@ export function parseRsp6(data: Uint8Array, keys: RspKeyStore = KEYS): Rsp6Ticke
 			keyRecovered: true,
 			error: e instanceof Error ? e.message : String(e),
 			data: null,
-			payloadHex: hex(payload)
+			payloadHex: hex(payload),
+			additionalHex
 		};
 	}
 }
