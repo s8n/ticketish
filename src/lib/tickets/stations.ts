@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT OR EUPL-1.2
 
 /**
- * Station names for the two identifier spaces that turn up on tickets:
- * seven digit UIC location codes, and the five letter Benerail mnemonics that
- * SNCF e-billets and ELB barcodes carry.
+ * Station names for the three identifier spaces that turn up on tickets:
+ * seven digit UIC location codes, the five letter Benerail mnemonics that SNCF
+ * e-billets and ELB barcodes carry, and SNCF's own five letter ids, which TER
+ * tickets carry.
  *
- * Both tables are built by scripts/build-uic-benerail-from-trainline.py from
+ * The tables are built by scripts/build-uic-benerail-from-trainline.py from
  * https://github.com/trainline-eu/stations, which is ODbL 1.0. What comes out
  * is a derived database, so the attribution and the licence travel with it:
  * the note is inside each JSON as `_note`, and repeated in the README credits.
@@ -64,6 +65,9 @@ const UIC_OVERRIDES: Record<string, StationEntry> = {
  */
 const BENERAIL_OVERRIDES: Record<string, StationEntry> = {};
 
+/** SNCF's own ids, and nothing from the Benerail space, for the same reason. */
+const SNCF_OVERRIDES: Record<string, StationEntry> = {};
+
 export type StationTable = Record<string, string>;
 
 interface StationFile {
@@ -90,6 +94,10 @@ export const loadBenerailStations = lazyTable(() =>
 	import('./data/benerail-stations.json').then(
 		(m) => (m as unknown as StationFile).default.stations
 	)
+);
+
+export const loadSncfStations = lazyTable(() =>
+	import('./data/sncf-stations.json').then((m) => (m as unknown as StationFile).default.stations)
 );
 
 /**
@@ -125,6 +133,16 @@ export function benerailStationName(
 	return BENERAIL_OVERRIDES[key]?.name ?? names?.[key] ?? null;
 }
 
+/** Station name for one of SNCF's own ids, or null when it is unknown. */
+export function sncfStationName(
+	names: StationTable | null,
+	code: string | null | undefined
+): string | null {
+	if (!code) return null;
+	const key = code.trim().toUpperCase();
+	return SNCF_OVERRIDES[key]?.name ?? names?.[key] ?? null;
+}
+
 /** The name if it is known, otherwise the code as printed on the ticket. */
 export function uicStationLabel(
 	names: StationTable | null,
@@ -141,6 +159,15 @@ export function benerailStationLabel(
 ): string | null {
 	if (!code) return null;
 	return benerailStationName(names, code) ?? code;
+}
+
+/** The same for SNCF's own ids. */
+export function sncfStationLabel(
+	names: StationTable | null,
+	code: string | null | undefined
+): string | null {
+	if (!code) return null;
+	return sncfStationName(names, code) ?? code;
 }
 
 /**

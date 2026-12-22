@@ -97,7 +97,8 @@ The traps that are invisible at the point of the mistake:
   The `sncf_id` column beside it looks identical and names a different station
   for 237 of them: DEFLS is Freilassing there where the barcode means
   Salzburg. Do not merge the two, and do not put a name from one space into
-  the other's `OVERRIDES`.
+  the other's `OVERRIDES`. TER tickets carry `sncf_id`, which has its own table
+  in `sncf-stations.json`.
 - UIC location codes are not the domestic numbering. Köln Hbf is UIC 8015458
   and IBNR 8000207, and it is the UIC number that DB puts in the barcode; the
   CSV's `db_id` column holds the IBNR and is deliberately unused.

@@ -14,9 +14,12 @@ import { fileURLToPath } from 'node:url';
 import {
 	isUicCodeTable,
 	loadBenerailStations,
+	loadSncfStations,
 	loadUicStations,
 	benerailStationLabel,
 	benerailStationName,
+	sncfStationLabel,
+	sncfStationName,
 	uicStationLabel,
 	uicStationName
 } from '../src/lib/tickets/stations.ts';
@@ -26,6 +29,7 @@ import {
 	renfeStationName
 } from '../src/lib/tickets/renfe/stations.ts';
 import uicJson from '../src/lib/tickets/data/uic-stations.json' with { type: 'json' };
+import sncfJson from '../src/lib/tickets/data/sncf-stations.json' with { type: 'json' };
 import benerailJson from '../src/lib/tickets/data/benerail-stations.json' with { type: 'json' };
 import renfeJson from '../src/lib/tickets/renfe/stations.json' with { type: 'json' };
 import plcJson from '../src/lib/tickets/data/plc-stations.json' with { type: 'json' };
@@ -34,7 +38,7 @@ import { publicFixtureNames } from './helpers/fixtures.ts';
 describe('the bundled tables', () => {
 	it('keep the attribution note beside the data', () => {
 		// the whole point of the note is that it travels with the table
-		for (const json of [uicJson, benerailJson]) {
+		for (const json of [uicJson, benerailJson, sncfJson]) {
 			expect(json._note).toMatch(/trainline-eu\/stations/);
 			expect(json._note).toMatch(/ODbL/);
 		}
@@ -211,6 +215,32 @@ describe('benerailStationName', () => {
 		expect(benerailStationName(names, 'DEAND')).toBe('Andernach');
 		expect(benerailStationName(names, 'DEAXE')).toBe('Solingen Hbf');
 		expect(benerailStationName(names, 'FRLYO')).toBe('Lyon');
+	});
+});
+
+describe('sncfStationName', () => {
+	it('names the regional stations Benerail has no id for', async () => {
+		const names = await loadSncfStations();
+		expect(sncfStationName(names, 'FRCMR')).toBe('Colmar');
+		expect(benerailStationName(await loadBenerailStations(), 'FRCMR')).toBeNull();
+	});
+
+	it('reads the SNCF space and not the Benerail one beside it', async () => {
+		const names = await loadSncfStations();
+		expect(sncfStationName(names, 'DEFLS')).toBe('Freilassing');
+		expect(sncfStationName(names, 'FRLYO')).not.toBe('Lyon');
+	});
+
+	it('shows an id it does not know as the id', () => {
+		expect(sncfStationLabel(null, 'FRCMR')).toBe('FRCMR');
+		expect(sncfStationLabel(null, null)).toBeNull();
+	});
+
+	it('maps five letter ids to non-empty names', () => {
+		for (const [code, name] of Object.entries(sncfJson.stations)) {
+			expect(code, `key ${code}`).toMatch(/^[A-Z]{5}$/);
+			expect(name.trim(), `name for ${code}`).not.toBe('');
+		}
 	});
 });
 

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 ave
 # SPDX-License-Identifier: MIT OR EUPL-1.2
 
-"""Build the UIC station and Benerail mnemonic name tables from trainline-eu/stations.
+"""Build the UIC, Benerail and SNCF station name tables from trainline-eu/stations.
 
 Provenance
 ----------
@@ -10,11 +10,11 @@ https://github.com/trainline-eu/stations is a single CSV of European stations
 with the identifiers each distributor uses for them. It is published under the
 Open Data Commons Open Database License (ODbL) 1.0, so the tables extracted
 here are a derived database: they carry attribution, and anyone redistributing
-them has to keep them under ODbL. The note travels inside both JSON files as
+them has to keep them under ODbL. The note travels inside each JSON file as
 `_note` so it cannot be separated from the data, and is repeated in
 src/lib/tickets/stations.ts and the README credits.
 
-Two tables come out of it, because tickets identify stations two ways:
+Three tables come out of it, because tickets identify stations three ways:
 
 * `uic` -> the seven digit UIC location code, which is what FCB records mean by
   stationCodeTable = stationUIC, and what DB's 0080BL S035/S036 blocks encode.
@@ -38,6 +38,9 @@ Two tables come out of it, because tickets identify stations two ways:
   being nothing better: showing the mnemonic unresolved says this app does not
   know, which is true, where a name from the neighbouring space says something
   false in the same place a correct answer would go.
+* `sncf_id` -> SNCF's own five character id, which TER tickets carry. Most of
+  the stations only regional trains call at have no Benerail id at all, so it
+  is a table of its own, and neither one fills in for the other.
 
 Rows without the identifier in question are skipped, which drops the coach and
 bus stops that make up most of the file.
@@ -71,6 +74,7 @@ NOTE = (
 # its stations.
 MIN_UIC = 20000
 MIN_BENERAIL = 9000
+MIN_SNCF = 7000
 
 
 def write(path: pathlib.Path, stations: dict[str, str], key) -> None:
@@ -112,6 +116,7 @@ def main() -> int:
 
     uic: dict[str, str] = {}
     benerail: dict[str, str] = {}
+    sncf: dict[str, str] = {}
     for row in csv.DictReader(io.StringIO(text), delimiter=";"):
         name = (row.get("name") or "").strip()
         if not name:
@@ -124,16 +129,21 @@ def main() -> int:
         mnemonic = (row.get("benerail_id") or "").strip().upper()
         if len(mnemonic) == 5 and mnemonic.isalpha():
             benerail[mnemonic] = name
+        sncf_id = (row.get("sncf_id") or "").strip().upper()
+        if len(sncf_id) == 5 and sncf_id.isalpha():
+            sncf[sncf_id] = name
 
-    if len(uic) < MIN_UIC or len(benerail) < MIN_BENERAIL:
+    if len(uic) < MIN_UIC or len(benerail) < MIN_BENERAIL or len(sncf) < MIN_SNCF:
         print(
-            f"only {len(uic)} UIC codes and {len(benerail)} mnemonics, refusing to write",
+            f"only {len(uic)} UIC codes, {len(benerail)} mnemonics and {len(sncf)} SNCF ids, "
+            "refusing to write",
             file=sys.stderr,
         )
         return 1
 
     write(DATA / "uic-stations.json", uic, int)
     write(DATA / "benerail-stations.json", benerail, str)
+    write(DATA / "sncf-stations.json", sncf, str)
     keep_register_apart(uic)
     return 0
 
