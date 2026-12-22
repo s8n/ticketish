@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parsePayload } from '../src/lib/tickets/parse.ts';
 import { summarizeFcb, type FcbTicket } from '../src/lib/tickets/model.ts';
 import type { FlexData } from '../src/lib/tickets/records/uflex.ts';
+import { uicEnvelope, uicHead, uicRecord } from './helpers/build.ts';
 import { publicFixtureNames } from './helpers/fixtures.ts';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
@@ -122,5 +123,34 @@ describe('envelope parsing', () => {
 		const link = doc.data.returnDescription!.validReturnRegion![0].value as { travelDate: number };
 		const expected = new Date(Date.UTC(issuing.issuingYear, 0, issuing.issuingDay + link.travelDate));
 		expect(back.departureDate).toBe(expected.toISOString().slice(0, 10));
+	});
+});
+
+describe('splitting a 918.3 record stream', () => {
+	const read = (records: string) => {
+		const c = parsePayload(uicEnvelope(1080, records));
+		if (c.kind !== 'uic9183') throw new Error('not a 918.3 envelope');
+		return c.envelope.records;
+	};
+	const head = uicRecord('U_HEAD', 1, uicHead());
+
+	it('finds the record after one whose length counts characters', () => {
+		// uicRecord counts characters, and each umlaut is two bytes
+		const records = read(uicRecord('1080XX', 1, 'Köln nach Münster') + head);
+		expect(records.map((r) => r.id)).toEqual(['1080XX', 'U_HEAD']);
+		expect(new TextDecoder().decode(records[0].raw)).toBe('Köln nach Münster');
+		expect(records[1].error).toBeUndefined();
+	});
+
+	it('keeps the records before one it cannot frame', () => {
+		const records = read(head + 'not a record header');
+		expect(records[0].kind).toBe('head');
+		expect(records).toHaveLength(2);
+		expect(records[1].error).toMatch(/malformed record header/);
+		expect(new TextDecoder().decode(records[1].raw)).toBe('not a record header');
+	});
+
+	it('still refuses a payload with no record in it at all', () => {
+		expect(() => read('not a record header')).toThrow(/malformed record header/);
 	});
 });
