@@ -4,11 +4,14 @@
 
 	import {
 		COUPON_LABELS,
+		LIMITED_TO_0430,
+		rsp6LastDay,
+		type Rsp6PurchaseData,
 		type Rsp6Ticket,
 		type Rsp6TicketData,
 		type Rsp6RailcardData
 	} from '../tickets/rsp/rsp6.ts';
-	import { fmtDate, fmtDuration } from '../tickets/format.ts';
+	import { fmtDate, fmtDuration, fmtTravellers } from '../tickets/format.ts';
 	import { loadNlcNames, nlcEntry, nlcLabel } from '../tickets/rsp/nlc.ts';
 	import {
 		discountName,
@@ -52,6 +55,10 @@
 		specificDeparture: 'specific departure',
 		suggestedDeparture: 'suggested departure'
 	};
+
+	/** The people a group ticket covers besides the lead passenger. */
+	const companions = (p: Rsp6PurchaseData) =>
+		fmtTravellers(p.additionalAdults, p.additionalChildren);
 
 	/** The start, without the midnight a ticket with no time carries. */
 	const startText = (t: Rsp6TicketData) =>
@@ -118,18 +125,11 @@
 					>{/if}
 			</dd>
 			{#if t.purchase}
-				{@const days = t.purchase.daysOfValidity}
+				{@const days = t.purchase.daysAfterStart}
 				<dt>Validity</dt>
-				<!-- zuegli reads the field as the days less one and rsp6-decoder as
-				     the days, both with 0 as one day, so past 0 it is either -->
-				{#if days === 0}
-					<dd>1 day</dd>
-				{:else}
-					<dd>
-						{days} or {days + 1} days
-						<span class="soft">(zuegli reads it as {days + 1}, rsp6-decoder as {days})</span>
-					</dd>
-				{/if}
+				<dd>{days ? `${days + 1} days, to ${fmtDate(rsp6LastDay(t))}` : '1 day'}</dd>
+				{#if companions(t.purchase)}<dt>Travelling with</dt>
+					<dd>{companions(t.purchase)}</dd>{/if}
 			{/if}
 			{#if t.bidirectional}<dt>Direction</dt>
 				<dd>Either way</dd>{/if}
@@ -140,7 +140,9 @@
 				<dd>
 					{t.limitedDurationMinutes !== null
 						? `${fmtDuration(t.limitedDurationMinutes)} from the start`
-						: `code ${t.limitedDurationCode}`}
+						: t.limitedDurationCode === LIMITED_TO_0430
+							? 'until 04:30 the day after'
+							: `code ${t.limitedDurationCode}`}
 				</dd>
 			{/if}
 			<dt>Route</dt>
@@ -148,15 +150,21 @@
 				{routeName(fareNames.value, t.routeCode) ?? 'Route'}
 				<code>{paddedRouteCode(t.routeCode)}</code>
 			</dd>
-			{#if t.restrictionCode}<dt>Restriction</dt>
-				<dd><code>{t.restrictionCode}</code></dd>{/if}
+			{#if t.viaLondon}<dt>Via London</dt>
+				<dd>Yes</dd>{/if}
+			{#if t.interchangeNlc}<dt>Interchange</dt>
+				<dd>{station(t.interchangeNlc)}</dd>{/if}
+			{#if t.purchase?.validityCode}<dt>Validity or restriction code</dt>
+				<dd><code>{t.purchase.validityCode}</code></dd>{/if}
+			{#if t.supplementCode}<dt>Supplement</dt>
+				<dd><code>{t.supplementCode}</code></dd>{/if}
 			{#if t.discountCode}<dt>Discount</dt>
 				<dd>
 					{discountName(fareNames.value, t.discountCode) ?? 'Code'}
 					<code>{paddedDiscountCode(t.discountCode)}</code>
 				</dd>{/if}
 			{#if price}<dt>Price</dt>
-				<dd>{price}</dd>{/if}
+				<dd>{price}{#if t.purchase?.discounted}<span class="soft"> (discounted)</span>{/if}</dd>{/if}
 			{#if t.purchase}
 				<dt>Purchased</dt>
 				<dd>{fmtDate(t.purchase.purchaseDate)}</dd>
@@ -174,8 +182,8 @@
 				<dd><code>{t.passengerIdCode ?? t.passengerId}</code></dd>
 			{/if}
 			{#if t.parentTicketReference}
-				<!-- zuegli reads these bits as a parent ticket's reference, rsp6-decoder
-				     as the passenger's name -->
+				<!-- a parent ticket's reference on an excess; older tickets can have
+				     the passenger's name in the same bits -->
 				<dt>Parent ref or name</dt>
 				<dd><code>{t.parentTicketReference}</code></dd>
 			{/if}
@@ -202,7 +210,6 @@
 					.join('. ')}.
 			</p>
 		{/if}
-		<p class="caveat">Data may be incomplete, railcards use a separate standard.</p>
 		<dl class="fields">
 			<dt>Railcard</dt>
 			<dd>{rc.railcardTypeName} <code>{rc.railcardNumber}</code></dd>
@@ -287,11 +294,6 @@
 		color: var(--ink-soft);
 		margin-left: 0.35rem;
 		vertical-align: 0.15em;
-	}
-	.caveat {
-		margin: 0;
-		font-size: 0.8rem;
-		color: var(--ink-soft);
 	}
 	.small {
 		font-size: 0.8rem;

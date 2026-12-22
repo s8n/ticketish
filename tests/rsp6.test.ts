@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	parseRsp6,
 	isRsp6,
+	rsp6LastDay,
 	type Rsp6RailcardData,
 	type Rsp6TicketData
 } from '../src/lib/tickets/rsp/rsp6.ts';
@@ -49,7 +50,7 @@ const PURCHASE: Rsp6Purchase = {
 	minutes: 600,
 	pricePence: 1234,
 	reference: 'PURCHREF',
-	daysOfValidity: 0
+	daysAfterStart: 0
 };
 
 describe('RSP6 tickets', () => {
@@ -204,17 +205,32 @@ describe('RSP6 tickets', () => {
 			expect(d.limitedDurationMinutes).toBeNull();
 		});
 
-		it('lists the bits the references disagree on rather than reading them', () => {
-			const d = read({ bits1: 0b1010, bits347: 1 << 24, bit383: true, purchase: PURCHASE });
-			const at = (start: number) => d.unidentified.find((f) => f.start === start);
-			expect(at(1)?.raw).toBe('1010');
-			expect(at(347)?.raw).toBe('1' + '0'.repeat(24));
-			expect(at(383)?.raw).toBe('1');
-			expect(at(436)?.end).toBe(449);
-			expect(at(506)?.end).toBe(512);
-			for (const start of [1, 347, 383, 436, 506]) {
-				expect(at(start)?.hint).toMatch(/zuegli/);
-			}
+		it('reads the fare details where RSPS3001 has them', () => {
+			const d = read({
+				supplementCode: 'SUP',
+				viaLondon: true,
+				interchangeNlc: '0123',
+				purchase: {
+					...PURCHASE,
+					discounted: true,
+					validityCode: 'R1',
+					daysAfterStart: 6,
+					additionalAdults: 2,
+					additionalChildren: 1
+				}
+			});
+			expect(d.supplementCode).toBe('SUP');
+			expect(d.viaLondon).toBe(true);
+			expect(d.interchangeNlc).toBe('123');
+			expect(d.purchase).toMatchObject({
+				discounted: true,
+				validityCode: 'R1',
+				additionalAdults: 2,
+				additionalChildren: 1
+			});
+			// starts on 2024-05-19 and is accepted for six days after it
+			expect(rsp6LastDay(d)).toBe('2024-05-25');
+			expect(rsp6LastDay(read({}))).toBeNull();
 		});
 
 		it('lists every bit no field reads, exactly once', () => {
@@ -223,10 +239,10 @@ describe('RSP6 tickets', () => {
 				[0, 1], [5, 6], [6, 8], [8, 62], [62, 68], [68, 72], [72, 73], [73, 91],
 				[91, 109], [109, 133], [133, 157], [157, 181], [181, 182], [182, 184],
 				[184, 194], [194, 211], [211, 225], [225, 236], [236, 238], [238, 255],
-				[255, 327], [327, 329], [329, 347], [372, 373], [373, 379], [379, 383],
+				[255, 327], [327, 329], [329, 347], [347, 348], [348, 372], [372, 373], [373, 379], [379, 383],
 				[384, 385], [385, 386], [386, 390]
 			];
-			const purchase: [number, number][] = [[390, 415], [415, 436], [449, 497], [497, 506]];
+			const purchase: [number, number][] = [[390, 436], [436, 449], [449, 497], [497, 512]];
 			const reservations = [
 				{ letters: 'XX', number: 1, coach: 'A' },
 				{ letters: 'YY', number: 2, coach: 'B' }

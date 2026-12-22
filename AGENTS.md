@@ -230,6 +230,11 @@ fine to use and are committed.
   vendored UK RSP6 public keys (`src/lib/tickets/rsp/keys.json`) and the
   reference for the base26 decode quirk (digits read back to front, then
   bytes reversed).
+- [RSPS3001](https://magicalcodewit.ch/rsp-specs/): RSP's own specification of
+  the UK barcodes, with spreadsheets giving every bit of the type 06 ticket and
+  type 08 railcard, released under the Freedom of Information Act. It decides
+  where zuegli and rsp6-decoder disagree. Its PDFs are marked commercial in
+  confidence, so link to them rather than copying them into the repo.
 - **ERA TAP TSI technical document B.12** (ERA-REC-122/TD/02): section 8
   specifies ELB, the Element List Barcode, which `src/lib/tickets/elb/` reads.
   Keep a copy in `standards/` (gitignored, so fetch it from era.europa.eu)

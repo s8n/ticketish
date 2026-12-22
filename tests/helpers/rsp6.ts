@@ -96,12 +96,13 @@ export interface Rsp6Purchase {
 	day: number;
 	minutes: number;
 	pricePence: number;
-	/** Bits 436 to 449, whose reading is disputed, as one number. */
-	bits436?: number;
+	discounted?: boolean;
+	/** Two characters. */
+	validityCode?: string;
 	reference: string;
-	daysOfValidity: number;
-	/** Bits 506 to 512, whose reading is disputed, as one number. */
-	bits506?: number;
+	daysAfterStart: number;
+	additionalAdults?: number;
+	additionalChildren?: number;
 }
 
 export interface Rsp6ReservationFields {
@@ -133,7 +134,7 @@ export interface Rsp6Fields {
 	/** 0 not set, 1 valid after, 2 specific departure, 3 suggested departure. */
 	departTimeFlag?: number;
 	mandatoryManualCheck?: boolean;
-	/** Bits 1 to 4, whose reading is disputed, as one number. */
+	/** Bits 1 to 4, deprecated, as one number. */
 	bits1?: number;
 	nonRevenue?: boolean;
 	checksum?: string;
@@ -142,13 +143,14 @@ export interface Rsp6Fields {
 	/** Bits 255 to 327, twelve characters. */
 	parentReference?: string;
 	gender?: number;
-	restrictionCode?: string;
-	/** Bits 347 to 371, whose reading is disputed, as one number. */
-	bits347?: number;
+	/** Three characters. */
+	supplementCode?: string;
+	viaLondon?: boolean;
+	interchangeNlc?: string;
 	bidirectional?: boolean;
 	carnetCount?: number;
 	limitedDuration?: number;
-	/** Bit 383, whose reading is disputed. Set unless said otherwise. */
+	/** Bit 383: no sub-UTN and no ITSO data. Set unless said otherwise. */
 	bit383?: boolean;
 	/** Bit 385, which says free text follows the reservations. */
 	printFreeUse?: boolean;
@@ -186,8 +188,9 @@ export function rsp6TicketBody(f: Rsp6Fields): Uint8Array {
 	w.int(f.passengerId ?? 0, 17);
 	w.str6(f.parentReference ?? '', 12); // bits 255..327
 	w.int(f.gender ?? 0, 2);
-	w.str6(f.restrictionCode ?? '', 3); // bits 329..347
-	w.int(f.bits347 ?? 0, 25); // bits 347..372
+	w.str6(f.supplementCode ?? '', 3); // bits 329..347
+	w.bool(f.viaLondon ?? false);
+	w.str6(f.interchangeNlc ?? '', 4); // bits 348..372
 	w.bool(f.bidirectional ?? false);
 	w.int(f.carnetCount ?? 0, 6);
 	w.int(f.limitedDuration ?? 0, 4);
@@ -200,10 +203,12 @@ export function rsp6TicketBody(f: Rsp6Fields): Uint8Array {
 		w.int(p.day, 14);
 		w.int(p.minutes, 11);
 		w.int(p.pricePence, 21);
-		w.int(p.bits436 ?? 0, 13);
+		w.bool(p.discounted ?? false);
+		w.str6(p.validityCode ?? '', 2);
 		w.str6(p.reference, 8);
-		w.int(p.daysOfValidity, 9);
-		w.int(p.bits506 ?? 0, 6);
+		w.int(p.daysAfterStart, 9);
+		w.int(p.additionalAdults ?? 0, 3);
+		w.int(p.additionalChildren ?? 0, 3);
 	}
 	for (const r of f.reservations ?? []) {
 		w.str6(r.letters, 2);

@@ -10,9 +10,7 @@ import type { TripField, TripSummary, Tables } from '../summary.ts';
 /**
  * An RSP6 travel ticket as a pass.
  *
- * Only tickets are mapped. A railcard barcode follows a separate standard
- * that is not fully decoded here, and a pass is read by an inspector, so it
- * gets none rather than one that may say the wrong thing. A ticket whose
+ * Only tickets are mapped: a railcard is no journey, and gets no pass. A ticket whose
  * payload could not be recovered has nothing to put on a pass either.
  *
  * The start is a date and a time, and the flag beside it says what the time
@@ -55,13 +53,10 @@ export function rsp6Trip(ticket: Rsp6Ticket, tables: Tables): TripSummary | null
 	details.push({ label: 'Fare', value: `${t.fareLabel} (Lennon ${t.lennonTicketType})` });
 	if (t.childTicket) details.push({ label: 'Passenger', value: 'child' });
 	if (t.purchase) {
-		// zuegli reads the field as the days less one and rsp6-decoder as the
-		// days, both with 0 as one day, so past 0 it is either, as the view says
-		const days = t.purchase.daysOfValidity;
-		details.push({ label: 'Validity', value: days ? `${days} or ${days + 1} days` : '1 day' });
+		const days = t.purchase.daysAfterStart + 1;
+		details.push({ label: 'Validity', value: days === 1 ? '1 day' : `${days} days` });
 	}
 	if (t.routeCode) details.push({ label: 'Route code', value: paddedRouteCode(t.routeCode) });
-	if (t.restrictionCode) details.push({ label: 'Restriction', value: t.restrictionCode });
 
 	return {
 		shape: 'journey',

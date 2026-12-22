@@ -12,7 +12,9 @@
  * here is vendored from eta's rsp6-decoder (MIT).
  *
  * Bit layouts ported from zuegli's main/rsp/data.py, and the UTN decoding
- * from its main/rsp/utn.py (both EUPL-1.2).
+ * from its main/rsp/utn.py (both EUPL-1.2). The fields are checked against
+ * RSPS3001 and its type 06 and type 08 encoding sheets, which RSP released
+ * under the Freedom of Information Act: https://magicalcodewit.ch/rsp-specs/
  */
 import keysJson from './keys.json' with { type: 'json' };
 import { sha256 } from './sha256.ts';
@@ -43,15 +45,20 @@ export interface Rsp6Reservation {
 export interface Rsp6PurchaseData {
 	purchaseDate: string;
 	pricePence: number;
-	purchaseReference: string;
+	/** The price paid is below the full or railcard price. */
+	discounted: boolean;
 	/**
-	 * The field as it stands. The two references disagree on what it means:
-	 * zuegli reads it as the days less one, so 0 is one day and 1 is two,
-	 * while rsp6-decoder reads it as the days themselves and maps only 0 to
-	 * one day. Where it is not 0 the ticket may be valid a day longer than
-	 * the number says, and nothing here settles which.
+	 * Two characters RSPS3001 calls both ValidityCode and RestrictionCode.
+	 * Tickets are seen with a code here other than the restriction printed on
+	 * them, and nothing in the barcode says which of the two it is.
 	 */
-	daysOfValidity: number;
+	validityCode: string;
+	purchaseReference: string;
+	/** Days after the start date the ticket is still accepted: 0 is one day. */
+	daysAfterStart: number;
+	/** People travelling besides the lead passenger. */
+	additionalAdults: number;
+	additionalChildren: number;
 }
 
 export interface Rsp6TicketData {
@@ -79,13 +86,18 @@ export interface Rsp6TicketData {
 	/** The passenger id as rsp6-decoder writes it, "PPT1234", or null where it has none. */
 	passengerIdCode: string | null;
 	/**
-	 * Bits 255 to 327, which zuegli reads as the reference of a parent ticket
-	 * and rsp6-decoder as the passenger's name.
+	 * On an excess, the reference of the ticket it adds to. Tickets made to
+	 * versions of RSPS3001 before 02-01 can have the passenger's name here.
 	 */
 	parentTicketReference: string;
-	/** Bits 327 to 329, whose values neither reference maps. */
+	/** Deprecated by RSPS3001, which does not list its values. */
 	passengerGender: number;
-	restrictionCode: string;
+	/** Deprecated by RSPS3001: a supplement has a barcode of its own. */
+	supplementCode: string;
+	/** The fare crosses London. */
+	viaLondon: boolean;
+	/** Where the ticket may leave and re-enter the network, besides London. */
+	interchangeNlc: string;
 	bidirectional: boolean;
 	carnetCount: number;
 	limitedDurationCode: number;
@@ -97,7 +109,7 @@ export interface Rsp6TicketData {
 	reservations: Rsp6Reservation[];
 	/** Free text, empty unless bit 385 says there is some. */
 	freeUse: string;
-	/** The ranges no field reads, among them those the references disagree on. */
+	/** The ranges no field reads, and those that say nothing about the ticket. */
 	unidentified: UnidentifiedField[];
 }
 
@@ -122,10 +134,10 @@ export interface Rsp6RailcardData {
 	sellingNlc: string;
 	sellingMachineNumber: number;
 	sellingTransactionNumber: number;
-	/** zuegli's no_ipe, a flag it names and does not explain. */
+	/** Carries no ITSO data (an IPE), so its space belongs to the free text. */
 	noIpe: boolean;
 	freeUse: string;
-	/** The bits zuegli has as reserved, and anything past the free text. */
+	/** The reserved bits, and anything past the free text. */
 	unidentified: UnidentifiedField[];
 }
 
@@ -169,10 +181,9 @@ function asciiOrNull(data: Uint8Array): string | null {
 }
 
 /**
- * eta-style base26: digits read back to front, giving the signature's bytes
- * last to first. A signature that ends in zero bytes leaves the number short
- * by them, since they lead it, so the bytes are laid out at the key's width
- * before they are turned round. Null for a number too wide for the key.
+ * RSPS3001's base26, as one number: the digits are written least significant
+ * first, and so are the bytes. The signature is the first bytes, and so the
+ * low end of the number, with any additional data blocks above it.
  */
 function base26ToBigInt(s: string): bigint {
 	let num = 0n;
@@ -251,8 +262,11 @@ const DEPART_FLAGS = ['notSet', 'validAfter', 'specificDeparture', 'suggestedDep
 
 /**
  * Limited duration codes, the same in zuegli and rsp6-decoder, as minutes
- * from the start of validity. Code 0 and 15 are no limit.
+ * from the start of validity. Code 0 is no limit, and 15 lasts until 04:30 the
+ * day after rather than for a number of minutes.
  */
+export const LIMITED_TO_0430 = 15;
+
 const LIMITED_DURATION_MINUTES: Record<number, number> = {
 	1: 15,
 	2: 30,
@@ -283,54 +297,31 @@ export function passengerIdCode(id: number): string | null {
 	return `${prefix}${String(id % 10000).padStart(4, '0')}`;
 }
 
-/**
- * Where zuegli and rsp6-decoder read the same bits two different ways, and
- * the tickets seen do not settle it, the bits are listed rather than read.
- */
+/** Bits that are deprecated, or say how the barcode is built. */
 export const UNIDENTIFIED: readonly Range[] = [
 	[
 		1,
 		5,
-		'zuegli reads bit 1 as multiple supplements apply, bit 2 as on paper and bits 3 to 4 as ' +
-			'a static or dynamic indicator; rsp6-decoder has bits 1 to 7 as one unknown field with ' +
-			'many different values. Clear on the tickets seen.'
-	],
-	[
-		347,
-		372,
-		'zuegli reads bit 347 as via London and bits 348 to 371 as an OSI NLC; rsp6-decoder ' +
-			'reads bits 347 to 370 as four characters LNER tickets carry and bit 371 as an ' +
-			'unknown flag, usually clear. Clear on the tickets seen.'
+		'Bit 1 says further supplements apply, bit 2 is on paper or on a screen and bits 3 to 4 are ' +
+			'a static or dynamic barcode. RSPS3001 deprecates them and has them always clear.'
 	],
 	[
 		383,
 		384,
-		'zuegli reads it as there being no sub UTN; rsp6-decoder as the free text being ' +
-			'extended to bit 863, which is how the free text is read here. Set on the tickets seen.'
+		'Set when the ticket reference stands alone, and clear when the check character and the ' +
+			'barcode version extend it. Clear also ends the free text at bit 783 rather than 863.'
 	]
 ];
 
-/** The disputed ranges inside the purchase details, present only with them. */
-const PURCHASE_UNIDENTIFIED: readonly Range[] = [
-	[
-		436,
-		449,
-		'zuegli reads bit 436 as discounted and bits 437 to 448 as a two character ' +
-			'restriction; rsp6-decoder skips them. The tickets seen have bit 436 clear and two ' +
-			'digits after it, which do not read as a restriction code.'
-	],
-	[
-		506,
-		512,
-		'zuegli reads bits 506 to 508 as additional adults and 509 to 511 as additional ' +
-			'children; rsp6-decoder has them as always zero. Clear on the tickets seen.'
-	]
-];
-
-/** The railcard's reserved bits, as zuegli has them. */
+/** The railcard's reserved bits. */
 const RAILCARD_UNIDENTIFIED: readonly Range[] = [
-	[541, 566, 'Reserved for future use in zuegli.'],
-	[743, 744, 'Reserved for future use in zuegli.']
+	[541, 566, 'Reserved for future use.'],
+	[
+		743,
+		744,
+		'RSPS3001 starts the free use section here. Text is read from the next bit, which leaves ' +
+			'whole characters up to the end.'
+	]
 ];
 
 const RAILCARD_NAMES: Record<string, string> = {
@@ -370,10 +361,12 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		purchase = {
 			purchaseDate: `${d.date(offset, offset + 14)}T${d.time(offset + 14, offset + 25)}`,
 			pricePence: d.int(offset + 25, offset + 46),
-			// 436 to 449 are in PURCHASE_UNIDENTIFIED
+			discounted: d.bool(offset + 46),
+			validityCode: d.str(offset + 47, offset + 59),
 			purchaseReference: d.str(offset + 59, offset + 107),
-			daysOfValidity: d.int(offset + 107, offset + 116)
-			// and so are 506 to 512
+			daysAfterStart: d.int(offset + 107, offset + 116),
+			additionalAdults: d.int(offset + 116, offset + 119),
+			additionalChildren: d.int(offset + 119, offset + 122)
 		};
 		offset += 122;
 	}
@@ -395,7 +388,7 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 	}
 
 	const free = freeText(d, payload.length * 8, offset);
-	const ranges: Range[] = [...UNIDENTIFIED, ...(purchase ? PURCHASE_UNIDENTIFIED : [])];
+	const ranges: Range[] = [...UNIDENTIFIED];
 	if (free.end < payload.length * 8) {
 		ranges.push([
 			free.end,
@@ -430,7 +423,9 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 		passengerIdCode: passengerIdCode(d.int(238, 255)),
 		parentTicketReference: d.str(255, 327),
 		passengerGender: d.int(327, 329),
-		restrictionCode: d.str(329, 347),
+		supplementCode: d.str(329, 347),
+		viaLondon: d.bool(347),
+		interchangeNlc: d.str(348, 372).replace(/^[ 0]+/, ''),
 		bidirectional: d.bool(372),
 		carnetCount: d.int(373, 379),
 		limitedDurationCode,
@@ -493,6 +488,12 @@ function parseRailcardData(payload: Uint8Array): Rsp6RailcardData {
 		freeUse: d.str(744, 864),
 		unidentified: unidentifiedBits(d, ranges)
 	};
+}
+
+/** The last day a ticket is accepted on, or null without purchase details. */
+export function rsp6LastDay({ startDate, purchase }: Rsp6TicketData): string | null {
+	if (!purchase) return null;
+	return isoDate(plusDays(new Date(`${startDate.slice(0, 10)}T00:00Z`), purchase.daysAfterStart));
 }
 
 /** The UTN alphabet: base 30, without vowels, 0 or 1. */

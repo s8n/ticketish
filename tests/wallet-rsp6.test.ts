@@ -89,12 +89,12 @@ describe('an RSP6 ticket', () => {
 		expect(previewFields(trip)).toContainEqual({ label: 'Passenger', value: 'child' });
 	});
 
-	it('gives the days of validity as either reading, as the view does', async () => {
+	it('counts the start date among the days of validity', async () => {
 		const purchase = { day: 9990, minutes: 600, pricePence: 1234, reference: 'PURCHREF' };
-		const one = (await tripFor(ticket({ purchase: { ...purchase, daysOfValidity: 0 } })))!;
+		const one = (await tripFor(ticket({ purchase: { ...purchase, daysAfterStart: 0 } })))!;
 		expect(previewFields(one)).toContainEqual({ label: 'Validity', value: '1 day' });
-		const more = (await tripFor(ticket({ purchase: { ...purchase, daysOfValidity: 3 } })))!;
-		expect(previewFields(more)).toContainEqual({ label: 'Validity', value: '3 or 4 days' });
+		const more = (await tripFor(ticket({ purchase: { ...purchase, daysAfterStart: 3 } })))!;
+		expect(previewFields(more)).toContainEqual({ label: 'Validity', value: '4 days' });
 	});
 
 	it('offers no pass when the payload could not be recovered', async () => {

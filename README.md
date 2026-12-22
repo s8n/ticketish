@@ -57,7 +57,7 @@ so many fields wrong.
   (e.g. Interrail passes)
 - **UK RSP6** - National Rail tickets ("06"): base26 RSA message recovery with
   the published RSP keys, then the bit-packed ticket record. Railcards ("08")
-  have a layout but no sample to verify it against, and the card says so
+  are read by RSP's published layout, with no sample to try it on
 - **SwissPass / NOVA** - Swiss mobile tickets (protobuf QR)
 - **VDV-KA** - German Verbund tickets and the Deutschlandticket: BER-TLV
   envelope with ISO 9796-2 message recovery against the VDV CA certificates,
