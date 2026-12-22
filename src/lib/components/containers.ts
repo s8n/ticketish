@@ -37,6 +37,7 @@ import CdLegacyView from './CdLegacyView.svelte';
 import NsbView from './NsbView.svelte';
 import UzView from './UzView.svelte';
 import SncfETicketView from './SncfETicketView.svelte';
+import SncfTerView from './SncfTerView.svelte';
 import BobView from './BobView.svelte';
 import EauView from './EauView.svelte';
 import { elbIssuer } from '../tickets/elb/elb.ts';
@@ -264,6 +265,15 @@ const containers: { [K in Kind]: ContainerEntry<K> } = {
 		label: () => 'SNCF e-billet',
 		issuer: () => 'SNCF',
 		render: (c) => draw(SncfETicketView, { ticket: c.ticket })
+	},
+	'sncf-ter': {
+		label: () => 'SNCF TER',
+		// 0087 was the whole of SNCF's before it was split up, and the register
+		// now has the infrastructure manager under it, which sells no tickets
+		issuer: (c, { issuerNames }) =>
+			c.ticket.issuerRics === 87 ? 'SNCF' : (ricsLabel(c.ticket.issuerRics, issuerNames) ?? 'SNCF'),
+		needsIssuerNames: true,
+		render: (c) => draw(SncfTerView, { ticket: c.ticket })
 	},
 	elb: {
 		label: () => 'ELB (Element List Barcode)',

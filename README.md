@@ -90,6 +90,9 @@ so many fields wrong.
   character Aztec on TGV INOUI and sncf-connect tickets. Opens with the same
   header as ELB, then goes its own way: passenger name and date of birth, but
   no coach or seat. Ported from zuegli
+- **SNCF TER** - the 686 byte Aztec some French regions issue, starting `2200`:
+  a signature, then fixed-width text with the stations or zone, travel date,
+  validity, passenger, tariff and price. Other regions issue DOSIPAS
 - **MÁV** - Hungarian tickets, versions 2 to 6: a short plaintext head, a gzip
   compressed body of counted blocks (traveler, trip, supplements, seats,
   passes) and an appended signature. Station ids are UIC codes up to version 4,

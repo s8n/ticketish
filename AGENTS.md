@@ -263,7 +263,8 @@ fine to use and are committed.
   [train-barcode-kaitai-spec](https://github.com/NeoRail/train-barcode-kaitai-spec)
   (MIT, Kaitai files CC0): the reference for the national formats nobody
   specifies. Between them they cover the SNCF e-billet, where they agree with
-  zuegli field for field and settled its last unknowns, and MÁV, where
+  zuegli field for field and settled its last unknowns, the SNCF TER ticket,
+  which `src/lib/tickets/sncf/` implements from them, and MÁV, where
   `mav/mav.ksy` is what `src/lib/tickets/mav/` implements. Check the open
   branches too: Volker Krause's `work/vkrause/mav-ticket-medium` carries the
   MÁV ticket medium enum and the version dependent validity width, neither of

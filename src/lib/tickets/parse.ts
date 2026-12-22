@@ -25,6 +25,7 @@ import { isCdLegacy, parseCdLegacy } from './cd/legacy.ts';
 import { isNsb, parseNsb } from './nsb/nsb.ts';
 import { isBob, parseBob } from './bob/bob.ts';
 import { isSncfETicket, parseSncfETicket } from './sncf/eticket.ts';
+import { isSncfTer, parseSncfTer } from './sncf/ter.ts';
 import { isEau, parseEau } from './kbv/eau.ts';
 
 // Record parsers register themselves on import.
@@ -65,6 +66,8 @@ const DETECTORS: Detector[] = [
 	// and so claims anything long enough that starts with "0". An eAU starts
 	// with "01", and its own test is the whole constant head plus a date.
 	{ matches: isEau, parse: (d) => ({ kind: 'kbv-eau', certificate: parseEau(d) }) },
+	// Ahead of SSB for the same reason: its first byte, a 2, reads as version 3.
+	{ matches: isSncfTer, parse: (d) => ({ kind: 'sncf-ter', ticket: parseSncfTer(d) }) },
 	// SSB is certain in all but name: its parser reads bits and never fails,
 	// so any binary payload of its length whose first byte has a version in
 	// the top nibble is SSB from here on, and a binary format after this line
