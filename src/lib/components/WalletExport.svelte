@@ -209,8 +209,8 @@
 			{#if saveLink}
 				<p class="note">
 					The tab could not be opened, so here is the pass:
-					<a href={saveLink} target="_blank" rel="noreferrer noopener">open it in Google Wallet</a>
-					.
+					<a href={saveLink} target="_blank" rel="noreferrer noopener">open it in Google Wallet</a
+					>.
 				</p>
 			{/if}
 
