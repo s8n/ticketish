@@ -49,7 +49,7 @@
 </script>
 
 <SimpleTicketView
-	title={`Train ${ticket.trainNumber}`}
+	title={ticket.trainNumber ? `Train ${ticket.trainNumber}` : 'Open ticket'}
 	from={uicStationLabel(stations.value, ticket.originStation)}
 	to={uicStationLabel(stations.value, ticket.destinationStation)}
 	{rows}

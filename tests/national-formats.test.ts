@@ -15,6 +15,8 @@ import { tcddClassic as classic, tcddModern as modern } from './helpers/tcdd.ts'
 import { buildSsb1 as ssb1 } from './helpers/ssb1.ts';
 import { parseSsb1, SSB1_TICKET_TYPES } from '../src/lib/tickets/ssb/ssb1.ts';
 import { describeYearlessDay } from '../src/lib/tickets/dates.ts';
+import TrenitaliaView from '../src/lib/components/TrenitaliaView.svelte';
+import { renderedText } from './helpers/render.ts';
 import { parseTrenitalia } from '../src/lib/tickets/trenitalia/trenitalia.ts';
 import { BitWriter, ascii } from './helpers/build.ts';
 import { expectCoveredOnce } from './helpers/coverage.ts';
@@ -230,6 +232,14 @@ describe('VR tickets (SSB1)', () => {
 });
 
 describe('Trenitalia tickets', () => {
+	it('is titled by its train, or as an open ticket where it names none', () => {
+		const title = (train: number) =>
+			renderedText(TrenitaliaView, { ticket: parseTrenitalia(trenitalia({ train })) });
+		expect(title(1234)).toContain('Train 1234');
+		expect(title(0)).toContain('Open ticket');
+		expect(title(0)).not.toContain('Train 0');
+	});
+
 	/** 67 bytes: an SSB style header over a body of its own design. */
 	function trenitalia({
 		dayOfYear = 198,
