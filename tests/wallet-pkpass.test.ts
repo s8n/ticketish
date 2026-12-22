@@ -24,7 +24,13 @@ import { join } from 'node:path';
 import { createPublicKey, createVerify, generateKeyPairSync, X509Certificate } from 'node:crypto';
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 import { children, oidString, readNode, TAG, tlv } from '../src/lib/wallet/der.ts';
-import { identityProblem, importPrivateKey, loadIdentity } from '../src/lib/wallet/identity.ts';
+import {
+	certificateText,
+	identityProblem,
+	importPrivateKey,
+	loadIdentity,
+	pemBlocks
+} from '../src/lib/wallet/identity.ts';
 import {
 	buildPassJson,
 	barcodeProblem,
@@ -91,6 +97,15 @@ describe('signing identity', () => {
 		expect(id.passTypeIdentifier).toBe('pass.test.ticketish');
 		expect(id.teamIdentifier).toBe('TEAMID1234');
 		expect(identityProblem(id)).toBeNull();
+	});
+
+	it('reads the certificate as Apple issues it, in DER, and as PEM', async () => {
+		const cert = testCertificate();
+		const [der] = pemBlocks(cert.certificatePem, 'CERTIFICATE');
+		const id = await loadIdentity(certificateText(der), cert.privateKeyPem);
+		expect(id.passTypeIdentifier).toBe('pass.test.ticketish');
+		const pem = new TextEncoder().encode(cert.certificatePem);
+		expect(certificateText(pem)).toBe(cert.certificatePem);
 	});
 
 	it('refuses a key that does not belong to the certificate', async () => {

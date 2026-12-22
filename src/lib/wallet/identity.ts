@@ -31,7 +31,7 @@ import {
 	TAG,
 	type DerNode
 } from './der.ts';
-import { fromBase64 } from '../tickets/bytes.ts';
+import { fromBase64, toBase64 } from '../tickets/bytes.ts';
 import type { CmsSigner } from './cms.ts';
 import { WWDR_G4_BASE64, WWDR_G4_EXPIRES } from './wwdr.ts';
 
@@ -51,6 +51,16 @@ export function pemBlocks(text: string, label: string): Uint8Array[] {
 		'g'
 	);
 	return [...text.matchAll(pattern)].map((m) => base64ToBytes(m[1]));
+}
+
+/**
+ * The text of a certificate file. Apple's portal hands out pass.cer, which is
+ * the certificate as bare DER, so one of those is written out as PEM.
+ */
+export function certificateText(file: Uint8Array): string {
+	// a DER certificate is a SEQUENCE with a two byte length, and no text is
+	if (file[0] !== TAG.sequence || file[1] !== 0x82) return new TextDecoder().decode(file);
+	return `-----BEGIN CERTIFICATE-----\n${toBase64(file)}\n-----END CERTIFICATE-----\n`;
 }
 
 /** What the certificate says about itself, and what a pass has to repeat. */

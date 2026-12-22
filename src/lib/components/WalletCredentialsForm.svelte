@@ -12,7 +12,7 @@
 	 * non-extractable key for as long as the reader asks it to.
 	 */
 	import { loadGoogleIssuer } from '../wallet/google.ts';
-	import { loadIdentity } from '../wallet/identity.ts';
+	import { certificateText, loadIdentity } from '../wallet/identity.ts';
 	import { credentials } from '../wallet/credentials.svelte.ts';
 
 	let {
@@ -38,6 +38,11 @@
 		const input = event.target as HTMLInputElement;
 		const file = input.files?.[0];
 		return file ? await file.text() : '';
+	}
+
+	async function readCertificate(event: Event): Promise<string> {
+		const file = (event.target as HTMLInputElement).files?.[0];
+		return file ? certificateText(new Uint8Array(await file.arrayBuffer())) : '';
 	}
 
 	async function saveApple() {
@@ -80,8 +85,8 @@ openssl pkcs12 -in Certificates.p12 -nocerts -nodes -out key.pem</code
 			macOS is LibreSSL, which reads the file as it is and does not know the flag.
 		</p>
 		<label>
-			Certificate (cert.pem)
-			<input type="file" accept=".pem,.cer,.crt" onchange={async (e) => (certText = await readFile(e))} />
+			Certificate (cert.pem, or the pass.cer Apple issued)
+			<input type="file" accept=".pem,.cer,.crt" onchange={async (e) => (certText = await readCertificate(e))} />
 		</label>
 		<label>
 			Private key (key.pem)
