@@ -194,7 +194,11 @@ export function buildPassJson(input: PassJsonInput): Record<string, unknown> {
 	// A relevant date is what puts the pass on the lock screen at the right
 	// moment. Only set it where the ticket actually says when that is.
 	const relevant = asUtcInstant(trip.departure ?? trip.validFrom, trip.startUtcOffset);
-	if (relevant) pass.relevantDate = relevant;
+	// iOS 18 reads the list and deprecates the single date older versions read.
+	if (relevant) {
+		pass.relevantDates = [{ date: relevant }];
+		pass.relevantDate = relevant;
+	}
 	const expires = endUtcInstant(trip.validUntil ?? trip.arrival, trip.endUtcOffset);
 	if (expires) pass.expirationDate = expires;
 

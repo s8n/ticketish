@@ -211,6 +211,7 @@ describe('pass structure', () => {
 		expect(journey.passTypeIdentifier).toBe('pass.test.ticketish');
 		expect(journey.teamIdentifier).toBe('TEAMID1234');
 		expect(journey.relevantDate).toBe('2026-09-01T08:15:00Z');
+		expect(journey.relevantDates).toEqual([{ date: '2026-09-01T08:15:00Z' }]);
 
 		const period = JSON.parse(
 			strFromU8(
