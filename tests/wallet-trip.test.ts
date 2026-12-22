@@ -128,6 +128,51 @@ describe('an FCB reservation that leaves out the departure time', () => {
 	});
 });
 
+describe('the place on an FCB reservation', () => {
+	const seat = async (places: object) => {
+		const ticket = {
+			id: 'test',
+			source: { kind: 'raw' },
+			raw: new Uint8Array(),
+			scannedAt: 0,
+			container: {
+				kind: 'uic9183',
+				envelope: {
+					envelopeVersion: 2,
+					issuerRics: 1080,
+					records: [
+						{
+							id: 'U_FLEX',
+							version: 3,
+							raw: new Uint8Array(),
+							kind: 'flex',
+							data: {
+								fcbVersion: 3,
+								ticket: {
+									issuingDetail: { issuingYear: 2026, issuingDay: 100 },
+									transportDocument: [
+										{
+											ticket: { __choice__: 'reservation', value: { trainNum: 1, places } }
+										}
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		} as unknown as ParsedTicket;
+		const trip = (await tripFor(ticket))!;
+		return [trip.coach, trip.seat];
+	};
+
+	it('reaches the pass however the ticket writes it', async () => {
+		expect(await seat({ coach: '7', placeString: '41-44' })).toEqual(['7', '41-44']);
+		expect(await seat({ coach: '7', placeNum: [41, 42] })).toEqual(['7', '41, 42']);
+		expect(await seat({ coach: '7', placeIA5: ['41A'] })).toEqual(['7', '41A']);
+	});
+});
+
 describe('an FCB ticket with more than one document', () => {
 	const back = (trainNum: number) => ({
 		toStationNameUTF8: 'Alpha',

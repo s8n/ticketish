@@ -50,3 +50,28 @@ describe('the FCB view', () => {
 		expect(body).toContain('ICE1120');
 	});
 });
+
+describe('the FCB view of a built ticket', () => {
+	const view = (type: string, value: object, fcbVersion = 3, traveler: object[] = []) =>
+		renderedText(
+			FlexView,
+			{
+				data: {
+					fcbVersion,
+					ticket: {
+						issuingDetail: { issuingYear: 2026, issuingDay: 100 },
+						travelerDetail: { traveler },
+						transportDocument: [{ ticket: { __choice__: type, value } }]
+					}
+				} as unknown as FlexData
+			},
+			{ dropDetails: true }
+		);
+
+	it('shows a seat however the ticket writes it', () => {
+		const place = (places: object) => view('reservation', { trainNum: 1, places });
+		expect(place({ coach: '7', placeString: '41-44' })).toContain('coach 7 · seat 41-44');
+		expect(place({ coach: '7', placeNum: [41, 42] })).toContain('coach 7 · seat 41, 42');
+		expect(place({ coach: '7', placeIA5: ['41A'], placeNum: [42] })).toContain('seat 41A, 42');
+	});
+});

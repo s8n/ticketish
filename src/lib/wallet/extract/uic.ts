@@ -9,8 +9,10 @@ import type { FlexData } from '../../tickets/records/uflex.ts';
 import {
 	type DocumentSummary,
 	type FcbDocument,
+	type FcbPlaces,
 	type FcbTicket,
 	type Traveler,
+	placeText,
 	summarizeFcb
 } from '../../tickets/model.ts';
 import { ricsName } from '../../tickets/uic/rics.ts';
@@ -125,9 +127,9 @@ function fromFcb(flex: FlexData, doc: DocumentSummary | undefined, tables: Table
 		out.validUntil = undefined;
 	}
 
-	const places = data.places as { coach?: string; placeString?: string } | undefined;
+	const places = data.places as FcbPlaces | undefined;
 	if (places?.coach) out.coach = places.coach;
-	if (places?.placeString) out.seat = places.placeString;
+	out.seat = placeText(places);
 
 	return out;
 }

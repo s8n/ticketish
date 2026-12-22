@@ -341,3 +341,18 @@ export function addOnValidity(
 ): { validFrom?: string; validUntil?: string } {
 	return offsetValidity(issuingDate(issuing), addOn as ValidityOffsets);
 }
+
+/** Where a reservation puts someone, in the three ways FCB can write it. */
+export interface FcbPlaces {
+	coach?: string;
+	/** A printable list, "15-18, 21", which groups use for their ranges. */
+	placeString?: string;
+	placeIA5?: string[];
+	placeNum?: number[];
+}
+
+/** The seats as text: the issuer's own list, or the single places joined. */
+export function placeText(places: FcbPlaces | undefined): string | undefined {
+	if (places?.placeString) return places.placeString;
+	return [...(places?.placeIA5 ?? []), ...(places?.placeNum ?? [])].join(', ') || undefined;
+}

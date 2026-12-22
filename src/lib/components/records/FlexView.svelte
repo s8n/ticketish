@@ -5,7 +5,9 @@
 	import type { FlexData } from '../../tickets/records/uflex.ts';
 	import {
 		addOnValidity,
+		placeText,
 		summarizeFcb,
+		type FcbPlaces,
 		type FcbTicket,
 		type TrainBinding,
 		type Traveler
@@ -73,10 +75,8 @@
 	}
 
 	function seats(d: Record<string, unknown>): string | null {
-		const places = d.places as { coach?: string; placeIA5?: string[]; placeNum?: number[] } | undefined;
-		if (!places) return null;
-		const nums = places.placeIA5?.length ? places.placeIA5 : places.placeNum?.map(String);
-		return fmtPlace(places.coach, nums?.join(', '));
+		const places = d.places as FcbPlaces | undefined;
+		return fmtPlace(places?.coach, placeText(places));
 	}
 
 	function stations(d: Record<string, unknown>): { from?: string; to?: string } {
