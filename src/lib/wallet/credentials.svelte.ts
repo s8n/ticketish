@@ -47,7 +47,7 @@ function openDb(): Promise<IDBDatabase> {
 
 function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) {
 	return new Promise<T>((resolve, reject) => {
-		openDb().then((db) => {
+		const work = openDb().then((db) => {
 			const request = run(db.transaction(STORE, mode).objectStore(STORE));
 			request.onsuccess = () => {
 				resolve(request.result);
@@ -57,7 +57,9 @@ function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => I
 				reject(request.error ?? new Error('the database refused the write'));
 				db.close();
 			};
-		}, reject);
+		});
+		// put throws, rather than failing its request, for a key it cannot store
+		work.catch(reject);
 	});
 }
 
