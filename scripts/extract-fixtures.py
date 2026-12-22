@@ -13,7 +13,7 @@ Usage:
     python -m venv venv && venv/bin/pip install zxing-cpp pymupdf asn1tools pillow
     venv/bin/python scripts/extract-fixtures.py
 
-Expects the two Muster zips in sample-tickets/.
+Expects the two Muster zips somewhere under sample-tickets/.
 """
 import io
 import json
@@ -37,11 +37,11 @@ for zip_name, sub in [
     ("mdb_320951_muster-tickets_nach_uic_918-3_2.2023-01-04-09-38-20.zip", "9183"),
     ("Muster 918-9.2025-04-03-11-58-17.zip", "9189"),
 ]:
-    path = SAMPLES / zip_name
+    path = next(SAMPLES.rglob(zip_name), None)
     # Both are needed: a missing one would regenerate half the fixtures and
     # leave the rest as they were, which looks like a clean run.
-    if not path.exists():
-        sys.exit(f"missing {path.relative_to(REPO)}; download DB's Muster tickets first")
+    if path is None:
+        sys.exit(f"missing {zip_name} under sample-tickets/; download DB's Muster tickets first")
     with zipfile.ZipFile(path) as z:
         z.extractall(LOCAL / sub)
 
@@ -77,6 +77,7 @@ def barcodes_from_pdf(path):
     out = []
     doc = fitz.open(path)
     for page in doc:
+        found = []
         # try embedded images first (full resolution)
         for xref, *_ in page.get_images(full=True):
             try:
@@ -84,15 +85,16 @@ def barcodes_from_pdf(path):
                 img = Image.open(io.BytesIO(base["image"]))
                 if img.width < 100 or img.height < 100:
                     continue
-                out.extend(decode_image(img))
+                found.extend(decode_image(img))
             except Exception as exc:  # noqa: BLE001 - the page render below still runs
                 # an embedded image may be a logo in a format PIL cannot open;
                 # the page is rendered whole below when nothing was found
                 print(f"   skipped image {xref} in {path.name}: {exc}", file=sys.stderr)
-        if not out:
+        if not found:
             pix = page.get_pixmap(dpi=300)
             img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
-            out.extend(decode_image(img))
+            found.extend(decode_image(img))
+        out.extend(found)
     return out
 
 
