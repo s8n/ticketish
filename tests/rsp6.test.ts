@@ -99,6 +99,15 @@ describe('RSP6 tickets', () => {
 		throw new Error('no signature ended in a zero byte');
 	});
 
+	it('reads four reservations beside the purchase details', () => {
+		const reservations = [1, 2, 3, 4].map((number) => ({ letters: 'XX', number, coach: 'A' }));
+		const { barcode, keys } = buildRsp6(
+			rsp6TicketBody({ ...FIELDS, purchase: PURCHASE, reservations })
+		);
+		const d = parseRsp6(barcode, keys).data as Rsp6TicketData;
+		expect(d.reservations.map((r) => r.serviceId)).toEqual(['XX0001', 'XX0002', 'XX0003', 'XX0004']);
+	});
+
 	it('pads the retail service id number to four digits', () => {
 		const body = rsp6TicketBody({
 			...FIELDS,

@@ -377,7 +377,8 @@ function parseTicketData(payload: Uint8Array): Rsp6TicketData {
 			seat: seatNum ? `${seatNum}${seatLetters}` : ''
 		});
 		offset += 45;
-		if (offset + 45 >= 692) break;
+		// room for four beside the purchase details, which end exactly on 692
+		if (offset + 45 > 692) break;
 	}
 
 	const free = freeText(d, payload.length * 8, offset);
