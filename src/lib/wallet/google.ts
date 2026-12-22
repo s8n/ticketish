@@ -53,7 +53,7 @@ import {
 	UNOFFICIAL_NOTE,
 	type TripSummary
 } from './trip.ts';
-import { asUtcInstant, localDateTime, localParts, utcOffsetLabel } from './time.ts';
+import { asUtcInstant, endUtcInstant, localDateTime, localParts, utcOffsetLabel } from './time.ts';
 import { latin1Message, serialForPayload } from './pkpass.ts';
 import { passColors } from './colors.ts';
 
@@ -321,7 +321,7 @@ function barcodeOf(trip: TripSummary, payload: Uint8Array, symbology: BarcodeSym
 
 function validTimeInterval(trip: TripSummary): TimeInterval | undefined {
 	const start = asUtcInstant(trip.validFrom ?? trip.departure, trip.startUtcOffset);
-	const end = asUtcInstant(trip.validUntil ?? trip.arrival, trip.endUtcOffset);
+	const end = endUtcInstant(trip.validUntil ?? trip.arrival, trip.endUtcOffset);
 	if (!start && !end) return undefined;
 	return {
 		...(start ? { start: { date: start } } : {}),

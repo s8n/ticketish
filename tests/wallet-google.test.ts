@@ -230,6 +230,16 @@ describe('the transit pass', () => {
 	});
 });
 
+describe('the validity interval', () => {
+	it('runs to the end of the last day where the ticket gives a bare date', () => {
+		const dated = { ...periodTrip, validFrom: '2026-09-01', validUntil: '2026-09-30' };
+		expect(buildGenericObject(dated, ascii('X'), AZTEC, '333').validTimeInterval).toEqual({
+			start: { date: '2026-09-01T00:00:00Z' },
+			end: { date: '2026-09-30T23:59:59Z' }
+		});
+	});
+});
+
 describe('the pass itself', () => {
 	it('puts the ticket text into the barcode unchanged', () => {
 		const payload = ascii('TICKETTEXT-0001');

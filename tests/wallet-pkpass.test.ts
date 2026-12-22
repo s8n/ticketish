@@ -26,6 +26,7 @@ import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 import { children, oidString, readNode, TAG, tlv } from '../src/lib/wallet/der.ts';
 import { identityProblem, importPrivateKey, loadIdentity } from '../src/lib/wallet/identity.ts';
 import {
+	buildPassJson,
 	barcodeProblem,
 	buildPkpass,
 	latin1Message,
@@ -216,6 +217,19 @@ describe('pass structure', () => {
 		expect(period.semantics).toBeUndefined();
 		expect(journey.semantics.transitProvider).toBe('Test Railways');
 		expect(journey.semantics.departureStationName).toBe('Alpha Hbf');
+	});
+
+	it('keeps a pass whose validity is a bare date to the end of that day', () => {
+		const pass = buildPassJson({
+			trip: { ...periodTrip, validFrom: '2026-09-01', validUntil: '2026-09-30' },
+			payload: binaryPayload(),
+			symbology: AZTEC,
+			passTypeIdentifier: 'pass.test.ticketish',
+			teamIdentifier: 'TEAMID1234',
+			serialNumber: '1'
+		});
+		expect(pass.relevantDate).toBe('2026-09-01T00:00:00Z');
+		expect(pass.expirationDate).toBe('2026-09-30T23:59:59Z');
 	});
 
 	it('dates each end of the validity by its own offset', async () => {

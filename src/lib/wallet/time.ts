@@ -64,3 +64,16 @@ export function asUtcInstant(value: string | undefined, offsetMinutes?: number):
 	const instant = Date.parse(`${local}Z`) - offsetMinutes * 60_000;
 	return isoInstant(instant);
 }
+
+/**
+ * The instant a validity ends. A ticket that gives its last day as a bare
+ * date is good through that day, so it ends with the day rather than with the
+ * midnight that opens it.
+ */
+export function endUtcInstant(value: string | undefined, offsetMinutes?: number): string | null {
+	const parts = localParts(value);
+	if (parts && parts.time === null) {
+		return asUtcInstant(`${parts.date}T23:59`, offsetMinutes)?.replace(/00Z$/, '59Z') ?? null;
+	}
+	return asUtcInstant(value, offsetMinutes);
+}

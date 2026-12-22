@@ -38,7 +38,7 @@ import {
 	UNOFFICIAL_NOTE,
 	type TripSummary
 } from './trip.ts';
-import { asUtcInstant, localParts } from './time.ts';
+import { asUtcInstant, endUtcInstant, localParts } from './time.ts';
 
 /** zxing format name to the constant Apple uses for the same symbology. */
 const BARCODE_FORMATS: Record<string, string> = {
@@ -195,7 +195,7 @@ export function buildPassJson(input: PassJsonInput): Record<string, unknown> {
 	// moment. Only set it where the ticket actually says when that is.
 	const relevant = asUtcInstant(trip.departure ?? trip.validFrom, trip.startUtcOffset);
 	if (relevant) pass.relevantDate = relevant;
-	const expires = asUtcInstant(trip.validUntil ?? trip.arrival, trip.endUtcOffset);
+	const expires = endUtcInstant(trip.validUntil ?? trip.arrival, trip.endUtcOffset);
 	if (expires) pass.expirationDate = expires;
 
 	// Apple's transit tags describe a journey, which is what the system reads
