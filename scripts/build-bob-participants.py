@@ -103,6 +103,9 @@ class Tables(HTMLParser):
             self._row = []
         elif tag in ("td", "th") and self._row is not None:
             self._cell = []
+        elif tag in ("br", "p", "div", "li") and self._cell is not None:
+            # a break or a new block inside a cell separates two values
+            self._cell.append(" ")
 
     def handle_endtag(self, tag):
         if tag == "table" and self._rows is not None:
@@ -119,11 +122,6 @@ class Tables(HTMLParser):
     def handle_data(self, data):
         if self._cell is not None:
             self._cell.append(data)
-
-    def handle_startendtag(self, tag, attrs):
-        # a break inside a cell separates two values, so keep them apart
-        if tag == "br" and self._cell is not None:
-            self._cell.append(" ")
 
 
 def fetch_page():
